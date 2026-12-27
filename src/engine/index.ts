@@ -28,3 +28,5 @@ export {
   type Statements,
   statementsAt,
 } from './statements';
+export { changeConditions, type Move, openSession, reset, seek, type Session, step, stepBack, type StepUnit, toFirstShortage, topUp } from './session';
+export { type GrowthLimit, growthLimit } from './limit';
