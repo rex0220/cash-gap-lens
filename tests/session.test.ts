@@ -119,15 +119,16 @@ describe('進む（STP-01、ENG-04）', () => {
 });
 
 describe('戻る（STP-02）', () => {
-  it.each(EXPERIMENTS)('実験 $id の、通ったすべての所で、進んで戻ると、元の記録に着く（TST-02）', ({ conditions }) => {
-    for (const session of walk(conditions, 'transaction')) {
-      const next = step(session, 'transaction');
-      if (next.ok) expect(here(go(stepBack(next.session, 'transaction')))).toBe(here(session));
-    }
-    for (const session of walk(conditions, 'month').filter((visited) => here(visited).kind !== 'top-up')) {
-      const next = step(session, 'month');
-      if (next.ok) expect(here(go(stepBack(next.session, 'month')))).toBe(here(session));
-    }
+  it.each(EXPERIMENTS)('実験 $id の、通ったすべての所で、進んで戻ると、元の記録に着く。着いたことのある範囲は縮まらない（TST-02、R3）', ({ conditions }) => {
+    const roundTrip = (session: Session, unit: StepUnit): void => {
+      const next = step(session, unit);
+      if (!next.ok) return;
+      const back = go(stepBack(next.session, unit));
+      expect(here(back)).toBe(here(session));
+      expect(back.reached).toBe(next.session.position);
+    };
+    for (const session of walk(conditions, 'transaction')) roundTrip(session, 'transaction');
+    for (const session of walk(conditions, 'month').filter((visited) => here(visited).kind !== 'top-up')) roundTrip(session, 'month');
   });
 
   it('終わりから 1 か月ずつ戻ると、月末と不足を逆にたどり、始まりで止まる', () => {
