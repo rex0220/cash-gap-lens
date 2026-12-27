@@ -33,6 +33,12 @@ describe('7 つの実験の条件（要件 7.1、設計書 3.8）', () => {
     expect(EXPERIMENTS).toEqual(EXPECTED.map(([id, before, changes]) => ({ id, before, conditions: company(changes) })));
   });
 
+  it('並びから借入の中まで凍結してあり、書き換えて次の結果を変えられない（ENG-03）', () => {
+    expect(EXPERIMENTS.some(({ conditions }) => conditions.loan !== null)).toBe(true);
+    const values = [EXPERIMENTS, ...EXPERIMENTS.flatMap((experiment) => [experiment, experiment.conditions, experiment.conditions.loan])];
+    expect(values.filter((value) => !Object.isFrozen(value))).toEqual([]); // null は、凍結済みとみなされる
+  });
+
   it.each(EXPERIMENTS)('$id は、条件の検査を通る（DEF-01）', ({ conditions }) => {
     expect(parseConditions(conditions)).toEqual({ ok: true, conditions });
   });

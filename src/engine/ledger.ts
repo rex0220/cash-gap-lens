@@ -17,7 +17,7 @@ const INCREASES_ON = {
   advances: 'credit',
   /** 借入金 */
   loan: 'credit',
-  /** 資本金。元手と、後から足した元手 */
+  /** 資本金（元手）。初めの元手と、足した元手 */
   capital: 'credit',
   /** 売上 */
   sales: 'credit',

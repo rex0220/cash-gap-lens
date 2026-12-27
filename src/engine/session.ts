@@ -46,7 +46,7 @@ export function topUp(session: Session): Move<'not-short'> {
   return isShortage(session.run, session.position) ? movedTo(session, session.position + 1) : refused('not-short');
 }
 
-/** 同じ単位で戻る（STP-02） */
+/** 同じ単位で、1 つ前の止まる所へ戻る（STP-02）。来た道は覚えないので、月の途中から「1 か月」進んで戻っても、元の所には着かない（AD-06） */
 export function stepBack(session: Session, unit: StepUnit): Move<'at-start'> {
   const { run, position } = session;
   if (position === 0) return refused('at-start');
@@ -64,7 +64,7 @@ export function toFirstShortage(session: Session): Move<'no-shortage'> {
 /** 着いたことのある記録へ移る（STP-04・STP-06） */
 export function seek(session: Session, position: number): Session {
   if (!Number.isInteger(position) || position < 0 || position > session.reached) throw new RangeError(`まだ着いていないか、無い記録です: ${position}`);
-  return movedTo(session, position).session;
+  return movedTo(session, position + 0).session; // -0 を 0 にそろえる
 }
 
 /** いまの条件の初めに戻す（STP-07）。「前」は残す */

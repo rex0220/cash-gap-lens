@@ -117,8 +117,16 @@ describe('誤りの種類（DEF-01、設計書 3.2 の表）', () => {
     expect(faults(input)).toEqual(['type ']);
   });
 
-  it('受け継いだ項目は、無いものとして扱う', () => {
-    expect(faults(Object.create(conditions()))).toHaveLength(8);
+  it('受け継いだ項目は、読まずに、無いものとして扱う', () => {
+    /** 読むと例外になる項目を、受け継いだ物 */
+    const inheriting = (fields: Json): unknown => {
+      const get = (): never => {
+        throw new Error('受け継いだ項目を読んだ');
+      };
+      return Object.create(Object.defineProperties({}, Object.fromEntries(Object.keys(fields).map((key) => [key, { get }]))));
+    };
+    expect(faults(inheriting(conditions()))).toEqual(Object.keys(conditions()).map((key) => `missing ${key}`));
+    expect(faults(conditions({ loan: inheriting(loan()) }))).toEqual(['missing loan.amount', 'missing loan.borrowMonth', 'missing loan.repayMonth']);
   });
 
   it('2 つ以上の誤りを、型に書いた順でまとめて返す。知らない項目は最後', () => {

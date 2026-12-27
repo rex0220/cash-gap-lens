@@ -50,7 +50,7 @@ export interface TransactionRecord {
   readonly amount: number;
   /** 何か月目の注文の分か（AD-05）。注文によらない取引では `null` */
   readonly deal: number | null;
-  /** 帳簿が動かない記録（受注・不足・元手 0 の始まり）では `null` */
+  /** 帳簿が動かない記録（受注・不足・初めの元手 0 の始まり）では `null` */
   readonly entry: Entry | null;
   /** 不足の記録だけが持つ */
   readonly shortage: Shortage | null;
@@ -139,7 +139,7 @@ export function runInOrder(conditions: Conditions, order: readonly MonthlyKind[]
     }
   };
 
-  // 元手が 0 でも、戻れる先頭として記録は置く（AD-08）
+  // 初めの元手が 0 でも、戻れる先頭として記録は置く（AD-08）
   record(0, { kind: 'start', amount: capital, entry: capital === 0 ? null : ENTRIES.start(capital) });
   for (let month = 1; month <= MONTHS; month += 1) for (const kind of order) transact(month, kind);
 
@@ -152,5 +152,5 @@ function take(lots: readonly Lot[], deal: number): { readonly found: Lot | undef
   return { found: lots.find((lot) => lot.deal === deal), rest: lots.filter((lot) => lot.deal !== deal) };
 }
 
-/** 条件から、36 か月ぶんの記録を作る。条件は `parseConditions` を通したもの */
+/** 条件から、36 か月ぶんの記録を作る。条件は `parseConditions` を通したもの。調べ直さないので、通していない値の結果は保証しない（設計書 3.7） */
 export const createRun = (conditions: Conditions): Run => runInOrder(conditions, MONTH_ORDER);

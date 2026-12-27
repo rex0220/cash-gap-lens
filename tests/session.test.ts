@@ -7,6 +7,7 @@ import {
   type Move,
   openSession,
   reset,
+  type Run,
   seek,
   type Session,
   step,
@@ -44,7 +45,21 @@ function walk(conditions: Conditions, unit: StepUnit): Session[] {
     else return visited;
   }
 }
-const positions = (sessions: readonly Session[]): number[] => sessions.map(({ position }) => position);
+const positions = (sessions: readonly { readonly position: number }[]): number[] => sessions.map(({ position }) => position);
+/** 終わりから「1 か月」ずつ、始まりまで戻る。通った番号を、小さい順に返す */
+function walkBack(conditions: Conditions): number[] {
+  const back = [walk(conditions, 'month').at(-1) as Session];
+  for (;;) {
+    if (back.length > MOST_RECORDS) throw new Error('始まりに着かない');
+    const move = stepBack(back[0] as Session, 'month');
+    if (!move.ok) return positions(back);
+    back.unshift(move.session);
+  }
+}
+/** 「1 か月」で止まるはずの番号（AD-06）。位置の移動を使わず、記録の列だけから求める */
+const stopsOf = ({ records }: Run): number[] => positions(records.filter(({ kind, month }, index) => kind === 'shortage' || month !== records[index + 1]?.month));
+const topUpsOf = ({ records }: Run): number[] => positions(records.filter(({ kind }) => kind === 'top-up'));
+const inOrder = (numbers: readonly number[]): number[] => [...numbers].sort((a, b) => a - b);
 /** 「1 か月」の単位で n 回進む。不足では足す */
 const after = (conditions: Conditions, moves: number): Session => walk(conditions, 'month')[moves] as Session;
 
@@ -87,14 +102,19 @@ describe('進む（STP-01、ENG-04）', () => {
     }
   });
 
-  it('どちらの単位でも、範囲の端のすべての条件で、同じ終わりの記録に着く（TST-02）', () => {
+  it('範囲の端のすべての条件で、1 件ずつは全部の記録を、1 か月ずつは月末と不足を、1 つも飛ばさずに通る（TST-02）', () => {
     const wrong = ENDS.filter((conditions) => {
-      const [one, month] = [walk(conditions, 'transaction'), walk(conditions, 'month')];
-      const passed = new Set(positions(one));
-      const same = JSON.stringify(here(one.at(-1) as Session)) === JSON.stringify(here(month.at(-1) as Session));
-      return !same || passed.size !== createRun(conditions).records.length || !positions(month).every((position) => passed.has(position));
+      const run = createRun(conditions);
+      const expected = { transaction: positions(run.records), month: inOrder([...stopsOf(run), ...topUpsOf(run)]) };
+      return (['transaction', 'month'] as const).some((unit) => String(positions(walk(conditions, unit))) !== String(expected[unit]));
     });
     expect(wrong).toEqual([]);
+  });
+
+  it('範囲の端のすべての条件の、どの不足でも、足すことを選ぶまで進めない（BIZ-06、TST-02）', () => {
+    const shorts = ENDS.flatMap((conditions) => walk(conditions, 'month').filter((session) => here(session).kind === 'shortage'));
+    expect(shorts.length).toBeGreaterThan(900);
+    expect(shorts.filter((session) => (['transaction', 'month'] as const).some((unit) => refusal(step(session, unit)) !== 'needs-top-up'))).toEqual([]);
   });
 });
 
@@ -111,15 +131,23 @@ describe('戻る（STP-02）', () => {
   });
 
   it('終わりから 1 か月ずつ戻ると、月末と不足を逆にたどり、始まりで止まる', () => {
-    let session = walk(GROWING, 'month').at(-1) as Session;
-    const back = [session.position]; // 通った番号。小さい順になるよう、前に足す
-    for (let move = stepBack(session, 'month'); move.ok && back.length <= MOST_RECORDS; move = stepBack(session, 'month')) {
-      session = move.session;
-      back.unshift(session.position);
-    }
-    const stops = walk(GROWING, 'month').filter((visited) => here(visited).kind !== 'top-up');
-    expect(back).toEqual(positions(stops));
-    expect([refusal(stepBack(session, 'month')), refusal(stepBack(session, 'transaction'))]).toEqual(['at-start', 'at-start']);
+    // 3 か月目の不足（10）と終わり（12）、4 か月目の不足（16）と終わり（18）。足した元手では止まらない
+    expect(walkBack(GROWING).slice(0, 7)).toEqual([0, 3, 6, 10, 12, 16, 18]);
+    expect(ENDS.filter((conditions) => String(walkBack(conditions)) !== String(stopsOf(createRun(conditions))))).toEqual([]);
+    expect((['transaction', 'month'] as const).map((unit) => refusal(stepBack(openSession(GROWING), unit)))).toEqual(['at-start', 'at-start']);
+  });
+
+  it('月の途中と、元手を足した直後から 1 か月進んで戻ると、その手前の止まる所に着く（R2）', () => {
+    const middle = go(step(openSession(GROWING), 'transaction'));
+    const added = go(topUp(after(GROWING, 3)));
+    const passed = [middle, added].map((session) => {
+      const next = go(step(session, 'month'));
+      return [session.position, next.position, go(stepBack(next, 'month')).position];
+    });
+    expect(passed).toEqual([
+      [1, 3, 0],
+      [11, 12, 10],
+    ]);
   });
 });
 
@@ -198,6 +226,10 @@ describe('着いたことのある記録へ移る（STP-04・STP-06）', () => {
       { kind: 'deliver', month: 3, amount: 160 * MAN },
     ]);
     expect(seek(seek(short, 5), 10)).toEqual(short);
+  });
+
+  it('-0 は 0 にそろえる', () => {
+    expect(Object.is(seek(after(GROWING, 3), -0).position, 0)).toBe(true);
   });
 
   it.each([-1, 11, 1.5, Number.NaN])('まだ着いていない所と、無い番号は、例外にする: %d', (position) => {

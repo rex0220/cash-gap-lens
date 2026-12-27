@@ -13,7 +13,14 @@ export interface Experiment {
   readonly conditions: Conditions;
 }
 
-export const EXPERIMENTS: readonly Experiment[] = [
+/** 書き換えて次の結果を変えられないように、借入まで凍結する（ENG-03）。engine からは型だけを使うので、engine の `frozen` は読み込まない */
+function fixed(experiment: Experiment): Experiment {
+  Object.freeze(experiment.conditions.loan);
+  Object.freeze(experiment.conditions);
+  return Object.freeze(experiment);
+}
+
+const LIST: readonly Experiment[] = [
   // 横ばいの会社
   {
     id: 'flat-1',
@@ -66,3 +73,5 @@ export const EXPERIMENTS: readonly Experiment[] = [
     },
   },
 ];
+
+export const EXPERIMENTS: readonly Experiment[] = Object.freeze(LIST.map(fixed));

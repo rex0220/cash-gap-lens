@@ -10,7 +10,7 @@ export interface Loan {
 }
 
 export interface Conditions {
-  /** 元手（円） */
+  /** 初めの元手（円） */
   readonly capital: number;
   /** 初めの月の売上（円）。いまは固定。後の版で変えても、公開した条件の意味が変わらないように書く */
   readonly firstSales: number;
@@ -128,13 +128,14 @@ function checkNumbers<Key extends string>(fields: Fields, parent: string, checks
   const values: Partial<Record<Key, number>> = {};
   const faults: Diagnostic[] = [];
   for (const key of Object.keys(checks) as Key[]) {
-    const value = fields[key];
     let kind: DiagnosticKind | null;
-    if (!Object.hasOwn(fields, key)) kind = 'missing';
-    else if (typeof value !== 'number') kind = 'type';
+    if (!Object.hasOwn(fields, key)) kind = 'missing'; // 受け継いだ項目は、読まない
     else {
-      kind = checks[key](value);
-      if (kind === null) values[key] = value + 0; // -0 を 0 にそろえる
+      const value = fields[key];
+      if (typeof value === 'number') {
+        kind = checks[key](value);
+        if (kind === null) values[key] = value + 0; // -0 を 0 にそろえる
+      } else kind = 'type';
     }
     if (kind !== null) faults.push({ where: pathOf(parent, key), kind });
   }
@@ -149,8 +150,8 @@ interface CheckedLoan {
 
 function checkLoan(fields: Fields): CheckedLoan {
   const failed = (kind: DiagnosticKind): CheckedLoan => ({ loan: null, faults: [{ where: 'loan', kind }], unknown: [] });
-  const { loan } = fields;
   if (!Object.hasOwn(fields, 'loan')) return failed('missing');
+  const { loan } = fields;
   if (loan === null) return { loan: null, faults: [], unknown: [] };
   if (!isFields(loan)) return failed('type');
 

@@ -9,7 +9,8 @@ codex exec -s read-only -o /tmp/cash-gap-lens-（回）.md "docs/codex-review-pr
 
 | 回 | 対象 | 結果 |
 |---|---|---|
-| 0A・0B | Phase 0 の要件・設計・実装（`708b724`） | これから |
+| 0A・0B | Phase 0 の要件・設計・実装（`708b724`） | どちらも「直せば進んでよい」。0A は Major 3・Minor 3、0B は Major 5・Minor 4。反映済み（設計書の付録 C） |
+| 0C | 0A・0B を反映した差分（`b2f3398` から、この節を足したコミットまで） | これから |
 
 ## 共通の指示
 
@@ -34,7 +35,7 @@ Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して
 
 食い違いは、要件 → 設計書 → 企画書の順に優先する。
 
-この設計は、実装の前に、独立したレビューを受けていない。実装が設計どおりかだけでなく、**要件と設計そのものの誤り**も探してください。
+設計と実装は、0A・0B で初めてレビューを受け、指摘を反映した（設計書の付録 C）。実装が設計どおりかだけでなく、**要件と設計そのものの誤り**も探してください。
 
 ### 必ず見る 4 点
 
@@ -45,7 +46,7 @@ Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して
 
 ### 前提
 
-- 要件の付録 A（A.1〜A.3）は、オーナーが合意した点。別の案の提案は要らない。ただし、理由に書いた事実や計算が誤っていれば指摘する。
+- 要件の付録 A（A.1〜A.4）は、オーナーが合意した点。別の案の提案は要らない。ただし、理由に書いた事実や計算が誤っていれば指摘する。
 - 要件 2.2 の対象外（固定費、税、利息、在庫、手形、入金の遅れなど）は、承知のうえで省いている。省いたせいで、因果の説明が逆になる・誤解を招くものがあれば指摘する。
 - 会社の数値は、どれも仮の値。実際の会社に近いかどうかは問わない。
 - 画面（要件 8・9 章）は Phase 1 で作る。まだ無いことは指摘しない。
@@ -60,17 +61,18 @@ npx tsc --noEmit && npx tsc --noEmit -p tests && npx oxlint
 npx vitest run --configLoader native
 node --input-type=module -e '
 import { registerHooks } from "node:module";
-registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith(".")) return n(s + ".ts", c); throw e; } } });
+registerHooks({ resolve(s, c, n) { for (const end of s.startsWith(".") ? ["", ".ts", "/index.ts"] : []) try { return n(s + end, c); } catch {} return n(s, c); } });
 const { parseConditions, STANDARD, createRun, statementsAt, outcomeOf, growthLimit, openSession, step } = await import("./src/engine/index.ts");
 const { runInOrder, MONTH_ORDER } = await import("./src/engine/run.ts");   // 取引の順を変えて動かせる
 const { EXPERIMENTS } = await import("./src/samples/index.ts");
 const { naive } = await import("./tests/naive.ts");                        // 仕訳を使わずに書いた計算
+const { ENDS } = await import("./tests/helpers.ts");                       // 範囲の端の 672 通り
 const run = createRun(parseConditions({ ...STANDARD, growth: 300000 }).conditions);
 console.log(outcomeOf(run).shortage, statementsAt(run, 10).balanceSheet, naive(run.conditions).topUps, growthLimit(STANDARD));
-console.log(EXPERIMENTS.length, step(openSession(STANDARD), "month").session.position, runInOrder(STANDARD, MONTH_ORDER).firstShortage);'
+console.log(EXPERIMENTS.length, step(openSession(STANDARD), "month").session.position, runInOrder(STANDARD, MONTH_ORDER).firstShortage, ENDS.length);'
 ```
 
-終わりの 2 行は、上から、記録 10 の 12 万円の不足・そのときの貸借対照表・足した合計 640000・上限 200000 と、`7 3 null` を書き出す。
+終わりの 2 行は、上から、記録 10 の 12 万円の不足・そのときの貸借対照表・足した合計 640000・上限 200000 と、`7 3 null 672` を書き出す。
 
 ファイルは書けないので、わざと誤らせたコードでテストを動かすことはできない。テストの強さは、同じ確かめを `node` で書き、誤った式を入れて比べる。
 
@@ -122,5 +124,24 @@ console.log(EXPERIMENTS.length, step(openSession(STANDARD), "month").session.pos
 7. **要件とテスト**: Phase 0 の要件ごとに、確かめるテストがあるか。設計書 3.9 の表にあって、テストに無いもの。テストに書いた要件の ID の付け間違い。いつでも通ってしまうテスト。TST-02 の 6 項目が、すべて確かめられているか。
 8. **境界と道具**: `src/engine/` が、外の部品・ブラウザーの API・現在時刻・乱数を使っていないか。`boundaries.test.ts` がすり抜けさせる書き方のうち、うっかり書きそうなもの。型検査と lint の設定の抜け。
 9. **文書**: 要件どうしの矛盾、要件・設計書・企画書・`CLAUDE.md`・コードのコメントの食い違い、版と変更履歴の誤り。題材の決まり（「倒産」と言い切らない、助言をしない、「初めて」「唯一」と書かない、仮の値はそう書く）に反する文。付録 B.1・B.4 の数値が、手元の実行と合うか。
+
+最後に、Phase 0 を完了としてよいかを判定する。
+
+## Phase 0 の再レビュー C（0A・0B を反映した差分）
+
+指摘の ID は `0C-01` からとする。対象は、`git diff b2f3398 HEAD` で見える差分と、差分が影響する所。0A・0B で「問題が無かった」とした所を、もう一度全部見る必要は無い。
+
+裁定は、設計書の付録 C にある。要件の文を変えた 2 点（R1・R2）と、3 件の「一部採用」（0A-02・03・05）は、オーナーが合意した。結論への異議は要らないが、**理由に書いた事実が誤っている**、**直しが足りない**、**直しが新しい誤りを入れた**なら、指摘する。
+
+確かめてほしいこと:
+
+1. **15 件の直し**: 付録 C の 1 件ずつについて、書いてあるとおりに直っているか。指摘の一部が残っていないか。直した所の一覧に、漏れや誤りが無いか。
+2. **言葉**: 「元手」（初めの元手 + 足した元手）と「初めの元手」の使い分けが、要件・設計書・コードのコメントで、そろっているか。どちらの意味にも読める文が残っていないか。ACC-01・02、UI-02 と、`gapOf`・現金の動きの説明が合うか。
+3. **戻る動き**: STP-02・TST-02・AD-06・3.6・3.9 の文が、互いに、また `session.ts` の動きと合うか。「取引 1 件ずつなら、いつも元の所に着く」「1 か月ずつなら、始まり・月末・不足から進んだとき元の所に着く」が、範囲の端の全部の条件で正しいか。足した直後の記録が、月末や不足の記録と重なる場合が無いか。
+4. **条件の検査**: 直した `parseConditions` で、結果の変わった入力が、受け継いだ項目のほかに無いか。3.7 に書いた「検査を通していない条件」の説明が、実際の動きと合うか。`createRun` で検査しない理由は正しいか。
+5. **凍結**: `EXPERIMENTS` を使って、次の結果を変えられる道が残っていないか。凍結したことで、`createRun`・`openSession` などが困ることは無いか。
+6. **足したテスト**: 止まる所を求める `stopsOf` が、`session.ts` の `isStop` と同じ思い込みを共有していないか。`boundaries.test.ts` の `import type` を除く書き方が、違反を見逃したり、正しいものを違反にしたりしないか。いつでも通ってしまうテストが無いか。
+7. **Phase 1 への申し送り**: 4 章に足した 4 行（すき間の図、入口の検査、足した合計の見せ方、説明の注意）の事実と因果が正しいか。とくに、前金があると、伸びるほど現金が足りることもある、という説明。
+8. **付録 A に足した値**: A.2 の借入 6 通りと、A.3 の 6,912 通り・5,400 通りの条件の組で、件数と結論を確かめ直せるか。A.2 の理由の文が、足した元手を考えても正しいか。
 
 最後に、Phase 0 を完了としてよいかを判定する。

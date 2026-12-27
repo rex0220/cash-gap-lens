@@ -23,7 +23,7 @@ export interface CashFlow {
   readonly opening: number;
   /** 営業: 前金、月末の入金、原価の支払い */
   readonly operating: { readonly advances: number; readonly receipts: number; readonly costPayments: number; readonly total: number };
-  /** 財務: 元手（足した元手も）、借入、返済 */
+  /** 財務: 元手（初めの元手と、足した元手）、借入、返済 */
   readonly financing: { readonly capital: number; readonly borrowed: number; readonly repaid: number; readonly total: number };
   readonly closing: number;
 }
@@ -40,7 +40,7 @@ export interface Statements {
   readonly cashFlow: Periods<CashFlow>;
 }
 
-/** 「元手 + 利益の累計」と現金の間（ACC-02 の式） */
+/** 「元手 + 利益の累計」と現金の間（ACC-02 の式）。元手は、足した元手も含む */
 export interface Gap {
   readonly capitalAndProfit: number;
   readonly cash: number;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Account, type Conditions, createRun, type Run } from '../src/engine';
+import { type Account, type Conditions, createRun, parseConditions, type Run } from '../src/engine';
 import { company, ENDS, MAN, profitOf } from './helpers';
 
 const DEBIT_SIDE: readonly Account[] = ['cash', 'receivable', 'costOfSales'];
@@ -10,7 +10,7 @@ function faultsOf({ records }: Run): string[] {
   const faults: string[] = [];
   const replayed: Record<Account, number> = { cash: 0, receivable: 0, costOfSales: 0, payable: 0, advances: 0, loan: 0, capital: 0, sales: 0 };
   let [profit, topUps] = [0, 0];
-  for (const { position, kind, amount, entry, state } of records) {
+  for (const { position, kind, amount, entry, shortage, state } of records) {
     const { balances, receivables, payables } = state;
     const check = (ok: boolean, name: string): void => {
       if (!ok) faults.push(`${position} ${kind}: ${name}`);
@@ -27,6 +27,8 @@ function faultsOf({ records }: Run): string[] {
     check(cash === capital + profitOf(balances) - receivable + payable + advances + loan, 'ACC-02 の式');
     check(cash + receivable === payable + advances + loan + capital + profitOf(balances), '貸借対照表の左右');
     check(cash >= 0, '現金がマイナス（ENG-03）');
+    check((shortage !== null) === (kind === 'shortage'), '不足の内訳の有無');
+    if (shortage) check(shortage.cash === cash && shortage.due - shortage.cash === shortage.short && shortage.short === amount, '不足の、手元の現金・払う額・足りない額（BIZ-05）');
     // 万円で小数 2 桁までに収まる（設計書 4 章）
     check([amount, ...Object.values(balances), ...[...receivables, ...payables].map((lot) => lot.amount)].every((yen) => Number.isSafeInteger(yen) && yen % 100 === 0), '100 円の倍数（ENG-02）');
     check(receivable === sumOf(receivables) && payable === sumOf(payables), '売掛金と買掛金の内訳（ACC-04）');
@@ -61,12 +63,14 @@ describe('範囲の端どうしの、すべての組み合わせ（TST-02、DEF-
   });
 
   it('足した合計を初めの元手に足すと、不足せず、いちばん少ない現金がちょうど 0 になる。100 円でも少ないと、不足する（BIZ-06、Q1）', () => {
+    // 必要な元手は計算の結果なので、条件として入れられる範囲（1 万円きざみ、1,000 万円まで）に収まらないことがある。検査を通さずに渡す（設計書 3.7）
     const wrong: Conditions[] = [];
-    let count = 0;
+    let [count, outside] = [0, 0];
     for (const { conditions, records, firstShortage } of runs) {
       if (firstShortage === null) continue;
       count += 1;
       const capital = conditions.capital + (records.at(-1)?.state.topUps ?? 0);
+      if (!parseConditions({ ...conditions, capital }).ok) outside += 1;
       const enough = createRun({ ...conditions, capital });
       const lowest = Math.min(...enough.records.map(({ state }) => state.balances.cash));
       const lacking = createRun({ ...conditions, capital: capital - 100 });
@@ -74,6 +78,7 @@ describe('範囲の端どうしの、すべての組み合わせ（TST-02、DEF-
     }
     expect(wrong).toEqual([]);
     expect(count).toBeGreaterThan(100);
+    expect(outside).toBeGreaterThan(0);
   });
 });
 
@@ -85,5 +90,11 @@ describe('誤りを見つける道具の確かめ（TST-02）', () => {
     );
     expect(faultsOf(run)).toEqual([]);
     expect(faultsOf({ ...run, records })).toEqual(['仕訳を足し直した残高', 'ACC-02 の式', '貸借対照表の左右', '100 円の倍数（ENG-02）'].map((name) => `9 receive: ${name}`));
+  });
+
+  it('不足の記録の、手元の現金だけの誤りを見つける', () => {
+    const run = createRun(company({ growth: 30 * MAN }));
+    const records = run.records.map((record) => (record.position === 10 && record.shortage ? { ...record, shortage: { ...record.shortage, cash: 0 } } : record));
+    expect(faultsOf({ ...run, records })).toEqual(['10 shortage: 不足の、手元の現金・払う額・足りない額（BIZ-05）']);
   });
 });
