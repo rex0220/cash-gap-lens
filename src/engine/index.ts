@@ -14,3 +14,17 @@ export {
 } from './conditions';
 export type { Account, Balances, Entry, Line } from './ledger';
 export { createRun, type Kind, type Lot, type Run, type Shortage, type State, type TransactionRecord } from './run';
+export {
+  type BalanceSheet,
+  type CashFlow,
+  deliveryOf,
+  type Gap,
+  gapOf,
+  type MonthEnd,
+  monthEndsOf,
+  type Outcome,
+  outcomeOf,
+  type ProfitAndLoss,
+  type Statements,
+  statementsAt,
+} from './statements';
