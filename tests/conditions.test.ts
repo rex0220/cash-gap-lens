@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONDITION_RANGES, parseConditions, STANDARD } from '../src/engine';
+import { conditions, type Json } from './helpers';
 
-type Json = Record<string, unknown>;
-
-/** 標準の条件（要件 7 章の表）。エンジンの定数を使わずに書く */
-const conditions = (changes: Json = {}): Json => ({
-  capital: 2_000_000,
-  firstSales: 1_000_000,
-  growth: 0,
-  costRate: 80,
-  receiptLag: 2,
-  paymentLag: 0,
-  advanceRate: 0,
-  loan: null,
-  ...changes,
-});
 /** 借りる月と返す月がいちばん離れた借入。片方の月だけを端から端まで変えられる */
 const loan = (changes: Json = {}): Json => ({ amount: 1_000_000, borrowMonth: 1, repayMonth: 36, ...changes });
 const without = (json: Json, ...keys: string[]): Json => Object.fromEntries(Object.entries(json).filter(([key]) => !keys.includes(key)));
