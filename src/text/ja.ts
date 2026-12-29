@@ -41,6 +41,8 @@ export const ja = {
   unitIs: '単位',
   month: (month: number): string => (month === 0 ? '始まり' : `${month} か月目`),
   kinds,
+  /** いる所の言い方。解説の題、履歴の読み上げ */
+  at: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目・${kinds[kind]}`),
   /** まだ作っていない欄 */
   pending: '準備中',
 
@@ -62,7 +64,6 @@ export const ja = {
     toShortage: '足りなくなる直前へ',
     history: '履歴',
     /** 履歴のつまみの、読み上げの値 */
-    historyAt: (month: string, kind: string): string => `${month}・${kind}`,
     clock: (month: number): string => `${month} / 36 か月目`,
     whatIf: (added: string): string => `仮の続き（${added} を足した）`,
     why: {
@@ -100,12 +101,13 @@ export const ja = {
 
   story: {
     title: '解説',
-    heading: (month: string, kind: string): string => `${month}・${kind}`,
     /** 初めて着いた不足と、足した後に戻ってきた不足 */
     topUp: (short: string): string => `${short} を元手に足して続ける`,
     goOn: (short: string): string => `${short} を足した続きへ`,
   },
 
+  /** 図を選ぶボタンの組の、読み上げの名前 */
+  chooseFigure: '大きく見る図',
   gap: {
     title: 'すき間の図',
     ahead: '先も見せる',
@@ -125,8 +127,38 @@ export const ja = {
     later: '支払いを待ってもらう分だけ、現金が多く残る。その分、取引先の入金は 1 か月遅くなる。',
   },
 
-  flow: { title: '取引の流れ' },
-  values: { title: '値の欄' },
+  flow: {
+    title: '取引の流れ',
+    /** 読み上げの名前。数は、まだ入金されていない売上と、まだ払っていない原価 */
+    name: (receivables: number, receivable: string, payables: number, payable: string): string => `取引の流れ。まだ入金されていない売上 ${receivables} 件、${receivable} 万円。まだ払っていない原価 ${payables} 件、${payable} 万円`,
+    /** 行のボタンの、読み上げの名前 */
+    row: (month: string, sales: string): string => `${month}の注文 ${sales} 万円。納品の直後へ`,
+    none: '注文が入ると、1 件が 1 行で出る。',
+    note: '上の段は代金が入るまで、下の段は原価を払うまで。行を押すと、その納品の直後へ移る。薄い紫の丸が納品、右の端の丸が入金と支払いで、白抜きはまだのもの。',
+    advance: '納品の前の丸は、前金。上の段の額は、前金を除いた残り。',
+    loan: '借入と返済は、注文につながらないので、ここには出ない。',
+  },
+
+  values: {
+    title: '値の欄',
+    tabs: { tables: '3 つの表', history: '履歴', limit: '結末と上限' },
+    thisMonth: 'この月',
+    total: '累計',
+    sum: '合計',
+    /** 損益計算書 */
+    profitAndLoss: { title: '損益計算書', about: 'いくらもうけたか', sales: '売上', costOfSales: '売上原価', profit: '利益' },
+    /** 貸借対照表 */
+    balanceSheet: { title: '貸借対照表', about: 'いま何を持ち、どこから来たか', has: '持っているもの', from: 'どこから来たか', cash: '現金', receivable: '売掛金', payable: '買掛金', advances: '前受金', loan: '借入金', capital: '資本金（元手）', profit: '利益の累計' },
+    /** 現金の動き */
+    cashFlow: { title: '現金の動き', about: 'いくら入り、いくら出たか', opening: '始めの現金', advances: '前金', receipts: '入金', costPayments: '原価の支払い', operating: '営業の合計', capital: '元手', borrowed: '借入', repaid: '返済', financing: '財務の合計', closing: '終わりの現金' },
+    history: { name: '着いたことのある取引の一覧', kind: '取引', amount: '額', cash: '現金', profit: '利益の累計' },
+    needed: {
+      enough: 'いまの初めの元手で足りる。',
+      /** `exact` は、切り上げる前の額。同じなら `null` */
+      more: (capital: string, exact: string | null): string => `初めの元手が ${capital} あれば、36 か月、足りる${exact === null ? '' : `（ちょうどの額は ${exact}）`}。`,
+      tooMuch: (capital: string, max: string, exact: string | null): string => `36 か月、足りるには、初めの元手が ${capital} 要る${exact === null ? '' : `（ちょうどの額は ${exact}）`}。この画面で選べる ${max} より多い。`,
+    },
+  },
 
   equation: {
     title: '式の欄',

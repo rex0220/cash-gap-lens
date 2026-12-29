@@ -5,18 +5,11 @@ import { usePlayer } from './hooks/use-player';
 import { experimentOf, open } from './model/player';
 import { ControlPanel } from './panels/ControlPanel';
 import { EquationPanel } from './panels/EquationPanel';
+import { FigurePanel, MiniFigure } from './panels/FigurePanel';
 import { FillPatterns } from './panels/Fills';
-import { GapPanel } from './panels/GapPanel';
 import { Header } from './panels/Header';
-import { Panel } from './panels/Panel';
 import { StoryPanel } from './panels/StoryPanel';
-
-/** まだ作っていない欄（5.16） */
-const Pending = ({ title, area }: { readonly title: string; readonly area: string }) => (
-  <Panel title={title} area={area}>
-    <p className="text-muted">{text.pending}</p>
-  </Panel>
-);
+import { ValuesPanel } from './panels/ValuesPanel';
 
 export function App() {
   const [player, act] = usePlayer();
@@ -24,6 +17,7 @@ export function App() {
   const [view, setView] = useState<View>(FIRST_VIEW);
   const stepButton = useRef<HTMLButtonElement>(null);
   const { session } = player;
+  const look = (change: Partial<View>): void => setView((now) => ({ ...now, ...change }));
   return (
     <div className="page">
       <FillPatterns />
@@ -32,10 +26,10 @@ export function App() {
       <main className="screen">
         <div className="lead">
           <StoryPanel stepButton={stepButton} player={player} act={act} text={text} />
-          <GapPanel session={session} view={view} onView={(change) => setView((now) => ({ ...now, ...change }))} text={text} />
+          <FigurePanel session={session} act={act} view={view} onView={look} text={text} />
         </div>
-        <Pending title={text.flow.title} area="mini" />
-        <Pending title={text.values.title} area="values" />
+        <MiniFigure session={session} act={act} view={view} text={text} />
+        <ValuesPanel session={session} act={act} view={view} onView={look} text={text} />
         <EquationPanel session={session} text={text} />
       </main>
     </div>

@@ -24,7 +24,7 @@ export function StoryPanel({ stepButton, player: { session }, act, text }: Story
   return (
     <Panel title={t.title} area="story">
       <div className="scroll-pane min-h-0 flex-1">
-        <h3 className="text-sm font-semibold">{month === 0 ? text.kinds.start : t.heading(text.month(month), text.kinds[kind])}</h3>
+        <h3 className="text-sm font-semibold">{text.at(month, kind)}</h3>
         {shortage === null ? null : (
           <Button tone="fix" className="my-1" onClick={goOn}>
             {isAtNewShortage(session) ? t.topUp(man(shortage.short)) : t.goOn(man(shortage.short))}

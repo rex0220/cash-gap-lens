@@ -89,6 +89,39 @@
   font-size: 0.72rem;
 }
 
+/* 値の欄の表。1 行目の見出しは、欄の上に留める。中を送っても、単位が見える */
+.sheet {
+  width: 100%;
+  align-self: start;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sheet :is(th, td) {
+  padding: 0 0.3rem;
+  border-bottom: 1px solid var(--color-raised);
+  text-align: right;
+}
+.sheet th {
+  font-weight: inherit;
+}
+.sheet thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background-color: var(--color-panel);
+  color: var(--color-muted);
+}
+.sheet :is(th:first-child, .is-text) {
+  text-align: left;
+}
+/* 3 つの表。2 列なら、左に損益計算書と現金の動き、右に貸借対照表が並ぶ */
+.sheets {
+  display: grid;
+  align-items: start;
+  gap: 0.3rem 1.2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
 /* 狭い窓。解説と大きい図をひとまとまりにして、窓の高さに収める。小さい図は出さない */
 @media (max-width: 47.99rem) {
   .page {
@@ -116,6 +149,9 @@
     min-height: 19rem;
     flex: 0 1 auto;
   }
+  .values {
+    height: 22rem;
+  }
   .figure-note {
     max-height: 4.1em;
     flex-shrink: 0;
@@ -136,9 +172,40 @@
   .figure {
     height: auto;
   }
+  .figure-note {
+    max-height: none;
+  }
   .figure .stage {
     height: max(9rem, 60vw);
     flex: none;
+  }
+  /* 履歴の 1 件を 2 段にする。上に月と取引、下に 3 つの数 */
+  .history,
+  .history :is(thead, tbody) {
+    display: block;
+  }
+  .history thead {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+  }
+  .history tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--color-line);
+  }
+  .history :is(th, td) {
+    border-bottom: 0;
+  }
+  .history :is(th, td):nth-child(2) {
+    grid-column: 2 / 4;
+  }
+  .sheet tbody th {
+    line-break: anywhere;
+  }
+  .values .sheet :is(th, td) {
+    padding: 0 0.06rem;
+    font-size: 0.7rem;
   }
 }
 
@@ -286,10 +353,24 @@
   }
 }
 
+@media (max-width: 30rem) {
+  .sheet :is(th, td) {
+    padding: 0 0.12rem;
+    font-size: 0.75rem;
+  }
+}
+
 /* 指で使う機械の、狭い窓と低い窓（スマートフォンの縦と横）。触れる所を、縦横とも 24 ピクセル以上にする（UI-13、5.14） */
 @media (pointer: coarse) and (max-width: 47.99rem), (pointer: coarse) and (max-height: 33.99rem) {
   .condition {
     min-height: 1.75rem;
+  }
+  .history button {
+    min-height: 1.5rem;
+  }
+  /* 小さい図の行は、低くて指で選べない。大きい図に選べば押せる */
+  .mini [data-part='row'] {
+    display: none;
   }
   input[type='range'] {
     height: 1.5rem;

@@ -1,8 +1,7 @@
 import type { Session } from '../../engine';
 import type { View } from '../../share/view';
 import type { Text } from '../../text';
-import type { Size } from '../hooks/use-size';
-import { type Band, FILLS, gapFigure, type Label, type Level, type ShortageMark } from '../model/gap';
+import { type Band, type FigureSize, FILLS, gapFigure, type Label, type Level, type ShortageMark } from '../model/gap';
 import { fillOf } from './Fills';
 
 const lineOf = (levels: readonly Level[]): string => levels.map(({ from, to, y }, index) => `${index === 0 ? 'M' : 'L'}${from} ${y}H${to}`).join('');
@@ -25,14 +24,14 @@ const HALO = { strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' } a
 interface GapChartProps {
   readonly session: Session;
   readonly view: View;
-  readonly size: Size;
+  readonly size: FigureSize;
   readonly text: Text;
 }
 
 /** すき間の図（UI-02・08）。計算は、model/gap.ts */
-export function GapChart({ session, view, size: { width, height, rootText }, text }: GapChartProps) {
-  const fontSize = 12 * Math.min(rootText / 16, 1.4);
-  const { box, ticks, monthLines, months, zero, fills, lines, ahead, shortages, topUps, now, veil, labels, arrow, unit } = gapFigure(session, view, { width, height, fontSize }, text.gap);
+export function GapChart({ session, view, size, text }: GapChartProps) {
+  const { width, height, fontSize, isSmall } = size;
+  const { box, ticks, monthLines, months, zero, fills, lines, ahead, shortages, topUps, now, veil, labels, arrow, unit } = gapFigure(session, view, size, text.gap);
   const small = fontSize * 0.35; // 文字の中心を、線の高さに合わせる分
   return (
     <svg width={width} height={height} fontSize={fontSize} aria-hidden="true" className="absolute inset-0">
@@ -68,7 +67,7 @@ export function GapChart({ session, view, size: { width, height, rootText }, tex
       </g>
       {/* 2 本の線が重なる所では、太い現金の線を上に描く */}
       <path data-part="equity" d={lineOf(lines.equity)} fill="none" strokeWidth="2" className="stroke-equity" />
-      <path data-part="cash" d={lineOf(lines.cash)} fill="none" strokeWidth="3" className="stroke-ink" />
+      <path data-part="cash" d={lineOf(lines.cash)} fill="none" strokeWidth={isSmall ? 2 : 3} className="stroke-ink" />
 
       {topUps.map(({ x, from, to }) => (
         <g key={x} data-part="top-up">
@@ -83,9 +82,11 @@ export function GapChart({ session, view, size: { width, height, rootText }, tex
       <path d={`M${now.from} ${box.top}V${box.bottom}`} strokeWidth="1.2" className="stroke-here" />
       {shortages.map((mark) => (mark.when === 'now' ? <Shortage key={mark.position} mark={mark} /> : null))}
 
-      <text data-part="unit" x={unit.x} y={unit.y} className="fill-muted">
-        {text.unit}
-      </text>
+      {isSmall ? null : (
+        <text data-part="unit" x={unit.x} y={unit.y} className="fill-muted">
+          {text.unit}
+        </text>
+      )}
       {arrow === null ? null : <path d={`M${arrow.x} ${arrow.from}V${arrow.to}m-3-5l3 5l3-5M${arrow.x - 3} ${arrow.from + 5}l3-5l3 5`} fill="none" strokeWidth="1.2" className="stroke-muted" />}
       {labels.map(({ key, x, y, anchor, text: written }) => (
         <text key={key} data-part={`label-${key}`} x={x} y={y} textAnchor={anchor} {...HALO} className={`stroke-panel ${TONES[key]}`}>

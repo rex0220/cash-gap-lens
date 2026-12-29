@@ -29,5 +29,5 @@ export {
   statementsAt,
 } from './statements';
 export { changeConditions, keepAsBefore, type Move, openSession, reset, seek, type Session, step, stepBack, type StepUnit, toDivergence, toFirstShortage, topUp } from './session';
-export { type Divergence, divergenceOf, type Match, matchAt, type Measure, placesOf } from './compare';
+export { type Divergence, divergenceOf, type Match, matchAt, type Measure, placeOf, placesOf } from './compare';
 export { type GrowthLimit, growthLimit } from './limit';

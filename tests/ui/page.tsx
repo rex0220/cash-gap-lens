@@ -54,7 +54,7 @@ export function leave(by: 'pagehide' | 'visibilitychange'): void {
   fireEvent(document, new Event(by));
 }
 
-const region = (name: string): HTMLElement => screen.getByRole('region', { name });
+export const region = (name: string): HTMLElement => screen.getByRole('region', { name });
 /** 名前を付けた部分の文字 */
 export const part = (name: string): string | null => document.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
 export const clock = (): string => part('clock')!;
@@ -65,6 +65,9 @@ export const figure = (): HTMLElement => within(region('すき間の図')).getBy
 export const drawn = (name: string): Element[] => [...figure().querySelectorAll(`[data-part="${name}"]`)];
 /** 着いていない所の、2 本の線。描いていなければ、長さが無い */
 export const linesAhead = (): number => figure().querySelectorAll('[data-part="ahead"] path:not([d=""])').length;
+/** 表の中身。行の見出しと、書いてある数 */
+export const table = (name: RegExp | string): Readonly<Record<string, string>> => Object.fromEntries(within(screen.getByRole('table', { name })).getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent)).map(([first, ...rest]) => [first!, rest.join(' ')]));
+
 /** 式の欄の額。動いた額があれば、後ろに付ける */
 export const equation = (): Readonly<Record<string, string>> =>
   Object.fromEntries(

@@ -7,6 +7,9 @@ export interface Size {
   readonly rootText: number;
 }
 
+/** 図の文字の大きさ（ピクセル）。ページの文字を大きくしていれば、図が埋まらない所まで大きくする */
+export const chartTextOf = ({ rootText }: Size, isSmall: boolean): number => (isSmall ? 10.5 * Math.min(rootText / 16, 1.15) : 12 * Math.min(rootText / 16, 1.4));
+
 /** 置いた場所の大きさ（ピクセル）。まだ分からなければ null */
 export function useSize(): readonly [size: Size | null, measure: (element: Element | null) => (() => void) | undefined] {
   const [size, setSize] = useState<Size | null>(null);

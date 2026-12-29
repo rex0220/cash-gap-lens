@@ -26,7 +26,7 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
   const { month, kind, state } = recordOf(session);
   const stuck = whyNotStep(player);
   const whyStuck = stuck === null ? undefined : t.why[stuck === 'at-end' ? 'atEnd' : 'needsTopUp'];
-  const at = t.historyAt(text.month(month), text.kinds[kind]);
+  const at = text.at(month, kind);
 
   const place = useRef<HTMLElement>(null);
   /** フォーカスのあるつまみ。作り直すと、外れた知らせが届かないので、覚えておく */

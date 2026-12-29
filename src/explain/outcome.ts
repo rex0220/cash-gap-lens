@@ -1,5 +1,5 @@
 // いまの条件の結末と、伸びの上限（設計書 5.8、UI-09）。文は持たない。
-import { type Conditions, type GrowthLimit, growthLimit, outcomeOf, type Run, type Shortage } from '../engine';
+import { CONDITION_RANGES, type Conditions, type GrowthLimit, growthLimit, outcomeOf, type Run, type Shortage } from '../engine';
 
 export type Ending =
   /** 初めの不足。元手を足して続けても、変わらない */
@@ -11,6 +11,22 @@ export function endingOf(run: Run): Ending {
   const { shortage: record, lowestCash } = outcomeOf(run);
   if (record?.shortage) return { kind: 'short', month: record.month, payment: record.shortage.payment, short: record.shortage.short };
   return { kind: 'enough', lowest: lowestCash!.amount, months: lowestCash!.months }; // 不足しなければ、月末が必ずある
+}
+
+/** 36 か月、足りるのに要る初めの元手（DEF-04） */
+export type Needed =
+  /** いまの初めの元手で足りる */
+  | { readonly kind: 'enough' }
+  /** `exact` はちょうどの額、`capital` は、つまみのきざみに切り上げた額。`isSelectable` は、画面で選べる額か */
+  | { readonly kind: 'more'; readonly exact: number; readonly capital: number; readonly isSelectable: boolean };
+
+/** 不足のたびに足した場合の、36 か月の終わりの元手。続けることを選んでいなくても求める */
+export function neededOf({ firstShortage, records }: Run): Needed {
+  if (firstShortage === null) return { kind: 'enough' };
+  const { max, step } = CONDITION_RANGES.capital;
+  const exact = records.at(-1)!.state.balances.capital;
+  const capital = Math.ceil(exact / step) * step;
+  return { kind: 'more', exact, capital, isSelectable: capital <= max };
 }
 
 /** 伸びのほかの条件ごとに、前に求めた上限 */

@@ -93,13 +93,16 @@ export function stackOf(gap: Gap): Readonly<Record<FillKey, { readonly lower: nu
   };
 }
 
-interface Size {
+/** 図の大きさと、文字の大きさ（ピクセル） */
+export interface FigureSize {
   readonly width: number;
   readonly height: number;
   readonly fontSize: number;
+  readonly isSmall: boolean;
 }
 
-export function gapFigure({ run, position, reached }: Session, { span: chosen, isAhead }: View, { width, height, fontSize }: Size, words: Text['gap']): GapFigure {
+/** 小さい図では、形だけを見せ、数・月・目盛りの字を書かない */
+export function gapFigure({ run, position, reached }: Session, { span: chosen, isAhead }: Pick<View, 'span' | 'isAhead'>, { width, height, fontSize, isSmall }: FigureSize, words: Text['gap']): GapFigure {
   const { records } = run;
   const here = records[position]!;
   const places = placesOf(run);
@@ -112,12 +115,12 @@ export function gapFigure({ run, position, reached }: Session, { span: chosen, i
   const floors = gaps.map((gap) => stackOf(gap).receivable.lower);
   let low = Math.min(0, ...floors);
   let high = Math.max(...gaps.flatMap(({ capitalAndProfit, cash }) => [capitalAndProfit, cash]));
-  const tick = niceStep(high - low, Math.max(2, height / 55));
+  const tick = niceStep(high - low, isSmall ? 3 : Math.max(2, height / 55));
   high += (high - low) * 0.06;
   if (low < 0) low -= (high - low) * 0.03;
   const values = ticksIn(low, high, tick);
 
-  const box = { left: Math.max(...values.map((value) => widthOf(man(value), fontSize))) + 10, right: width - 10, top: fontSize * 0.9, bottom: height - fontSize * 1.7 };
+  const box = isSmall ? { left: 4, right: width - 4, top: 4, bottom: height - 4 } : { left: Math.max(...values.map((value) => widthOf(man(value), fontSize))) + 10, right: width - 10, top: fontSize * 0.9, bottom: height - fontSize * 1.7 };
   const xOf = (place: number): number => box.left + ((box.right - box.left) * Math.min(place, end)) / end;
   const yOf = (yen: number): number => box.top + ((box.bottom - box.top) * (high - yen)) / (high - low);
   /** 記録の、横の始まりと終わり。最後の取引は、36 か月目の終わりまで伸ばす */
@@ -154,9 +157,9 @@ export function gapFigure({ run, position, reached }: Session, { span: chosen, i
   const { from, to } = across(position);
   return {
     box,
-    ticks: values.map((value) => ({ value, y: yOf(value), text: yOf(value) < box.bottom - fontSize * 0.45 ? man(value) : null })),
+    ticks: values.map((value) => ({ value, y: yOf(value), text: !isSmall && yOf(value) < box.bottom - fontSize * 0.45 ? man(value) : null })),
     monthLines: count(span / every - 1, every).map((month) => xOf(month * MONTH)),
-    months: count(Math.floor(span / labelEvery), labelEvery).map((month) => ({ month, x: xOf((month - 0.5) * MONTH), isNow: month === here.month })),
+    months: isSmall ? [] : count(Math.floor(span / labelEvery), labelEvery).map((month) => ({ month, x: xOf((month - 0.5) * MONTH), isNow: month === here.month })),
     zero: yOf(0),
     fills: { receivable: bandsOf('receivable'), loan: bandsOf('loan'), advances: bandsOf('advances'), payable: bandsOf('payable') },
     lines: linesIn(0, Math.min(reached, lastInside)),
@@ -165,7 +168,7 @@ export function gapFigure({ run, position, reached }: Session, { span: chosen, i
     topUps,
     now: { from, to: Math.max(to, from + 2) },
     veil: position < reached && to < box.right ? { from: to, to: box.right } : null,
-    ...labelsOf({ gap: gaps[position]!, short: here.shortage?.short ?? null, from, to, box, shortages, yOf, fontSize, words }),
+    ...(isSmall ? { labels: [], arrow: null } : labelsOf({ gap: gaps[position]!, short: here.shortage?.short ?? null, from, to, box, shortages, yOf, fontSize, words })),
     unit: { x: 2, y: height - fontSize * 0.45 },
   };
 }

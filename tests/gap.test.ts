@@ -11,7 +11,7 @@ import { company, ENDS, MAN, profitOf } from './helpers';
 // すき間の図の形（UI-02・08、ACC-02、設計書 5.6）。残高から、別に求めたものと比べる
 
 const GROWING = company({ growth: 30 * MAN });
-const SIZE = { width: 720, height: 560, fontSize: 12 };
+const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
 const at = (conditions: Conditions, position: number, reached = position): Session => openSession(conditions, null, { position, reached });
 const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, { ...FIRST_VIEW, ...view }, size, TEXT.gap);
 const positionOf = (conditions: Conditions, month: number, kind: string): number => {
@@ -175,7 +175,7 @@ describe('図に書く数（UI-02・06）', () => {
   });
 
   it('どの大きさの図の、どの記録でも、字どうしも、字と ✕ も重ならず、図からはみ出さない。現金と足りない額は、いつも書く', () => {
-    const sizes = [[975, 769], [637, 291], [414, 236], [342, 523], [348, 187], [247, 173], [282, 237]].map(([width, height]) => ({ width: width!, height: height!, fontSize: 12 }));
+    const sizes = [[975, 769], [637, 291], [414, 236], [342, 523], [348, 187], [247, 173], [282, 237]].map(([width, height]) => ({ width: width!, height: height!, fontSize: 12, isSmall: false }));
     const wide = company({ capital: 163 * MAN, growth: 50 * MAN, costRate: 95 });
     const lost = new Map<string, number>();
     for (const conditions of [GROWING, company(), wide, company({ capital: 1000 * MAN, growth: 50 * MAN, costRate: 95, advanceRate: 50, paymentLag: 1, loan: { amount: 300 * MAN, borrowMonth: 1, repayMonth: 36 } })]) {
@@ -203,7 +203,7 @@ describe('図に書く数（UI-02・06）', () => {
   });
 
   it('縦軸の数は、図の下の端に近ければ書かない。0 は、いつもある', () => {
-    const figure = draw(at(GROWING, 0), {}, { width: 247, height: 173, fontSize: 12 });
+    const figure = draw(at(GROWING, 0), {}, { width: 247, height: 173, fontSize: 12, isSmall: false });
     expect(figure.ticks.some(({ value }) => value === 0)).toBe(true);
     for (const { y, text } of figure.ticks) expect(text !== null).toBe(y < figure.box.bottom - 5.4);
   });

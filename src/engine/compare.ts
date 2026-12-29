@@ -6,14 +6,16 @@ import { type Kind, MONTH_ORDER, type Run, type State } from './run';
 const MONTH_PARTS = 24;
 const KIND_PARTS = 3;
 
+/** 毎月の取引の場所。36 か月目より後の、まだ来ない入金の場所も、同じ式で決まる */
+export const placeOf = (month: number, kind: (typeof MONTH_ORDER)[number]): number => (month - 1) * MONTH_PARTS + (MONTH_ORDER.indexOf(kind) + 1) * KIND_PARTS;
+
 /** 記録ごとの場所。始まりは 0。同じ種類の取引は、どの月でも、どの会社でも、月の中の同じ所に来る。どの `Run` でも、必ず増える */
 export function placesOf({ records }: Run): readonly number[] {
-  const placeOf = (month: number, kind: Kind): number => (month - 1) * MONTH_PARTS + (MONTH_ORDER.findIndex((each) => each === kind) + 1) * KIND_PARTS;
   return frozen(
     records.map(({ month, kind, shortage }, position) => {
       if (kind === 'start') return 0;
-      if (shortage !== null) return placeOf(month, shortage.payment) - 2;
-      if (kind === 'top-up') return placeOf(month, records[position + 1]!.kind) - 1; // 足した元手の次は、必ずその支払い
+      if (kind === 'shortage') return placeOf(month, shortage!.payment) - 2;
+      if (kind === 'top-up') return placeOf(month, records[position - 1]!.shortage!.payment) - 1; // 足した元手の前は、必ずその不足
       return placeOf(month, kind);
     }),
   );
