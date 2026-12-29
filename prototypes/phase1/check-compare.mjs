@@ -9,13 +9,14 @@ for (const capital of [0, 200 * M, 1000 * M]) for (const growth of [0, 30 * M, 5
 let grows = 0; for (const run of runs) { const p = C.placesOf(run); if (p.every((v, i) => i === 0 || v > p[i - 1])) grows += 1; }
 console.log(`場所が必ず増える: ${grows} / ${runs.length} 通り`);
 const differ = (x, y) => Object.keys(S).filter((k) => JSON.stringify(x.conditions[k]) !== JSON.stringify(y.conditions[k])).length;
-const t = { 組: 0, 分かれ目: 0, 入れ替えて違う: 0, 手前で違う: 0, 調べた手前の場所: 0, '1 つだけ違う組': 0, '1 つだけで見えない': 0, '2 つ以上で見えない': 0, '2 つ以上で、見えるが金額が違う': 0, '取引の動きの差と、金額の差が合わない': 0, '利益が多く、現金が少ない組': 0, 'そのうち「後」は現金を減らしていない': 0 };
+const t = { 組: 0, 分かれ目: 0, 入れ替えて違う: 0, 手前で違う: 0, 調べた手前の場所: 0, '1 つだけ違う組': 0, '1 つだけで見えない': 0, '2 つ以上で見えない': 0, '2 つ以上で、見えるが金額が違う': 0, '取引の動きの差と、金額の差が合わない': 0, '利益が多く、現金が少ない組': 0, 'そのうち「後」は現金を減らしていない': 0, '利益の分かれ目が無く、現金は分かれた組': 0, 'そのうち、不足の後で利益が違う': 0, '利益が 36 か月同じ、と、伸びと原価の割合が同じ、が合わない': 0 };
 let seed = 7; const pick = () => { seed = (seed * 48271) % 2147483647; return runs[seed % runs.length]; };
 const near = (run) => { const c = run.conditions, k = ['capital', 'growth', 'costRate', 'receiptLag', 'paymentLag', 'advanceRate', 'loan'][seed % 7]; return E.createRun({ ...c, [k]: pick().conditions[k] }); };
 for (let n = 0; n < 24_000; n += 1) {
   const x = pick(), y = n % 2 ? pick() : near(x), d = differ(x, y); if (d === 0) continue; t.組 += 1; if (d === 1) t['1 つだけ違う組'] += 1;
   // 「利益が多いほうが、先に現金を減らした」と書けない組が、どれだけあるか（設計書 5.10）
   const cash = C.divergenceOf(x, y, 'cash'), profit = C.divergenceOf(x, y, 'profit'); if (cash && profit && cash.after < cash.before && profit.after > profit.before) { t['利益が多く、現金が少ない組'] += 1; const now = x.records[cash.position].state.balances.cash, was = x.records[cash.position - 1]?.state.balances.cash ?? 0; if (cash.who === 'before' || now >= was) t['そのうち「後」は現金を減らしていない'] += 1; }
+  { const all = (r) => r.records.filter((q) => q.kind === 'deliver').map((q) => C.OF.profit(q.state)).join(), same = all(x) === all(y); if (same !== (x.conditions.growth === y.conditions.growth && x.conditions.costRate === y.conditions.costRate)) t['利益が 36 か月同じ、と、伸びと原価の割合が同じ、が合わない'] += 1; if (cash && !profit) { t['利益の分かれ目が無く、現金は分かれた組'] += 1; if (!same) t['そのうち、不足の後で利益が違う'] += 1; } }
   for (const what of ['cash', 'profit']) {
     const a = C.divergenceOf(x, y, what), b = C.divergenceOf(y, x, what); if ((a?.place ?? null) !== (b?.place ?? null)) t.入れ替えて違う += 1; if (a === null) continue; t.分かれ目 += 1;
     const shown = (i) => C.OF[what](y.records[C.matchAt(x, i, y).position].state), mine = (i) => C.OF[what](x.records[i].state);

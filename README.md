@@ -25,7 +25,7 @@ Every company here makes a profit every month. The standard company starts with 
 | The limit on growth | With growth of 20 a month, cash is exactly 0 at the end of months 5 and 6, but every payment is made. With 21, the company is 5 short in month 5 |
 | Getting paid sooner | Growth is 30 a month, but customers pay one month earlier. There is enough cash. The lowest month-end is 116 |
 | Taking a deposit | Growth is 30 a month, but customers pay 30% in advance. There is enough cash. The lowest month-end is 71 |
-| Paying later | Growth is 30 a month, but the company pays its costs one month later. There is enough cash, but the gap has only moved to the suppliers. This is not a recommendation |
+| Paying later | Growth is 30 a month, but the company pays its costs one month later. There is enough cash, but the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |
 | Borrowing | Growth is 30 a month. The company borrows 100 in month 3 and repays it in month 12, which leaves 6. If it repays in month 11, it is 20 short |
 
 ## How this differs from a real company
