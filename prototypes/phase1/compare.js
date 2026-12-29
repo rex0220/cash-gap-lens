@@ -26,7 +26,7 @@
       const next = Math.min(A[i + 1] ?? Infinity, B[j + 1] ?? Infinity); if (next >= stop || next === Infinity) return null;
       if (A[i + 1] === next) i += 1; if (B[j + 1] === next) j += 1;
       const [x, y] = [of(after.records[i].state), of(before.records[j].state)];
-      if (x !== y) { const r = A[i] === next ? after.records[i] : before.records[j]; return { place: next, month: r.month, kind: r.kind, after: x, before: y, position: i, inAfter: A[i] === next }; }
+      if (x !== y) { const r = A[i] === next ? after.records[i] : before.records[j]; return { place: next, month: r.month, kind: r.kind, after: x, before: y, position: i, who: A[i] !== next ? 'before' : B[j] !== next ? 'after' : 'both' }; }
     }
   }
   globalThis.compare = { placesOf, matchAt, divergenceOf, OF };

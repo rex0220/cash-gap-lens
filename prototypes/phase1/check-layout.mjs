@@ -1,5 +1,5 @@
 // 並びの見本（layout.html）を、窓 39 通りで調べる（設計書 付録 D）。Array Lens の同じ道具から写して直した。
-// 使い方: node prototypes/phase1/check-layout.mjs [何組目] [組の数] [文字の大きさ %]。6 組に分けて並べると早い
+// 使い方: node prototypes/phase1/check-layout.mjs [何組目] [組の数] [文字の大きさ %]。4 組に分けて並べると早い
 import { launch } from './chrome.mjs';
 const SIZES = [[1920,1080],[1680,1050],[1440,900],[1366,768],[1366,650],[1280,800],[1280,720],[1280,600],[1200,600],[1199,680],[1180,820],[1024,768],[1024,680],[900,700],[820,1180],[768,1024],[768,680],[767,544],[767,543],[844,390],[740,360],[667,375],[640,360],[568,320],[480,544],[480,543],[480,320],[480,272],[479,544],[430,932],[390,844],[390,667],[390,544],[360,740],[320,568],[320,544],[390,500],[360,480],[320,480]];
 const [part = 0, parts = 1, percent = 100] = process.argv.slice(2).map(Number);
@@ -11,15 +11,19 @@ const probe = `(() => {
   const hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
   const base = EXP.get('flat-1').conditions, cond = (more) => ({ ...base, ...more });
   // 位置は、数か、記録の数を渡すと番号を返す関数。to は着いたことのある所（省けば、いまと同じ）
+  // 場面は、月と取引の種類で探す。番号で書くと、違う場面を調べていても気づかない。無ければ止まる
+  const at = (month, kind) => (n, r) => { const i = r.records.findIndex((x) => x.month === month && x.kind === kind); if (i < 0) throw new Error('場面が無い ' + month + ' ' + kind); return i; };
+  const BAD = cond({ growth: 30 * M, costRate: 87, loan: { amount: 300 * M, borrowMonth: 2, repayMonth: 5 } });
   const SCENES = [
-    ['始まり', 'growing-1', 0], ['直前', 'growing-1', 9], ['不足', 'growing-1', 10], ['足した', 'growing-1', 11], ['納品', 'advance-1', 9], ['12 か月', 'loan-1', 58, { span: 12 }], ['36 か月', 'growing-1', (n) => n - 1, { span: 36 }], ['前金', 'advance-1', 24], ['支払いの後', 'late-payment-1', 2], ['借りた', 'loan-1', 12],
+    ['始まり', 'growing-1', 0], ['直前', 'growing-1', at(3, 'receive')], ['不足', 'growing-1', at(3, 'shortage')], ['足した', 'growing-1', at(3, 'top-up')], ['足した後に不足へ戻る', 'growing-1', at(3, 'top-up'), { back: 1 }], ['納品', 'advance-1', at(3, 'deliver')], ['12 か月', 'loan-1', at(12, 'repay'), { span: 12 }], ['36 か月', 'growing-1', (n) => n - 1, { span: 36 }], ['36 か月、比べていない', 'growing-1', (n) => n - 1, { span: 36, off: true }], ['「前」が無い', 'flat-1', at(2, 'pay-cost')], ['前金', 'advance-1', at(6, 'advance')], ['遅らせた支払い', 'late-payment-1', at(2, 'pay-cost')], ['「前」だけの分かれ目', 'late-payment-1', at(1, 'deliver')], ['借りた', 'loan-1', at(3, 'borrow')], ['入金', 'early-receipt-1', at(3, 'receive')],
     ['いちばん大きい数', cond({ capital: 1000 * M, growth: 50 * M, costRate: 95, advanceRate: 50, receiptLag: 2, paymentLag: 1, loan: { amount: 300 * M, borrowMonth: 1, repayMonth: 36 } }), (n) => n - 2, { span: 12, before: cond({ capital: 0, growth: 50 * M, costRate: 95 }) }],
-    ['すぐ不足', cond({ capital: 0, costRate: 95 }), 3, { before: cond({ capital: 1000 * M, growth: 7 * M, costRate: 83, advanceRate: 20, receiptLag: 1, paymentLag: 1, loan: { amount: 77 * M, borrowMonth: 5, repayMonth: 9 } }) }],
-    ['返せない', cond({ growth: 30 * M, costRate: 87, loan: { amount: 300 * M, borrowMonth: 2, repayMonth: 5 } }), (n, r) => r.firstShortage, { back: true }],
+    ['すぐ不足', cond({ capital: 0, costRate: 95 }), at(1, 'shortage'), { before: cond({ capital: 1000 * M, growth: 7 * M, costRate: 83, advanceRate: 20, receiptLag: 1, paymentLag: 1, loan: { amount: 77 * M, borrowMonth: 5, repayMonth: 9 } }) }],
+    ['返せない', BAD, at(5, 'shortage'), { before: cond({ growth: 30 * M }) }], ['返せない所から戻った', BAD, at(5, 'shortage'), { back: 3 }],
+    ['足した額が多い', cond({ capital: 163 * M, growth: 50 * M, costRate: 95 }), (n) => n - 1, { span: 36, before: cond({}) }],
   ];
   for (const lang of ['ja', 'en']) for (const [name, what, at0, more = {}] of SCENES) for (const f of ['gap', 'flow']) for (const now of ['tables', 'versus', 'history', 'limit']) {
     if (typeof what === 'string') open(what); else { session = { run: runOf(what), before: more.before ? runOf(more.before) : null, position: 0, reached: 0 }; comparing = Boolean(more.before); }
-    const p = typeof at0 === 'function' ? at0(session.run.records.length, session.run) : at0; session = { ...session, position: more.back ? Math.max(0, p - 3) : p, reached: p }; span = more.span ?? 6;
+    const p = typeof at0 === 'function' ? at0(session.run.records.length, session.run) : at0; session = { ...session, position: p - (more.back ?? 0), reached: p }; span = more.span ?? 6; if (more.off) comparing = false;
     L = lang; fig = f; tab = now; draw(); count += 1; const at = [lang, name, f, now].join(' ');
     if (document.documentElement.scrollWidth > innerWidth) add('横にはみ出す ' + (document.documentElement.scrollWidth - innerWidth), at);
     const panels = [...document.querySelectorAll('header, #ops, .story, .figure, .mini, .metersp, .values')].filter((e) => box(e).width > 0);
@@ -30,11 +34,19 @@ const probe = `(() => {
     const rest = [...NEED.more, ...(hasLoan ? NEED.loan : [])]; seenAll([...NEED.always, ...(f === 'gap' ? ['ahead', 'spans'] : []), ...(wide ? [...rest, ...NEED.wide] : ['more'])], '見えない ');
     if (!wide) { document.querySelector('#ops').classList.remove('closed'); seenAll(rest, '開いても見えない '); const o = document.querySelector('#ops'); if (o.scrollWidth > o.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth) add('開くと横にはみ出す', at); document.querySelector('#ops').classList.add('closed'); }
     const m = document.querySelector('.metersp'); if (m.scrollHeight > m.clientHeight + 1) add('式の欄が縦に切れる', at);
-    if (innerWidth < 768 && !big && ((innerWidth >= 480 && innerHeight >= 272) || innerHeight >= 544)) { const [a, b] = [box(document.querySelector('.story')), box(document.querySelector('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
+    if (!promised && !big && ((innerWidth >= 480 && innerHeight >= 272) || innerHeight >= 544)) { const [a, b] = [box(document.querySelector('.story')), box(document.querySelector('.figure'))]; const d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight) add('解説と図が一度に入らない ' + Math.round(d - innerHeight), at); }
     const tall = box(document.querySelector('#big')).height; if (tall < 110) add('図が小さすぎる ' + Math.round(tall), at);
     if (document.querySelector('.story').clientHeight < 60) add('解説がつぶれる', at);
     if (wide && box(document.querySelector('#m1')).height < 60) add('小さい図がつぶれる ' + Math.round(box(document.querySelector('#m1')).height), at);
     if (box(document.querySelector('#vb')).height < 60) add('値の欄がつぶれる ' + Math.round(box(document.querySelector('#vb')).height), at);
+    // いつも出すもの（UI-06・09）。単位と、足した元手の内訳
+    const added = session.run.records[session.position].state.topUps; if (!document.querySelector('.unit')?.textContent.includes(T[L].yen)) add('式の欄に単位が無い', at); if (now !== 'versus' || comparing) if (!document.querySelector('#vb').textContent.includes(T[L].yen)) add('値の欄に単位が無い', at); if (![...document.querySelectorAll('#big text')].some((e) => e.textContent === T[L].yen)) add('図に単位が無い', at);
+    if ((added > 0) !== document.querySelector('#clock').textContent.includes(T[L].whatIf(YEN[L](added)))) add('仮の続きの出し方が違う', at); if (added && !document.querySelector('#meters').textContent.includes(T[L].parts(YEN[L](session.run.conditions.capital), YEN[L](added)))) add('足した元手の内訳が無い', at);
+    // 必ず要るボタン。欄の中で送れば、本当に触れるか。約束した窓では、題・±の行・「足して続ける」は、送らずに見える
+    const touch = (q) => { const e = document.querySelector(q); if (!e || box(e).width < 24 || box(e).height < 18) return add('ボタンが無い ' + q, at); e.scrollIntoView({ block: 'nearest' }); const r = box(e), on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (on !== e && !e.contains(on)) add('ボタンに触れない ' + q, at); };
+    const pane = document.querySelector('#story'), first = ['#story h3', '#story .moved']; if (session.run.records[session.position].kind === 'shortage') { first.push('#topup'); for (const q of ['#topup', ...session.run.records[session.position].state.receivables.map((l) => '#story [data-deal="' + l.deal + '"]')]) touch(q); }
+    if (now === 'versus') { for (const q of ['#keep', ...(comparing || !session.before ? [] : ['#compareOn']), ...Object.entries(splitsNow()).filter(([, d]) => d).map(([w]) => '#vb [data-split="' + w + '"]')]) touch(q); } pane.scrollTop = 0; document.querySelector('#vb').scrollTop = 0; scrollTo(0, 0);
+    if (promised) for (const q of first) if (box(document.querySelector(q)).bottom > box(pane).bottom + 1) add('送らないと見えない ' + q, at);
     // 解説で、送らないと読めない高さ
     const st = document.querySelector('#story'), over = st.scrollHeight - st.clientHeight; if (promised && over > 1) heights['解説の送り'] = Math.max(heights['解説の送り'] ?? 0, over);
     if (promised) { if (document.documentElement.scrollHeight > innerHeight + 1) add('約束した高さで送る ' + (document.documentElement.scrollHeight - innerHeight), at); for (const e of panels) if (box(e).bottom > innerHeight + 1) add('窓の外 ' + (e.id || e.className), at); }

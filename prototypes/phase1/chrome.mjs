@@ -10,6 +10,7 @@ export async function launch({ text = 16, fast = false, more = [] } = {}) {
   // 利用者が、ブラウザーの設定で文字を大きくしたのと同じ。CSS で変えると、並びの切り替え（rem）に効かない
   if (text !== 16) { mkdirSync(join(dir, 'Default')); writeFileSync(join(dir, 'Default', 'Preferences'), JSON.stringify({ webkit: { webprefs: { default_font_size: text, default_fixed_font_size: text } } })); }
   const child = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', ...(process.env.BARS ? [] : ['--hide-scrollbars']), '--mute-audio', '--allow-file-access-from-files', ...(fast ? FAST : []), ...more, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  process.once('exit', () => { child.kill(); try { rmSync(dir, { recursive: true, force: true }); } catch { /* 消せなければ、OS の片付けに任せる */ } }); // 途中で落ちても、Chrome を残さない
   const ws = await new Promise((ok, no) => { let s = ''; child.stderr.on('data', (d) => { s += d; const m = s.match(/DevTools listening on (ws:\S+)/); if (m) { clearTimeout(late); ok(m[1]); } }); const late = setTimeout(() => no(new Error(s)), 15000); /* 片付けないと、早く終わっても、Node がこの時まで残る */ });
   const port = new URL(ws).port;
   const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page');
