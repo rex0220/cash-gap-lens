@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Cash Gap Lens 画面の見本（使い捨て）</title>
+<link rel="stylesheet" href="layout.css">
+<body>
+<div class="page">
+  <header>
+    <h1>Cash Gap Lens</h1><label class="pick"><span data-t="experiment"></span> <select id="scene"></select></label>
+    <span class="right"><button class="b" id="copy"><span class="long" data-t="copy"></span><span class="short">🔗</span></button><span class="seg" id="langs"></span><button class="b" id="help">?</button></span>
+  </header>
+  <section id="ops" class="panel closed">
+    <button class="b go" id="run"></button><button class="b" id="back">◀ Step Back</button><button class="b" id="step">Step ▶</button>
+    <span class="seg" id="units"></span>
+    <button class="b more" id="more" data-t="more"></button>
+    <span class="grp opt"><small data-t="speed"></small><span class="seg" id="speeds"></span></span>
+    <button class="b opt" id="reset">Reset</button>
+    <button class="b opt" id="toShort" data-t="toShort"></button>
+    <label class="sl opt hist"><small data-t="history"></small><input type="range" id="hist" min="0"></label>
+    <span class="clock" id="clock"></span>
+    <div class="sliders" id="sliders"></div>
+    <p id="outcome"></p>
+  </section>
+  <main class="screen">
+    <div class="lead">
+      <section class="panel story"><div id="story" class="pane"></div></section>
+      <section class="panel figure"><div class="tabs"><span class="grp"><span class="seg" id="figs"></span><button class="b" id="gaze" data-t="gaze"></button></span><span class="grp"><button class="b" id="comparing" data-t="compare"></button><button class="b" id="ahead" data-t="ahead"></button><span class="seg" id="spans"></span></span></div><div id="big" class="box"></div><p id="cap"></p></section>
+    </div>
+    <section class="panel mini"><h2 id="t1"></h2><div id="m1" class="box"></div></section>
+    <section class="panel values"><span class="seg" id="tabs"></span><div id="vb" class="pane"></div></section>
+    <section class="panel metersp"><div class="meters" id="meters"></div></section>
+  </main>
+</div>
+<script src="engine.js"></script><script src="compare.js"></script><script src="words.js"></script><script src="figures.js"></script><script src="layout.js"></script>
+</html>
