@@ -1,0 +1,79 @@
+// 2 つの結果の、取引のそろえ方と、分かれ目（設計書 5.3）。どちらも、取引の「場所」だけで決める（AD-15）。
+import { frozen } from './frozen';
+import { type Kind, MONTH_ORDER, type Run, type State } from './run';
+
+/** 1 か月を、いくつに分けるか。取引 1 種類に 3 つずつ使う。残りの 3 つは、月の終わりの余白 */
+const MONTH_PARTS = 24;
+const KIND_PARTS = 3;
+
+/** 記録ごとの場所。始まりは 0。同じ種類の取引は、どの月でも、どの会社でも、月の中の同じ所に来る。どの `Run` でも、必ず増える */
+export function placesOf({ records }: Run): readonly number[] {
+  const placeOf = (month: number, kind: Kind): number => (month - 1) * MONTH_PARTS + (MONTH_ORDER.findIndex((each) => each === kind) + 1) * KIND_PARTS;
+  return frozen(
+    records.map(({ month, kind, shortage }, position) => {
+      if (kind === 'start') return 0;
+      if (shortage !== null) return placeOf(month, shortage.payment) - 2;
+      if (kind === 'top-up') return placeOf(month, records[position + 1]!.kind) - 1; // 足した元手の次は、必ずその支払い
+      return placeOf(month, kind);
+    }),
+  );
+}
+
+export interface Match {
+  /** 「前」の、いま示す記録の番号 */
+  readonly position: number;
+  /** 「前」は、ここより手前で不足して止まったか（CMP-05） */
+  readonly stopped: boolean;
+}
+
+/** 「後」の次の記録より手前にある、いちばん先の「前」の記録（CMP-03）。「前」の初めの不足から先は返さない */
+export function matchAt(run: Run, position: number, before: Run): Match {
+  if (!Number.isInteger(position) || position < 0 || position >= run.records.length) throw new RangeError(`その番号の記録はありません: ${position}`);
+  const limit = placesOf(run)[position + 1] ?? Infinity;
+  const last = placesOf(before).filter((place) => place < limit).length - 1; // 場所は必ず増えるので、手前にある数で決まる。始まりは、いつも手前
+  const { firstShortage } = before;
+  const stopped = firstShortage !== null && firstShortage <= last;
+  return frozen({ position: stopped ? firstShortage - 1 : last, stopped });
+}
+
+/** 比べる値 */
+export type Measure = 'cash' | 'profit';
+
+export interface Divergence {
+  readonly place: number;
+  readonly month: number;
+  readonly kind: Kind;
+  /** その取引が、どちらにあるか */
+  readonly who: 'both' | 'after' | 'before';
+  /** その取引の後の、2 つの金額 */
+  readonly before: number;
+  readonly after: number;
+  /** 移る先の「後」の記録の番号。取引が「前」だけにあれば、その手前の記録 */
+  readonly position: number;
+}
+
+const MEASURES: Readonly<Record<Measure, (state: State) => number>> = {
+  cash: ({ balances }) => balances.cash,
+  profit: ({ balances }) => balances.sales - balances.costOfSales,
+};
+
+/** 値が初めて違った取引（CMP-04）。どちらかの初めの不足の手前までで探し、無ければ `null` */
+export function divergenceOf(run: Run, before: Run, what: Measure): Divergence | null {
+  const valueOf = MEASURES[what];
+  const places = { after: placesOf(run), before: placesOf(before) };
+  const endOf = ({ firstShortage }: Run, own: readonly number[]): number => (firstShortage === null ? Infinity : own[firstShortage]!);
+  const end = Math.min(endOf(run, places.after), endOf(before, places.before));
+
+  const at = { after: 0, before: 0 }; // どちらも、始まりから
+  for (let place = 0; place < end; place = Math.min(places.after[at.after + 1] ?? Infinity, places.before[at.before + 1] ?? Infinity)) {
+    if (places.after[at.after + 1] === place) at.after += 1;
+    if (places.before[at.before + 1] === place) at.before += 1;
+    const [mine, theirs] = [run.records[at.after]!, before.records[at.before]!];
+    const values = { before: valueOf(theirs.state), after: valueOf(mine.state) };
+    if (values.before === values.after) continue;
+    const isMine = places.after[at.after] === place;
+    const { month, kind } = isMine ? mine : theirs;
+    return frozen({ place, month, kind, who: isMine ? (places.before[at.before] === place ? 'both' : 'after') : 'before', ...values, position: at.after });
+  }
+  return null;
+}

@@ -1,0 +1,230 @@
+// すき間の図の形（UI-02・08、設計書 5.6）。点の並びと印を返すだけで、SVG の要素にするのは panels/ がする。
+// 横の位置は、取引の場所（AD-15）。値は、次の取引まで横に伸ばす。
+import { type Gap, gapOf, placesOf, type Session } from '../../engine';
+import { type Span, SPANS, type View } from '../../share/view';
+import { man, type Text } from '../../text';
+import { niceStep, ticksIn, widthOf } from './scale';
+
+/** 1 か月の幅と、36 か月目の終わり（場所の単位） */
+const MONTH = 24;
+const LAST = 36 * MONTH;
+
+/** すき間を作っている 4 つ。初めの 1 つは現金を減らし、残りは増やす */
+export const FILLS = ['receivable', 'loan', 'advances', 'payable'] as const;
+export type FillKey = (typeof FILLS)[number];
+
+/** 取引 1 件ぶんの、塗りの長方形 */
+export interface Band {
+  readonly from: number;
+  readonly to: number;
+  readonly upper: number;
+  readonly lower: number;
+}
+/** 階段の線の、取引 1 件ぶん */
+export interface Level {
+  readonly from: number;
+  readonly to: number;
+  readonly y: number;
+}
+interface Lines {
+  readonly equity: readonly Level[];
+  readonly cash: readonly Level[];
+}
+export interface ShortageMark {
+  readonly position: number;
+  readonly x: number;
+  /** 現金の高さ。✕ を置く */
+  readonly y: number;
+  /** 0 から、足りない額だけ下までの棒 */
+  readonly bar: { readonly from: number; readonly to: number };
+  /** ✕ の腕の長さ。月の幅が狭ければ、過ぎた不足は小さくする */
+  readonly arm: number;
+  readonly when: 'past' | 'now' | 'ahead';
+}
+export interface TopUpMark {
+  readonly x: number;
+  readonly from: number;
+  readonly to: number;
+}
+export interface Label {
+  readonly key: 'equity' | 'cash' | 'gap' | 'short';
+  readonly x: number;
+  readonly y: number;
+  readonly anchor: 'start' | 'end';
+  readonly text: string;
+}
+
+export interface GapFigure {
+  readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+  /** 縦軸。円の値と、その高さ。下の端に近い数は書かない */
+  readonly ticks: readonly { readonly value: number; readonly y: number; readonly text: string | null }[];
+  readonly monthLines: readonly number[];
+  readonly months: readonly { readonly month: number; readonly x: number; readonly isNow: boolean }[];
+  readonly zero: number;
+  readonly fills: Readonly<Record<FillKey, readonly Band[]>>;
+  /** 着いたことのある所の、2 本の線 */
+  readonly lines: Lines;
+  /** 「先も見せる」の、まだ着いていない所の 2 本の線 */
+  readonly ahead: Lines;
+  readonly shortages: readonly ShortageMark[];
+  readonly topUps: readonly TopUpMark[];
+  /** いまの取引の帯 */
+  readonly now: { readonly from: number; readonly to: number };
+  /** 着いたことのある所のうち、いまより先。薄くする。無ければ `null` */
+  readonly veil: { readonly from: number; readonly to: number } | null;
+  readonly labels: readonly Label[];
+  /** すき間の高さを示す矢印。2 本の線が近ければ `null` */
+  readonly arrow: { readonly x: number; readonly from: number; readonly to: number } | null;
+  readonly unit: { readonly x: number; readonly y: number };
+}
+
+/** いま描く範囲。いまの月が入らなければ、入るいちばん小さい範囲（AD-17） */
+export const spanFor = (chosen: Span, month: number): Span => SPANS.find((span) => span >= chosen && span >= month) ?? 36;
+
+/** 塗りの積み方（円）。売掛金は「元手＋利益」から下へ。その底から、残りの 3 つを上へ積むと、現金の高さになる（ACC-02） */
+export function stackOf(gap: Gap): Readonly<Record<FillKey, { readonly lower: number; readonly upper: number }>> {
+  const floor = gap.capitalAndProfit - gap.receivable;
+  const [loan, advances] = [floor + gap.loan, floor + gap.loan + gap.advances];
+  return {
+    receivable: { lower: floor, upper: gap.capitalAndProfit },
+    loan: { lower: floor, upper: loan },
+    advances: { lower: loan, upper: advances },
+    payable: { lower: advances, upper: advances + gap.payable },
+  };
+}
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+  readonly fontSize: number;
+}
+
+export function gapFigure({ run, position, reached }: Session, { span: chosen, isAhead }: View, { width, height, fontSize }: Size, words: Text['gap']): GapFigure {
+  const { records } = run;
+  const here = records[position]!;
+  const places = placesOf(run);
+  const span = spanFor(chosen, here.month);
+  const end = span * MONTH;
+  const gaps = records.filter((_, index) => places[index]! < end).map(({ state }) => gapOf(state));
+  const lastInside = gaps.length - 1;
+
+  // 縦軸は、範囲の中の全部の記録で決める。進めても動かない
+  const floors = gaps.map((gap) => stackOf(gap).receivable.lower);
+  let low = Math.min(0, ...floors);
+  let high = Math.max(...gaps.flatMap(({ capitalAndProfit, cash }) => [capitalAndProfit, cash]));
+  const tick = niceStep(high - low, Math.max(2, height / 55));
+  high += (high - low) * 0.06;
+  if (low < 0) low -= (high - low) * 0.03;
+  const values = ticksIn(low, high, tick);
+
+  const box = { left: Math.max(...values.map((value) => widthOf(man(value), fontSize))) + 10, right: width - 10, top: fontSize * 0.9, bottom: height - fontSize * 1.7 };
+  const xOf = (place: number): number => box.left + ((box.right - box.left) * Math.min(place, end)) / end;
+  const yOf = (yen: number): number => box.top + ((box.bottom - box.top) * (high - yen)) / (high - low);
+  /** 記録の、横の始まりと終わり。最後の取引は、36 か月目の終わりまで伸ばす */
+  const across = (index: number): { readonly from: number; readonly to: number } => ({ from: xOf(places[index]!), to: xOf(places[index + 1] ?? LAST) });
+  const linesIn = (from: number, to: number): Lines => {
+    const levels = (of: (gap: Gap) => number): readonly Level[] => gaps.slice(from, to + 1).map((gap, index) => ({ ...across(from + index), y: yOf(of(gap)) }));
+    return { equity: levels((gap) => gap.capitalAndProfit), cash: levels((gap) => gap.cash) };
+  };
+
+  const known = gaps.slice(0, reached + 1);
+  const stacks = known.map(stackOf);
+  const bandsOf = (key: FillKey): readonly Band[] => stacks.map(({ [key]: { lower, upper } }, index) => ({ ...across(index), upper: yOf(upper), lower: yOf(lower) }));
+
+  // 先の線は、次の不足まで。不足で止まっている間は、その先を描かない
+  const next = records.findIndex(({ kind }, index) => index >= reached && kind === 'shortage');
+  const isShownAhead = isAhead && next !== reached && reached < records.length - 1;
+
+  const monthWidth = xOf(MONTH) - xOf(0);
+  const shortages = records.slice(0, lastInside + 1).flatMap(({ shortage }, index): readonly ShortageMark[] => {
+    if (shortage === null || !(index <= reached || (isShownAhead && index === next))) return [];
+    const when = index === position ? 'now' : index > reached ? 'ahead' : 'past';
+    const arm = when === 'past' ? Math.min(5, Math.max(3, monthWidth * 0.3)) : 5;
+    return [{ position: index, x: xOf(places[index]!), y: yOf(shortage.cash), bar: { from: yOf(0), to: yOf(-shortage.short) }, arm, when }];
+  });
+  const topUps = records.slice(0, known.length).flatMap(({ kind, amount }, index): readonly TopUpMark[] => {
+    const { capitalAndProfit } = known[index]!;
+    return kind === 'top-up' ? [{ x: xOf(places[index]!), from: yOf(capitalAndProfit - amount), to: yOf(capitalAndProfit) }] : [];
+  });
+
+  const every = span <= 12 ? 1 : 3; // 縦の線は、狭ければ 3 か月ごと
+  const labelEvery = [1, 2, 3, 6, 12].find((months) => months >= every && monthWidth * months > fontSize * 1.75) ?? 12;
+  const count = (length: number, by: number): readonly number[] => Array.from({ length }, (_, index) => (index + 1) * by);
+
+  const { from, to } = across(position);
+  return {
+    box,
+    ticks: values.map((value) => ({ value, y: yOf(value), text: yOf(value) < box.bottom - fontSize * 0.45 ? man(value) : null })),
+    monthLines: count(span / every - 1, every).map((month) => xOf(month * MONTH)),
+    months: count(Math.floor(span / labelEvery), labelEvery).map((month) => ({ month, x: xOf((month - 0.5) * MONTH), isNow: month === here.month })),
+    zero: yOf(0),
+    fills: { receivable: bandsOf('receivable'), loan: bandsOf('loan'), advances: bandsOf('advances'), payable: bandsOf('payable') },
+    lines: linesIn(0, Math.min(reached, lastInside)),
+    ahead: isShownAhead ? linesIn(reached, next === -1 ? lastInside : next) : { equity: [], cash: [] },
+    shortages,
+    topUps,
+    now: { from, to: Math.max(to, from + 2) },
+    veil: position < reached && to < box.right ? { from: to, to: box.right } : null,
+    ...labelsOf({ gap: gaps[position]!, short: here.shortage?.short ?? null, from, to, box, shortages, yOf, fontSize, words }),
+    unit: { x: 2, y: height - fontSize * 0.45 },
+  };
+}
+
+interface Labelled extends Pick<GapFigure, 'box' | 'shortages'> {
+  readonly gap: Gap;
+  /** いまの記録が不足なら、足りない額 */
+  readonly short: number | null;
+  readonly from: number;
+  readonly to: number;
+  readonly yOf: (yen: number) => number;
+  readonly fontSize: number;
+  readonly words: Text['gap'];
+}
+
+/**
+ * いまの取引の横に書く数の、置き場所。帯の右に場所が無ければ、左に書く。
+ * 高さは、指す線の横を元にして、不足の ✕ と、先に置いた字に重ならない所まで、上下にずらす。置く順は、残す順（5.6）と同じ
+ */
+function labelsOf({ gap, short, from, to, box, shortages, yOf, fontSize, words }: Labelled): Pick<GapFigure, 'labels' | 'arrow'> {
+  const equity = `${words.equity} ${man(gap.capitalAndProfit)}`;
+  const needed = widthOf(equity, fontSize) + 12;
+  const isLeft = to + needed > box.right && from - box.left > box.right - to;
+  const room = Math.max(box.right - to, from - box.left);
+  const side = isLeft ? -1 : 1;
+  const x = isLeft ? from - 8 : to + 8;
+
+  const labels: Label[] = [];
+  const bounds = { top: box.top + fontSize * 0.6, bottom: box.bottom - 3 };
+  /** 字を 1 つ置く。`y` は初めに試す高さ、`first` は先にずらす向き。`limits` の中に空いた所が無ければ、置かない */
+  const put = (key: Label['key'], text: string, y: number, first: 1 | -1, { at = x, limits = bounds } = {}): boolean => {
+    const width = widthOf(text, fontSize);
+    const [left, right] = isLeft ? [at - width, at] : [at, at + width];
+    const isFree = (each: number): boolean =>
+      each >= limits.top &&
+      each <= limits.bottom &&
+      labels.every((other) => Math.abs(other.y - each) >= fontSize * 1.35) &&
+      shortages.every((mark) => mark.x + mark.arm + 2 < left || mark.x - mark.arm - 2 > right || mark.y + mark.arm + 2 < each - fontSize * 0.85 || mark.y - mark.arm - 2 > each + fontSize * 0.25);
+    const start = Math.max(limits.top, Math.min(limits.bottom, y));
+    for (let shift = 0; shift <= box.bottom - box.top; shift += fontSize / 4)
+      for (const each of [start + first * shift, start - first * shift])
+        if (isFree(each)) {
+          labels.push({ key, x: at, y: each, anchor: isLeft ? 'end' : 'start', text });
+          return true;
+        }
+    return false;
+  };
+
+  const [equityY, cashY] = [yOf(gap.capitalAndProfit), yOf(gap.cash)];
+  const distance = Math.abs(equityY - cashY);
+  const up = gap.capitalAndProfit >= gap.cash ? -1 : 1; // 「元手＋利益」を、現金の上に書くか、下に書くか
+  const push = Math.max(0, (fontSize * 1.5 - distance) / 2);
+  put('cash', `${words.cash} ${man(gap.cash)}`, cashY - up * push + fontSize * 0.35, up === 1 ? -1 : 1);
+  if (short !== null) put('short', `✕ ${needed * 0.75 > room ? man(short) : words.short(man(short))}`, Math.max(yOf(-short) + fontSize * 1.1, cashY + fontSize * 1.8), 1);
+  put('equity', needed > room ? man(gap.capitalAndProfit) : equity, equityY + up * push + fontSize * 0.35, up);
+
+  // すき間は、2 本の線が離れていて、間に場所があるときだけ書く。書かなくても、図の下で読める
+  if (distance <= fontSize * 4.6) return { labels, arrow: null };
+  const between = { top: Math.min(equityY, cashY) + fontSize, bottom: Math.max(equityY, cashY) - fontSize };
+  const isWritten = put('gap', `${words.gap} ${man(gap.gap)}`, (between.top + between.bottom) / 2 + fontSize * 0.35, 1, { at: x + side * 12, limits: between });
+  return { labels, arrow: isWritten ? { x: x + side * 5, from: between.top, to: between.bottom } : null };
+}

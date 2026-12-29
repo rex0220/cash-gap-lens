@@ -1,0 +1,68 @@
+/* Cash Gap Lens の配色。地と文字と強調の色は、ほかの Lens（Dracula 系のダークテーマ）にそろえる（UI-12） */
+/* クラスの名前を拾うのは、このフォルダーの中だけ。省くと、文書やテストに書いた語まで拾い、公開するスタイルが変わる */
+@import 'tailwindcss' source('.');
+@import './layout.css';
+
+@theme static {
+  /* 地の色 */
+  --color-canvas: #21222c; /* ページの背景 */
+  --color-panel: #282a36; /* パネルの背景 */
+  --color-raised: #343746; /* ボタン・入力欄 */
+  --color-line: #44475a; /* 罫線 */
+
+  /* 文字の色。`ink` は、図の現金の線にも使う */
+  --color-ink: #f8f8f2;
+  --color-muted: #a4afd6; /* 補足・ラベル */
+  --color-faint: #8b96c6; /* 無効な操作 */
+
+  /* 役割で固定する強調の色 */
+  --color-ok: #50fa7b; /* Run */
+  --color-changed: #ffb86c; /* 知らせ */
+  --color-here: #f1fa8c; /* いまの取引・選んだもの・足した元手 */
+  --color-accent: #bd93f9; /* 操作できるもの・フォーカス */
+  --color-bad: #ff6e6e; /* 不足 */
+
+  /* すき間の図。色覚の違いと、地との差の検査を通したもの（docs/architecture.md 付録 D.3）。模様でも見分けられる */
+  --color-equity: #cdb4ff; /* 元手 ＋ 利益の累計 */
+  --color-receivable: #d46a1c;
+  --color-loan: #1fb588;
+  --color-advances: #a94fbf;
+  --color-payable: #4a97f0;
+
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Hiragino Sans',
+    'Noto Sans JP',
+    sans-serif;
+}
+
+/* 中だけを送る欄。続きがあることが分かるように、送りの棒をいつも出す */
+.scroll-pane {
+  overflow-y: auto;
+}
+.scroll-pane::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+.scroll-pane::-webkit-scrollbar-thumb {
+  border-radius: 0.25rem;
+  background-color: var(--color-faint);
+}
+
+/* キーボードで操作するときの、フォーカスの縁取り */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

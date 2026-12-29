@@ -21,7 +21,7 @@ describe('7 つの実験の条件（要件 7.1、設計書 3.8）', () => {
   // 標準と違う値だけを書く。ここが落ちるのは、公開した後の実験の中身を変えたとき（SHR-01）
   const EXPECTED: [ExperimentId, before: ExperimentId | null, changes: Partial<Conditions>][] = [
     ['flat-1', null, {}],
-    ['growing-1', null, { growth }],
+    ['growing-1', 'flat-1', { growth }],
     ['limit-1', null, { growth: 20 * MAN }],
     ['early-receipt-1', 'growing-1', { growth, receiptLag: 1 }],
     ['advance-1', 'growing-1', { growth, advanceRate: 30 }],
@@ -29,7 +29,7 @@ describe('7 つの実験の条件（要件 7.1、設計書 3.8）', () => {
     ['loan-1', 'growing-1', { growth, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 } }],
   ];
 
-  it('中身・並び・「前」が、表のとおり（EXP-02）', () => {
+  it('中身・並び・「前」が、表のとおり（EXP-02・03）', () => {
     expect(EXPERIMENTS).toEqual(EXPECTED.map(([id, before, changes]) => ({ id, before, conditions: company(changes) })));
   });
 

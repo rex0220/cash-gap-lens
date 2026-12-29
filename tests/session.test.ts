@@ -4,6 +4,7 @@ import {
   type Conditions,
   createRun,
   deliveryOf,
+  keepAsBefore,
   type Move,
   openSession,
   reset,
@@ -13,6 +14,7 @@ import {
   step,
   stepBack,
   type StepUnit,
+  toDivergence,
   toFirstShortage,
   topUp,
   type TransactionRecord,
@@ -292,11 +294,86 @@ describe('やり直す（STP-05・STP-07）', () => {
   });
 });
 
+describe('「前」を留める、入れ替える、分かれ目へ移る（CMP-02・04、設計書 5.3）', () => {
+  const flat = company();
+
+  it('留めている間は、何度変えても「前」が同じ。留めなければ、変える前が「前」になる', () => {
+    const start = openSession(GROWING, flat);
+    const [once, twice] = [80, 90].map((costRate) => changeConditions(start, { ...GROWING, costRate: costRate + 1 }, true));
+    expect([once?.before, twice?.before]).toEqual([start.before, start.before]);
+    expect(changeConditions(once!, flat, true).before).toBe(start.before);
+    expect(changeConditions(start, flat).before).toBe(start.run);
+  });
+
+  it('留めるときに「前」が無ければ、無いまま。条件が同じなら、留めても留めなくても、渡した Session をそのまま返す', () => {
+    const session = after(GROWING, 4);
+    expect(changeConditions(session, flat, true).before).toBeNull();
+    for (const keepBefore of [true, false]) expect(changeConditions(session, { ...GROWING }, keepBefore)).toBe(session);
+  });
+
+  it('いまの条件を「前」にする。位置は変わらず、もう同じ条件が「前」にあれば、そのまま返す', () => {
+    const session = seek(after(GROWING, 6), 4);
+    const kept = keepAsBefore(session);
+    expect(kept).toEqual({ ...session, before: session.run });
+    expect(keepAsBefore(kept)).toBe(kept);
+    const same = openSession(GROWING, GROWING);
+    expect(keepAsBefore(same)).toBe(same);
+    expect(keepAsBefore(openSession(GROWING, flat)).before?.conditions).toEqual(GROWING);
+  });
+
+  it('分かれ目へは、まだ着いていなければ進み、過ぎていれば戻る。無ければ、わけを返す', () => {
+    const start = openSession(GROWING, flat);
+    const cash = go(toDivergence(start, 'cash'));
+    expect([here(cash).month, here(cash).kind, cash.reached]).toEqual([2, 'pay-cost', cash.position]);
+    const profit = go(toDivergence(cash, 'profit'));
+    expect([here(profit).month, here(profit).kind, profit.reached]).toEqual([2, 'deliver', cash.position]);
+    expect(refusal(toDivergence(openSession(GROWING), 'cash'))).toBe('no-before');
+    expect(refusal(toDivergence(openSession(GROWING, GROWING), 'cash'))).toBe('no-divergence');
+  });
+
+  it('「前」だけにある分かれ目では、手前の「後」の記録へ移る（CMP-04）', () => {
+    const late = openSession({ ...GROWING, paymentLag: 1 }, GROWING);
+    expect([here(go(toDivergence(late, 'cash'))).month, here(go(toDivergence(late, 'cash'))).kind]).toEqual([1, 'deliver']);
+  });
+});
+
+describe('途中の位置から開く（SHR-01、設計書 5.3）', () => {
+  it('着いたことのある所と、いまの位置を渡せる。渡した位置から、そのまま進める', () => {
+    const session = openSession(GROWING, company(), { position: 10, reached: 12 });
+    expect(session).toEqual({ ...openSession(GROWING, company()), position: 10, reached: 12 });
+    expect(here(session).kind).toBe('shortage');
+    expect(go(step(session, 'transaction')).position).toBe(11); // 足した後なので、選び直さない
+    expect(refusal(step(openSession(GROWING, null, { position: 10, reached: 10 }), 'transaction'))).toBe('needs-top-up');
+  });
+
+  it('-0 は 0 にそろえる', () => {
+    const { position, reached } = openSession(GROWING, null, { position: -0, reached: -0 });
+    expect([Object.is(position, 0), Object.is(reached, 0)]).toEqual([true, true]);
+  });
+
+  it.each([
+    [-1, 5],
+    [6, 5],
+    [1.5, 5],
+    [NaN, 5],
+    [0, 1.5],
+    [0, NaN],
+    [0, 153],
+    [0, Infinity],
+  ])('開けない位置（%d、%d）は、例外にする', (position, reached) => {
+    expect(() => openSession(GROWING, null, { position, reached })).toThrow(RangeError);
+  });
+  it('いちばん終わりの記録では、開ける', () => {
+    expect(openSession(GROWING, null, { position: 152, reached: 152 }).reached).toBe(152);
+  });
+});
+
 it('どの操作も、渡した Session を変えない。返した値は凍結してある（ENG-03）', () => {
   const session = after(GROWING, 4);
   const copy = { ...session };
-  const results = [step(session, 'month'), stepBack(session, 'month'), toFirstShortage(session), topUp(session)];
-  const sessions = [seek(session, 3), reset(session), changeConditions(session, company()), openSession(GROWING)];
+  const compared = openSession(GROWING, company());
+  const results = [step(session, 'month'), stepBack(session, 'month'), toFirstShortage(session), topUp(session), toDivergence(compared, 'cash'), toDivergence(session, 'cash')];
+  const sessions = [seek(session, 3), reset(session), changeConditions(session, company()), changeConditions(session, company(), true), keepAsBefore(session), openSession(GROWING), openSession(GROWING, null, { position: 1, reached: 2 })];
   expect(session).toEqual(copy);
   expect([session, ...results, ...results.flatMap((move) => (move.ok ? [move.session] : [])), ...sessions].every(Object.isFrozen)).toBe(true);
 });

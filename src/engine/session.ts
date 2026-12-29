@@ -1,4 +1,5 @@
 // 記録の列の上での、位置の移動（設計書 3.6）。計算はしない。操作のたびに新しい値を返す（AD-07）。
+import { divergenceOf, type Measure } from './compare';
 import type { Conditions, Loan } from './conditions';
 import { frozen } from './frozen';
 import { createRun, type Run } from './run';
@@ -24,12 +25,20 @@ const refused = <Reason extends string>(reason: Reason): Move<Reason> => frozen(
 const movedTo = (session: Session, position: number): { readonly ok: true; readonly session: Session } =>
   frozen({ ok: true, session: { ...session, position, reached: Math.max(session.reached, position) } });
 
+/** 位置として使える番号か。`end` は、使える番号の次 */
+const isPosition = (value: number, end: number): boolean => Number.isInteger(value) && value >= 0 && value < end;
+
 const isShortage = ({ records }: Run, position: number): boolean => records[position]?.kind === 'shortage';
 /** 「1 か月」の `Step` が止まる所: 始まり、毎月の最後の記録、不足（AD-06） */
 const isStop = (run: Run, position: number): boolean => isShortage(run, position) || run.records[position]?.month !== run.records[position + 1]?.month;
 
-/** 始まりの位置で開く。`before` は「前」に入れる条件（EXP-02） */
-export const openSession = (conditions: Conditions, before: Conditions | null = null): Session => opened(createRun(conditions), before && createRun(before));
+/** 開く。`before` は「前」に入れる条件（EXP-02）。`at` は、共有 URL の位置（SHR-01）で、省くと始まり。無い位置は、呼ぶ側の誤りなので例外 */
+export function openSession(conditions: Conditions, before: Conditions | null = null, at: Pick<Session, 'position' | 'reached'> = { position: 0, reached: 0 }): Session {
+  const run = createRun(conditions);
+  const { position, reached } = at;
+  if (!isPosition(reached, run.records.length) || !isPosition(position, reached + 1)) throw new RangeError(`開けない位置です: ${position}、${reached}`);
+  return frozen({ run, before: before && createRun(before), position: position + 0, reached: reached + 0 }); // -0 を 0 にそろえる
+}
 
 /** 進む（STP-01）。初めて着いた不足からは、足すことを選ぶまで進めない（BIZ-06） */
 export function step(session: Session, unit: StepUnit): Move<'at-end' | 'needs-top-up'> {
@@ -63,7 +72,7 @@ export function toFirstShortage(session: Session): Move<'no-shortage'> {
 
 /** 着いたことのある記録へ移る（STP-04・STP-06） */
 export function seek(session: Session, position: number): Session {
-  if (!Number.isInteger(position) || position < 0 || position > session.reached) throw new RangeError(`まだ着いていないか、無い記録です: ${position}`);
+  if (!isPosition(position, session.reached + 1)) throw new RangeError(`まだ着いていないか、無い記録です: ${position}`);
   return movedTo(session, position + 0).session; // -0 を 0 にそろえる
 }
 
@@ -75,6 +84,21 @@ const isSameLoan = (a: Loan | null, b: Loan | null): boolean =>
 const isSame = (a: Conditions, b: Conditions): boolean =>
   (Object.keys(a) as (keyof Conditions)[]).every((key) => (key === 'loan' ? isSameLoan(a.loan, b.loan) : a[key] === b[key]));
 
-/** 条件を変え、初めの月からやり直す。変える前の結果は「前」として残す（STP-05）。同じ条件なら、何も変えない */
-export const changeConditions = (session: Session, conditions: Conditions): Session =>
-  isSame(session.run.conditions, conditions) ? session : opened(createRun(conditions), session.run);
+/**
+ * 条件を変え、初めの月からやり直す。変える前の結果は「前」として残す（STP-05）。`keepBefore` なら、「前」を留める（CMP-02）。
+ * 同じ条件なら、何も変えない
+ */
+export const changeConditions = (session: Session, conditions: Conditions, keepBefore = false): Session =>
+  isSame(session.run.conditions, conditions) ? session : opened(createRun(conditions), keepBefore ? session.before : session.run);
+
+/** いまの条件を「前」にする（CMP-02）。位置は変えない。もう同じ条件が「前」にあれば、何も変えない */
+export const keepAsBefore = (session: Session): Session =>
+  session.before !== null && isSame(session.before.conditions, session.run.conditions) ? session : frozen({ ...session, before: session.run });
+
+/** 分かれ目へ移る（CMP-04）。まだ着いていなければ進む。初めの不足より手前にあるので、足すことを選ばずに移れる */
+export function toDivergence(session: Session, what: Measure): Move<'no-before' | 'no-divergence'> {
+  const { run, before } = session;
+  if (before === null) return refused('no-before');
+  const divergence = divergenceOf(run, before, what);
+  return divergence === null ? refused('no-divergence') : movedTo(session, divergence.position);
+}

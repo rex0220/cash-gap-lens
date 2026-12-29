@@ -1,0 +1,76 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { vi } from 'vitest';
+import type { ExperimentId } from '../../src/samples';
+import { App } from '../../src/ui/App';
+
+// 画面全体を描いて、利用者と同じように動かす。名前は、読み上げの名前で探す。
+
+export function show(): void {
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+export const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
+export const hasButton = (name: string | RegExp): boolean => screen.queryByRole('button', { name }) !== null;
+export const isOff = (name: string): boolean => button(name).getAttribute('aria-disabled') === 'true';
+/** 押す。押せないボタンなら、間違いとして止める */
+export function press(name: string, times = 1): void {
+  for (let count = 0; count < times; count += 1) {
+    if (isOff(name)) throw new Error(`ボタン「${name}」を押せません`);
+    fireEvent.click(button(name));
+  }
+}
+/** 押せないわけ。読み上げでは、ボタンの説明になる。押せるなら `null` */
+export const whyOf = (name: string): string | null => (isOff(name) ? document.getElementById(button(name).getAttribute('aria-describedby')!)!.textContent : null);
+
+/** 選ぶボタンの組 */
+const group = (name: string): HTMLElement => screen.getByRole('group', { name });
+export const choiceIn = (name: string, choice: string): HTMLButtonElement => within(group(name)).getByRole('button', { name: choice });
+export const choose = (name: string, choice: string): void => void fireEvent.click(choiceIn(name, choice));
+export const chosen = (name: string): string => within(group(name)).getByRole('button', { pressed: true }).textContent;
+
+export const slider = (name: string): HTMLInputElement => screen.getByRole<HTMLInputElement>('slider', { name });
+export const hasSlider = (name: string): boolean => screen.queryByRole('slider', { name }) !== null;
+export const spoken = (name: string): string => slider(name).getAttribute('aria-valuetext')!;
+export const slide = (name: string, value: number): void => void fireEvent.change(slider(name), { target: { value: String(value) } });
+export const focus = (element: HTMLElement): void => act(() => element.focus());
+
+export const openExperiment = (id: ExperimentId): void => void fireEvent.change(screen.getByRole('combobox'), { target: { value: id } });
+/** 選ぶ欄に出ている名前。happy-dom の `selectedOptions` は、選び直しても替わらないので使わない */
+export function experiment(): string {
+  const { options, selectedIndex } = screen.getByRole<HTMLSelectElement>('combobox');
+  return options[selectedIndex]!.textContent;
+}
+
+/** 時計を進める */
+export const pass = (milliseconds: number): void => act(() => void vi.advanceTimersByTime(milliseconds));
+/** ページが隠れる */
+export function leave(by: 'pagehide' | 'visibilitychange'): void {
+  if (by === 'pagehide') return void fireEvent(window, new Event(by));
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  fireEvent(document, new Event(by));
+}
+
+const region = (name: string): HTMLElement => screen.getByRole('region', { name });
+/** 名前を付けた部分の文字 */
+export const part = (name: string): string | null => document.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
+export const clock = (): string => part('clock')!;
+/** いまの記録の名前 */
+export const heading = (): string => within(region('解説')).getByRole('heading', { level: 3 }).textContent;
+export const figure = (): HTMLElement => within(region('すき間の図')).getByRole('img');
+/** 図の中の、名前を付けた部分 */
+export const drawn = (name: string): Element[] => [...figure().querySelectorAll(`[data-part="${name}"]`)];
+/** 着いていない所の、2 本の線。描いていなければ、長さが無い */
+export const linesAhead = (): number => figure().querySelectorAll('[data-part="ahead"] path:not([d=""])').length;
+/** 式の欄の額。動いた額があれば、後ろに付ける */
+export const equation = (): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    [...region('式の欄').querySelectorAll('.term')].map((term) => {
+      const [name, change] = [...term.querySelector('dt')!.children].map((each) => each.textContent.trim());
+      const amount = term.querySelector('dd')!.lastChild!.textContent!;
+      return [name!, change === undefined ? amount : `${amount}（${change}）`];
+    }),
+  );

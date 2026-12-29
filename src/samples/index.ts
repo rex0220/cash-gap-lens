@@ -30,7 +30,7 @@ const LIST: readonly Experiment[] = [
   // 伸びる会社
   {
     id: 'growing-1',
-    before: null,
+    before: 'flat-1',
     conditions: { capital: 2_000_000, firstSales: 1_000_000, growth: 300_000, costRate: 80, receiptLag: 2, paymentLag: 0, advanceRate: 0, loan: null },
   },
   // 伸びの上限

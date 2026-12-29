@@ -1,0 +1,51 @@
+import type { Session } from '../../engine';
+import { man, signedMan, type Text } from '../../text';
+import { termsAt, type TermKey } from '../model/equation';
+import { recordOf } from '../model/player';
+import { fillOf } from './Fills';
+
+/** 式の中の、額の前に付ける記号 */
+const SIGNS: Readonly<Record<TermKey, string>> = { cash: '', capital: '＝', profit: '＋', receivable: '−', payable: '＋', advances: '＋', loan: '＋' };
+
+/** 図の線と塗りの見本。元手と利益の累計は、合わせて 1 本の線 */
+function Swatch({ term }: { readonly term: TermKey }) {
+  const isLine = term === 'cash' || term === 'capital' || term === 'profit';
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" className="mr-1 inline-block size-[0.8em] shrink-0 self-center overflow-hidden rounded-xs">
+      {isLine ? <path d="M0 6H12" strokeWidth={term === 'cash' ? 4 : 2.5} className={term === 'cash' ? 'stroke-ink' : 'stroke-equity'} /> : <rect width="12" height="12" fill={fillOf(term)} />}
+    </svg>
+  );
+}
+
+/** 式の欄（ACC-02、UI-09）。いまの 7 つの額と、いまの取引で動いた額。8 つめの場所に、単位を書く */
+export function EquationPanel({ session, text }: { readonly session: Session; readonly text: Text }) {
+  const t = text.equation;
+  const { topUps } = recordOf(session).state;
+  return (
+    <section aria-label={t.title} className="equation-panel rounded-md border border-line bg-panel px-2.5 py-1">
+      <dl className="equation">
+        {termsAt(session).map(({ key, amount, change }) => (
+          <div key={key} className="term min-w-0">
+            <dt className="flex gap-1 whitespace-nowrap text-muted">
+              <span className="truncate">
+                <Swatch term={key} />
+                {t.terms[key]}
+              </span>
+              {change === 0 ? null : <b data-part="change" className="font-mono font-semibold text-here">{signedMan(change)}</b>}
+            </dt>
+            <dd className="h-5 font-mono text-[0.95rem] leading-5 font-semibold whitespace-nowrap tabular-nums">
+              {SIGNS[key] === '' ? null : <span className="mr-1 text-muted">{SIGNS[key]}</span>}
+              {man(amount)}
+            </dd>
+            {/* 足した元手の内訳は、短い説明より優先する（5.8） */}
+            {key === 'capital' && topUps > 0 ? <dd data-part="parts" className="text-[0.72rem] leading-[1.15] text-here">{t.parts(man(session.run.conditions.capital), man(topUps))}</dd> : <dd className="hint min-h-[1.05rem] truncate text-muted">{t.hints[key]}</dd>}
+          </div>
+        ))}
+        <div data-part="unit" className="self-center text-[0.72rem] text-muted">
+          <dt>{text.unitIs}</dt>
+          <dd>{text.unit}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
