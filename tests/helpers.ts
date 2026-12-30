@@ -14,6 +14,7 @@ export const conditions = (changes: Json = {}): Json => ({
   receiptLag: 2,
   paymentLag: 0,
   advanceRate: 0,
+  developmentMonths: 1,
   loan: null,
   ...changes,
 });
@@ -35,7 +36,7 @@ const LOANS: readonly (Loan | null)[] = [
   { amount: 300 * MAN, borrowMonth: 35, repayMonth: 36 },
 ];
 
-/** DEF-01 の範囲の端どうしの、すべての組み合わせ（TST-02）。時期は、範囲の中の値も全部入れる */
+/** DEF-01 の範囲の端どうしの、すべての組み合わせ（TST-02）。時期は、範囲の中の値も全部入れる。開発は 1 か月 */
 export const ENDS: readonly Conditions[] = [0, 1000 * MAN].flatMap((capital) =>
   [0, 50 * MAN].flatMap((growth) =>
     [50, 95].flatMap((costRate) =>
@@ -45,5 +46,8 @@ export const ENDS: readonly Conditions[] = [0, 1000 * MAN].flatMap((capital) =>
     ),
   ),
 );
+
+/** 開発の月数を変えた、範囲の端の組み合わせ（TST-06） */
+export const endsWith = (developmentMonths: number): readonly Conditions[] => ENDS.map((each) => company({ ...each, developmentMonths }));
 
 export const profitOf = ({ sales, costOfSales }: Balances): number => sales - costOfSales;

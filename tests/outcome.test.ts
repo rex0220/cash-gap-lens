@@ -30,13 +30,13 @@ describe('覚えておく上限（DEF-03、設計書 5.8）', () => {
   it('エンジンで求めたものと同じ。伸びだけが違えば、求め直さない', () => {
     const conditions = company({ capital: 264 * MAN });
     const limit = limitOf(conditions);
-    expect(limit).toEqual({ kind: 'limit', growth: 30 * MAN });
+    expect(limit).toEqual({ kind: 'limit', growth: 30 * MAN, isShortAbove: true });
     expect(limitOf({ ...conditions, growth: 50 * MAN })).toBe(limit);
   });
 
   it('伸びのほかの条件が 1 つでも違えば、取り違えない', () => {
     const loan = { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 };
-    const list = [{}, { capital: 100 * MAN }, { costRate: 81 }, { receiptLag: 1 }, { paymentLag: 1 }, { advanceRate: 10 }, { loan }, { loan: { ...loan, amount: 101 * MAN } }, { loan: { ...loan, borrowMonth: 4 } }, { loan: { ...loan, repayMonth: 13 } }].map(company);
+    const list = [{}, { capital: 100 * MAN }, { costRate: 81 }, { receiptLag: 1 }, { paymentLag: 1 }, { advanceRate: 10 }, { developmentMonths: 2 }, { loan }, { loan: { ...loan, amount: 101 * MAN } }, { loan: { ...loan, borrowMonth: 4 } }, { loan: { ...loan, repayMonth: 13 } }].map(company);
     for (const _ of [1, 2]) for (const conditions of list) expect(limitOf(conditions)).toEqual(growthLimit(conditions));
   });
 });

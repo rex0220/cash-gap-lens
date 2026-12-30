@@ -26,7 +26,7 @@ describe('3 つの表を、手で計算した値と比べる（ACC-03）', () =>
     expect(inMan(statementsAt(GROWING, 10))).toEqual({
       profitAndLoss: { month: { sales: 160, costOfSales: 128, profit: 32 }, total: { sales: 390, costOfSales: 312, profit: 78 } },
       balanceSheet: {
-        assets: { cash: 116, receivable: 290, total: 406 },
+        assets: { cash: 116, receivable: 290, workInProgress: 0, total: 406 },
         liabilities: { payable: 128, advances: 0, loan: 0, total: 128 },
         equity: { capital: 200, profit: 78, total: 278 },
       },
@@ -74,7 +74,7 @@ describe('表どうしが、いつも合う（ACC-03、GEN-02）', () => {
   function faultsOf({ profitAndLoss, balanceSheet: { assets, liabilities, equity }, cashFlow }: Statements, previous: Statements | null): string[] {
     const checks: [string, boolean][] = [
       ['貸借対照表の左右', assets.total === liabilities.total + equity.total],
-      ['貸借対照表の合計', assets.total === assets.cash + assets.receivable && liabilities.total === liabilities.payable + liabilities.advances + liabilities.loan && equity.total === equity.capital + equity.profit],
+      ['貸借対照表の合計', assets.total === assets.cash + assets.receivable + assets.workInProgress && liabilities.total === liabilities.payable + liabilities.advances + liabilities.loan && equity.total === equity.capital + equity.profit],
       ['損益計算書と貸借対照表の利益', profitAndLoss.total.profit === equity.profit],
       ['現金の動きの始め', cashFlow.total.opening === 0 && cashFlow.month.opening === (previous?.balanceSheet.assets.cash ?? 0)],
     ];
@@ -82,7 +82,7 @@ describe('表どうしが、いつも合う（ACC-03、GEN-02）', () => {
       const [before, debts] = [from?.balanceSheet, from?.balanceSheet.liabilities];
       // 営業の現金を、利益と残高の増え方から、別に求める
       const operating =
-        pl.profit - (assets.receivable - (before?.assets.receivable ?? 0)) + (liabilities.payable - (debts?.payable ?? 0)) + (liabilities.advances - (debts?.advances ?? 0));
+        pl.profit - (assets.receivable - (before?.assets.receivable ?? 0)) - (assets.workInProgress - (before?.assets.workInProgress ?? 0)) + (liabilities.payable - (debts?.payable ?? 0)) + (liabilities.advances - (debts?.advances ?? 0));
       const financing = equity.capital - (before?.equity.capital ?? 0) + (liabilities.loan - (debts?.loan ?? 0));
       checks.push(
         [`${name}の損益の引き算`, pl.profit === pl.sales - pl.costOfSales],
@@ -132,15 +132,15 @@ describe('表どうしが、いつも合う（ACC-03、GEN-02）', () => {
 describe('すき間（ACC-02）', () => {
   it('伸びる会社の初めの不足では、すき間 162 = 売掛金 290 − 買掛金 128', () => {
     const state = GROWING.records[10]?.state;
-    expect(state && inMan(gapOf(state))).toEqual({ capitalAndProfit: 278, cash: 116, gap: 162, receivable: 290, payable: 128, advances: 0, loan: 0 });
+    expect(state && inMan(gapOf(state))).toEqual({ capitalAndProfit: 278, cash: 116, gap: 162, receivable: 290, workInProgress: 0, payable: 128, advances: 0, loan: 0 });
   });
 
   it('範囲の端の、すべての記録で、4 つの分がすき間と合う。借りた分だけ現金が多ければ、マイナスになる', () => {
     let [wrong, negative] = [0, 0];
     for (const { records } of ENDS.map((conditions) => createRun(conditions)))
       for (const { state } of records) {
-        const { capitalAndProfit, cash, gap, receivable, payable, advances, loan } = gapOf(state);
-        if (gap !== capitalAndProfit - cash || gap !== receivable - payable - advances - loan || cash !== state.balances.cash || capitalAndProfit !== state.balances.capital + profitOf(state.balances)) wrong += 1;
+        const { capitalAndProfit, cash, gap, receivable, workInProgress, payable, advances, loan } = gapOf(state);
+        if (gap !== capitalAndProfit - cash || gap !== receivable + workInProgress - payable - advances - loan || cash !== state.balances.cash || capitalAndProfit !== state.balances.capital + profitOf(state.balances)) wrong += 1;
         if (gap < 0) negative += 1;
       }
     expect(wrong).toBe(0);

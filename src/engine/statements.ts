@@ -12,7 +12,7 @@ export interface ProfitAndLoss {
 
 /** 貸借対照表。資産の合計は、負債と純資産の合計と同じ */
 export interface BalanceSheet {
-  readonly assets: { readonly cash: number; readonly receivable: number; readonly total: number };
+  readonly assets: { readonly cash: number; readonly receivable: number; readonly workInProgress: number; readonly total: number };
   readonly liabilities: { readonly payable: number; readonly advances: number; readonly loan: number; readonly total: number };
   /** 純資産。`profit` は、初めからの利益の累計 */
   readonly equity: { readonly capital: number; readonly profit: number; readonly total: number };
@@ -44,10 +44,11 @@ export interface Statements {
 export interface Gap {
   readonly capitalAndProfit: number;
   readonly cash: number;
-  /** すき間。現金のほうが多ければマイナス。売掛金 − 買掛金 − 前受金 − 借入金 と同じ */
+  /** すき間。現金のほうが多ければマイナス。売掛金 + 仕掛品 − 買掛金 − 前受金 − 借入金 と同じ */
   readonly gap: number;
   /** 現金を減らしている分 */
   readonly receivable: number;
+  readonly workInProgress: number;
   /** 現金を増やしている分 */
   readonly payable: number;
   readonly advances: number;
@@ -86,10 +87,10 @@ const profitAndLoss = (from: Balances, to: Balances): ProfitAndLoss => ({
 });
 
 function balanceSheet(balances: Balances): BalanceSheet {
-  const { cash, receivable, payable, advances, loan, capital } = balances;
+  const { cash, receivable, workInProgress, payable, advances, loan, capital } = balances;
   const profit = profitOf(balances);
   return {
-    assets: { cash, receivable, total: cash + receivable },
+    assets: { cash, receivable, workInProgress, total: cash + receivable + workInProgress },
     liabilities: { payable, advances, loan, total: payable + advances + loan },
     equity: { capital, profit, total: capital + profit },
   };
@@ -124,9 +125,9 @@ export function statementsAt(run: Run, position: number): Statements {
 }
 
 export function gapOf({ balances }: State): Gap {
-  const { cash, receivable, payable, advances, loan, capital } = balances;
+  const { cash, receivable, workInProgress, payable, advances, loan, capital } = balances;
   const capitalAndProfit = capital + profitOf(balances);
-  return frozen({ capitalAndProfit, cash, gap: capitalAndProfit - cash, receivable, payable, advances, loan });
+  return frozen({ capitalAndProfit, cash, gap: capitalAndProfit - cash, receivable, workInProgress, payable, advances, loan });
 }
 
 /** 毎月の最後の記録。36 件 */
@@ -144,9 +145,12 @@ export function outcomeOf(run: Run): Outcome {
   return frozen({ shortage, lowestCash: { amount, months: ends.filter(({ cash }) => cash === amount).map(({ month }) => month) } });
 }
 
-/** その月の納品の記録の番号。まだ入金されていない売上から、原因の納品へ移るときに使う（ACC-04、STP-04） */
-export function deliveryOf({ records }: Run, deal: number): number {
-  const delivery = records.find((record) => record.kind === 'deliver' && record.deal === deal);
-  if (!delivery) throw new RangeError(`その月の納品はありません: ${deal}`);
-  return delivery.position;
+function positionOf({ records }: Run, kind: Kind, deal: number, name: string): number {
+  const record = records.find((each) => each.kind === kind && each.deal === deal);
+  if (!record) throw new RangeError(`その月に受けた注文の、${name}はありません: ${deal}`);
+  return record.position;
 }
+/** `deal` か月目に受けた注文の、受注の記録の番号。作りかけの注文から、受けた所へ移るときに使う（UI-16、STP-04） */
+export const orderOf = (run: Run, deal: number): number => positionOf(run, 'order', deal, '受注');
+/** `deal` か月目に受けた注文の、納品の記録の番号。まだ入金されていない売上から、原因の納品へ移るときに使う（ACC-04、STP-04）。36 か月の中で納品しなければ、例外にする */
+export const deliveryOf = (run: Run, deal: number): number => positionOf(run, 'deliver', deal, '納品');

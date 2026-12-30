@@ -13,7 +13,7 @@ export {
   STANDARD,
 } from './conditions';
 export type { Account, Balances, Entry, Line } from './ledger';
-export { createRun, type Kind, type Lot, type Run, type Shortage, type State, type TransactionRecord } from './run';
+export { type Cost, createRun, type Deal, dealOf, type Kind, type Lot, type Run, type Shortage, type State, type TransactionRecord } from './run';
 export {
   type BalanceSheet,
   type CashFlow,
@@ -22,6 +22,7 @@ export {
   gapOf,
   type MonthEnd,
   monthEndsOf,
+  orderOf,
   type Outcome,
   outcomeOf,
   type ProfitAndLoss,
@@ -29,5 +30,5 @@ export {
   statementsAt,
 } from './statements';
 export { changeConditions, keepAsBefore, type Move, openSession, reset, seek, type Session, step, stepBack, type StepUnit, toDivergence, toFirstShortage, topUp } from './session';
-export { type Divergence, divergenceOf, type Match, matchAt, type Measure, placeOf, placesOf } from './compare';
+export { type Crossing, crossingOf, type Divergence, divergenceOf, type Match, matchAt, type Measure, placeOf, placesOf } from './compare';
 export { type GrowthLimit, growthLimit } from './limit';

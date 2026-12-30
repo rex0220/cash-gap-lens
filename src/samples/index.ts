@@ -1,4 +1,4 @@
-// 7 つの実験の条件（要件 7.1、設計書 3.8）。画面に出す順に並べる。金額は円。
+// 7 つの実験の条件（要件 7.1、設計書 3.8・6.3）。画面に出す順に並べる。金額は円。
 //
 // 共有 URL に入る予定なので、公開した後は中身を変えない。直すときは `growing-2` のように足す（SHR-01）。
 // 後の版で標準の値を変えても意味が変わらないように、標準と同じ値も全部書く（AD-11）。
@@ -20,7 +20,9 @@ function fixed(experiment: Experiment): Experiment {
   return Object.freeze(experiment);
 }
 
-const LIST: readonly Experiment[] = [
+/** v1.0.0 で公開した 7 つ。開発の月数が無かったころの形のまま、書き直さない（SHR-01） */
+type FirstExperiment = Omit<Experiment, 'conditions'> & { readonly conditions: Omit<Conditions, 'developmentMonths'> };
+const FIRST: readonly FirstExperiment[] = [
   // 横ばいの会社
   {
     id: 'flat-1',
@@ -74,4 +76,7 @@ const LIST: readonly Experiment[] = [
   },
 ];
 
-export const EXPERIMENTS: readonly Experiment[] = Object.freeze(LIST.map(fixed));
+/** 開発は 1 か月。足す場所は `Conditions` の型と同じにする。どの実験かは、項目の並ぶ順まで含めて比べるため（AD-19） */
+const withDevelopment = ({ conditions: { loan, ...rest }, ...experiment }: FirstExperiment): Experiment => ({ ...experiment, conditions: { ...rest, developmentMonths: 1, loan } });
+
+export const EXPERIMENTS: readonly Experiment[] = Object.freeze(FIRST.map(withDevelopment).map(fixed));

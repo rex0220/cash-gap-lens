@@ -9,9 +9,11 @@ const INCREASES_ON = {
   cash: 'debit',
   /** 売掛金。納品したが、まだ入金されていない売上 */
   receivable: 'debit',
-  /** 売上原価 */
+  /** 仕掛品。まだ納品していない注文に、かけた原価 */
+  workInProgress: 'debit',
+  /** 売上原価。納品した注文の原価で、費用に数えた分 */
   costOfSales: 'debit',
-  /** 買掛金。受け取ったが、まだ払っていない代金 */
+  /** 買掛金。出たが、まだ払っていない原価 */
   payable: 'credit',
   /** 前受金。納品の前に受け取った代金 */
   advances: 'credit',
@@ -42,6 +44,7 @@ export interface Entry {
 export const NO_BALANCES: Balances = frozen({
   cash: 0,
   receivable: 0,
+  workInProgress: 0,
   costOfSales: 0,
   payable: 0,
   advances: 0,
@@ -59,6 +62,7 @@ const transfer =
 export const ENTRIES = {
   start: transfer('cash', 'capital'),
   advance: transfer('cash', 'advances'),
+  work: transfer('workInProgress', 'payable'),
   receive: transfer('cash', 'receivable'),
   borrow: transfer('cash', 'loan'),
   'pay-cost': transfer('payable', 'cash'),
@@ -66,14 +70,17 @@ export const ENTRIES = {
   'top-up': transfer('cash', 'capital'),
 } as const;
 
-/** 納品の仕訳。売上と原価を一緒に計上し、前金の分は前受金から、残りは売掛金にする（ACC-01、AD-14） */
-export function deliverEntry({ sales, cost, advance }: { readonly sales: number; readonly cost: number; readonly advance: number }): Entry {
+/**
+ * 納品の仕訳。売上と原価を一緒に計上し、前金の分は前受金から、残りは売掛金にする（ACC-01、AD-14）。
+ * `costFrom` は、売上原価にする原価が、どこにあったか。開発が 1 か月なら、仕掛品を通さず、買掛金にする（AD-23）
+ */
+export function deliverEntry({ sales, cost, advance }: { readonly sales: number; readonly cost: number; readonly advance: number }, costFrom: 'payable' | 'workInProgress'): Entry {
   const prepaid: Line[] = advance === 0 ? [] : [{ account: 'advances', amount: advance }];
   return frozen({
     debit: [...prepaid, { account: 'receivable', amount: sales - advance }, { account: 'costOfSales', amount: cost }],
     credit: [
       { account: 'sales', amount: sales },
-      { account: 'payable', amount: cost },
+      { account: costFrom, amount: cost },
     ],
   });
 }

@@ -8,7 +8,7 @@ import { decodeShare, encodeShare, type Shared } from '../src/share/url';
 import { FIGURES, SPANS, TABS } from '../src/share/view';
 import { createPlayer, openShared, reset } from '../src/ui/model/player';
 import { naive } from './naive';
-import { type Readings, readingsOf } from './readings';
+import { asFirst, type FirstReadings, readingsOf } from './readings';
 
 // 公開した共有 URL を、どの CPU でも、後の版でも、同じ状態で開く（TST-05、SHR-01。設計書 5.15 の「共有 URL の一覧」）。
 // 一覧は scripts/write-urls.mjs が作る。タグを付けた後は書き直さない。ここが通らなくなったら、公開した URL も、同じ画面で開けなくなっている。
@@ -16,12 +16,12 @@ import { type Readings, readingsOf } from './readings';
 /** 1 行: `#` の後ろの文字と、一覧を作ったときの読み出し */
 interface Line {
   readonly text: string;
-  readonly readings: Readings;
+  readonly readings: FirstReadings;
 }
 const [head = '', ...rows] = readFileSync(fileURLToPath(new URL('urls/v1.0.0.txt', import.meta.url)), 'utf8').trimEnd().split('\n');
 const LINES = rows.map((row): Line => {
   const [text = '', readings = ''] = row.split('\t');
-  return { text, readings: JSON.parse(readings) as Readings };
+  return { text, readings: JSON.parse(readings) as FirstReadings };
 });
 const read = (text: string): Shared => {
   const result = decodeShare(text);
@@ -35,7 +35,7 @@ describe('公開した共有 URL の一覧（SHR-01・SHR-03、TST-05）', () =>
     expect(LINES).toHaveLength(167);
     for (const { text, readings } of LINES) {
       const shared = read(text);
-      expect(readingsOf(shared), text).toStrictEqual(readings);
+      expect(asFirst(readingsOf(shared)), text).toStrictEqual(readings);
       const player = openShared(createPlayer(), shared);
       expect([encodeShare({ ...player, view: shared.view }), player.isRunning], text).toEqual([text, false]);
       const { run, before, position, reached } = reset(player).session;
@@ -46,9 +46,10 @@ describe('公開した共有 URL の一覧（SHR-01・SHR-03、TST-05）', () =>
   it('一覧の、月の終わりの現金と、不足の額と、足した元手は、エンジンとは別に書いた計算とも合う（TST-03）', () => {
     const count = { 月の終わり: 0, 不足: 0, 前: 0 };
     const total = (shortages: readonly { readonly short: number }[]): number => shortages.reduce((sum, { short }) => sum + short, 0);
-    for (const { text, readings: { now, was, at, to, before } } of LINES) {
-      const { records } = read(text).session.run;
-      const { monthEndCash, shortages } = naive(now);
+    for (const { text, readings: { was, at, to, before } } of LINES) {
+      const { session } = read(text);
+      const { records } = session.run;
+      const { monthEndCash, shortages } = naive(session.run.conditions);
       for (const { position, month, kind, payment, short, topUps, balances } of [at, to]) {
         if (payment !== null) {
           // 足した元手には、その不足の分まで入る
@@ -63,7 +64,7 @@ describe('公開した共有 URL の一覧（SHR-01・SHR-03、TST-05）', () =>
       }
       // 36 か月の終わりでは、「前」は、初めの不足の手前で止まっているか、同じ 36 か月の終わりにいる
       if (was !== null && before !== null && at.position === records.length - 1) {
-        const own = naive(was);
+        const own = naive(session.before!.conditions);
         expect([before.stopped, before.month, before.topUps, before.stopped || before.balances.cash === own.monthEndCash[35]], text).toEqual([own.shortages.length > 0, own.shortages[0]?.month ?? 36, 0, true]);
         count.前 += 1;
       }
@@ -77,23 +78,27 @@ describe('公開した共有 URL の一覧（SHR-01・SHR-03、TST-05）', () =>
     expect(pairs.length).toBeGreaterThan(2);
 
     /** 番号の所の、月・取引・残高が、一覧と違うか。帳簿に付けられない順（前金を受け取る前の納品など）も、違うとみなす */
-    const differs = ({ now, at, to }: Readings, order: typeof MONTH_ORDER): boolean => {
+    const differs = ({ now, at, to }: FirstReadings, order: typeof MONTH_ORDER): boolean => {
       let run: Run;
       try {
-        run = runInOrder(now, order);
+        run = runInOrder({ ...now, developmentMonths: 1 }, order);
       } catch {
         return true;
       }
       return [at, to].some(({ position, month, kind, balances }) => {
         const record = run.records[position];
-        return record === undefined || JSON.stringify([record.month, record.kind, record.state.balances]) !== JSON.stringify([month, kind, balances]);
+        if (record === undefined) return true;
+        const { workInProgress, ...own } = record.state.balances;
+        return JSON.stringify([record.month, record.kind, own, workInProgress]) !== JSON.stringify([month, kind, balances, 0]);
       });
     };
     expect(LINES.filter(({ readings }) => differs(readings, MONTH_ORDER))).toEqual([]);
-    const swapped = MONTH_ORDER.slice(1).map((kind, i) => {
-      const order = [...MONTH_ORDER];
-      order.splice(i, 2, kind, MONTH_ORDER[i]!);
-      return [`${MONTH_ORDER[i]!} と ${kind}`, LINES.filter(({ readings }) => differs(readings, order)).length] as const;
+    // 「開発を進める」は、開発が 1 か月の会社では起きない
+    const kinds = MONTH_ORDER.filter((kind) => kind !== 'work');
+    const swapped = kinds.slice(1).map((kind, i) => {
+      const order = [...kinds];
+      order.splice(i, 2, kind, kinds[i]!);
+      return [`${kinds[i]!} と ${kind}`, LINES.filter(({ readings }) => differs(readings, order)).length] as const;
     });
     expect(swapped).toHaveLength(6);
     expect(swapped.filter(([, count]) => count < 5)).toEqual([]);
@@ -101,13 +106,21 @@ describe('公開した共有 URL の一覧（SHR-01・SHR-03、TST-05）', () =>
 
   it('実験、範囲の端、同じ月の 2 回の不足、位置、見え方が、ひととおり入っている', () => {
     const all = LINES.map(({ readings }) => readings);
-    const seen = (pick: (readings: Readings) => unknown): Set<unknown> => new Set(all.map(pick));
+    const seen = (pick: (readings: FirstReadings) => unknown): Set<unknown> => new Set(all.map(pick));
     expect(new Set(LINES.map(({ text }) => text)).size).toBe(LINES.length);
     const has = (name: string, set: Set<unknown>, wanted: readonly unknown[]): void => expect([name, wanted.filter((each) => !set.has(each))]).toEqual([name, []]);
 
-    const find = (id: string | null): Conditions | null => EXPERIMENTS.find((each) => each.id === id)?.conditions ?? null;
-    has('実験と「前」', seen(({ now, was }) => JSON.stringify([now, was])), EXPERIMENTS.map(({ conditions, before }) => JSON.stringify([conditions, find(before)])));
-    const { loan, ...ranges } = CONDITION_RANGES;
+    // v1.0.0 にあった 7 つの実験と、そのときの範囲だけを見る。後から足した分は、後の版の一覧で見る
+    const find = (id: string | null): Omit<Conditions, 'developmentMonths'> | null => {
+      const found = EXPERIMENTS.find((each) => each.id === id);
+      if (!found) return null;
+      const { developmentMonths: _, ...conditions } = found.conditions;
+      return conditions;
+    };
+    const first = EXPERIMENTS.filter(({ id }) => ['flat-1', 'growing-1', 'limit-1', 'early-receipt-1', 'advance-1', 'late-payment-1', 'loan-1'].includes(id));
+    expect(first).toHaveLength(7);
+    has('実験と「前」', seen(({ now, was }) => JSON.stringify([now, was])), first.map(({ id, before }) => JSON.stringify([find(id), find(before)])));
+    const { loan, developmentMonths: _, ...ranges } = CONDITION_RANGES;
     for (const [key, { min, max }] of Object.entries(ranges)) for (const who of ['now', 'was'] as const) has(`${who} の ${key} の端`, seen((readings) => readings[who]?.[key as keyof typeof ranges]), [min, max]);
     for (const [key, { min, max }] of Object.entries(loan)) has(`借入の ${key} の端`, seen(({ now }) => now.loan?.[key as keyof typeof loan]), [min, max]);
     has('入金の時期', seen(({ now }) => now.receiptLag), [0, 1, 2]);

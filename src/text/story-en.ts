@@ -24,6 +24,8 @@ function scene(s: Scene): Told {
       return { title: 'An order came in', first: `An order for ${man(s.sales)}. Nothing is delivered yet, so neither profit nor cash changes.`, rest: [] };
     case 'advance':
       return { title: 'A deposit came in. Only cash went up', first: `The customer paid ${s.rate}% of the order, ${man(s.amount)}, in advance. Nothing is delivered yet, so it is not a sale but unearned revenue (paid before delivery).`, rest: [] };
+    case 'work': // 仮の文（設計書 6.13 の 4 で仕上げる）
+      return { title: 'Work went on. Neither profit nor cash moved', first: `This month cost ${man(s.amount)} for ${s.orders === 1 ? 'the order' : `the ${s.orders} orders`} in progress. It goes out at ${monthEnd(s.payMonth, s.month)}.`, rest: ['Nothing of this is delivered yet, so it is not counted as cost. It is kept as work in progress (what was spent on unfinished orders).'] };
     case 'deliver':
       return {
         title: 'Delivered. Only profit went up',

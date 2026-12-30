@@ -12,18 +12,20 @@ export interface Loan {
 export interface Conditions {
   /** 初めの元手（円） */
   readonly capital: number;
-  /** 初めの月の売上（円）。いまは固定。後の版で変えても、公開した条件の意味が変わらないように書く */
+  /** 初めの注文の額（円）。開発が 1 か月なら、初めの月の売上。いまは固定。後の版で変えても、公開した条件の意味が変わらないように書く */
   readonly firstSales: number;
-  /** 伸び（円）。毎月の売上が、前の月より増える額 */
+  /** 伸び（円）。毎月受ける注文の額が、前の月より増える額 */
   readonly growth: number;
   /** 原価の割合（%） */
   readonly costRate: number;
-  /** 入金の時期。0 = 当月末、1 = 翌月末、2 = 翌々月末 */
+  /** 入金の時期。納品した月から数える。0 = 当月末、1 = 翌月末、2 = 翌々月末 */
   readonly receiptLag: number;
-  /** 支払いの時期。0 = 当月末、1 = 翌月末 */
+  /** 支払いの時期。原価が出た月から数える。0 = 当月末、1 = 翌月末 */
   readonly paymentLag: number;
   /** 前金の割合（%） */
   readonly advanceRate: number;
+  /** 開発の月数。注文を受けた月から、納品する月まで（1 なら、受けた月に納品する） */
+  readonly developmentMonths: number;
   readonly loan: Loan | null;
 }
 
@@ -38,7 +40,7 @@ export interface Range {
 const YEN_STEP = 10_000;
 const FIRST_SALES = 1_000_000;
 
-/** 変えられる値の範囲（DEF-01）。原価が 100% に届かないので、毎月の利益はいつもプラスになる（DEF-02） */
+/** 変えられる値の範囲（DEF-01）。原価が 100% に届かないので、どの注文にも利益が出る（DEF-02） */
 export const CONDITION_RANGES = frozen({
   capital: { min: 0, max: 10_000_000, step: YEN_STEP },
   growth: { min: 0, max: 500_000, step: YEN_STEP },
@@ -46,6 +48,7 @@ export const CONDITION_RANGES = frozen({
   receiptLag: { min: 0, max: 2, step: 1 },
   paymentLag: { min: 0, max: 1, step: 1 },
   advanceRate: { min: 0, max: 50, step: 10 },
+  developmentMonths: { min: 1, max: 6, step: 1 },
   loan: {
     amount: { min: YEN_STEP, max: 3_000_000, step: YEN_STEP },
     borrowMonth: { min: 1, max: 35, step: 1 },
@@ -62,6 +65,7 @@ export const STANDARD: Conditions = frozen({
   receiptLag: 2,
   paymentLag: 0,
   advanceRate: 0,
+  developmentMonths: 1,
   loan: null,
 });
 
@@ -98,6 +102,7 @@ const NUMBERS: Readonly<Record<Exclude<keyof Conditions, 'loan'>, Check>> = {
   receiptLag: within(CONDITION_RANGES.receiptLag),
   paymentLag: within(CONDITION_RANGES.paymentLag),
   advanceRate: within(CONDITION_RANGES.advanceRate),
+  developmentMonths: within(CONDITION_RANGES.developmentMonths),
 };
 const LOAN: Readonly<Record<keyof Loan, Check>> = {
   amount: within(CONDITION_RANGES.loan.amount),

@@ -8,6 +8,7 @@ const kinds: Readonly<Record<Kind, string>> = {
   start: 'Start',
   order: 'Order',
   advance: 'Deposit received',
+  work: 'Work done',
   deliver: 'Delivery',
   receive: 'Cash receipt',
   borrow: 'Borrowing',
@@ -24,6 +25,7 @@ const payments: Readonly<Record<Payment, string>> = { 'pay-cost': 'cost payment'
 const accounts: Readonly<Record<Account, string>> = {
   cash: 'Cash',
   receivable: 'Accounts receivable',
+  workInProgress: 'Work in progress',
   costOfSales: 'Cost of goods sold',
   payable: 'Accounts payable',
   advances: 'Unearned revenue',

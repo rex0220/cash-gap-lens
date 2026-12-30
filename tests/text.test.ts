@@ -75,7 +75,7 @@ describe('2 つの言語の文（UI-06）', () => {
   });
 
   it('英語の勘定科目は、教科書で広く使われる言い方にそろえる（UI-06、設計書 5.10）', () => {
-    expect(TEXTS.en.story.accounts).toEqual({ cash: 'Cash', receivable: 'Accounts receivable', costOfSales: 'Cost of goods sold', payable: 'Accounts payable', advances: 'Unearned revenue', loan: 'Loans payable', capital: 'Capital (money put in)', sales: 'Sales' });
+    expect(TEXTS.en.story.accounts).toEqual({ cash: 'Cash', receivable: 'Accounts receivable', workInProgress: 'Work in progress', costOfSales: 'Cost of goods sold', payable: 'Accounts payable', advances: 'Unearned revenue', loan: 'Loans payable', capital: 'Capital (money put in)', sales: 'Sales' });
     // 3 つの表、式の欄、「比べる」でも、同じ言葉を使う
     for (const { story, equation, values, versus } of [TEXTS.ja, TEXTS.en]) {
       const { cash, receivable, payable, advances, loan } = story.accounts;

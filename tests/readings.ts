@@ -46,3 +46,27 @@ export function readingsOf({ session: { run, before, position, reached }, isComp
     unit,
   };
 }
+
+// v1.0.0 の一覧（tests/urls/v1.0.0.txt）は、開発の月数も仕掛品も無かったころの形で書いてある。書き直さずに、いまの読み出しを、その形にそろえて比べる（設計書 6.12）
+type FirstConditions = Omit<Conditions, 'developmentMonths'>;
+type FirstPlace = Omit<Place, 'balances'> & { readonly balances: Omit<Balances, 'workInProgress'> };
+export type FirstReadings = Omit<Readings, 'now' | 'was' | 'at' | 'to' | 'before'> & {
+  readonly now: FirstConditions;
+  readonly was: FirstConditions | null;
+  readonly at: FirstPlace;
+  readonly to: FirstPlace;
+  readonly before: (FirstPlace & { readonly stopped: boolean }) | null;
+};
+
+/** 後から足した項目を、開発 1 か月・仕掛品 0 だと確かめてから外す */
+export function asFirst({ now, was, at, to, before, ...rest }: Readings): FirstReadings {
+  const conditionsOf = ({ developmentMonths, ...conditions }: Conditions): FirstConditions => {
+    if (developmentMonths !== 1) throw new Error(`開発が 1 か月でない: ${developmentMonths}`);
+    return conditions;
+  };
+  const placeOf = <T extends Place>({ balances: { workInProgress, ...balances }, ...place }: T) => {
+    if (workInProgress !== 0) throw new Error(`仕掛品が 0 でない: ${workInProgress}`);
+    return { ...place, balances };
+  };
+  return { ...rest, now: conditionsOf(now), was: was && conditionsOf(was), at: placeOf(at), to: placeOf(to), before: before && placeOf(before) };
+}

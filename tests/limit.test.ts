@@ -48,6 +48,53 @@ describe('伸びの上限（DEF-03、要件 7.1 の数値）', () => {
     expect(shortsByGrowth(conditions).indexOf(false)).toBe(34);
   });
 
+  // 借入なしと、借入 6 通りの、調べた全部（約 6,962 万通り）のうち、上限より上に、また足りる伸びがあるのは、この 13 通りだけ（設計書の付録 E.2）
+  const [EARLY, MIDDLE, LATE, LONG_LOAN]: readonly Loan[] = [
+    { amount: 50 * MAN, borrowMonth: 1, repayMonth: 2 },
+    { amount: 300 * MAN, borrowMonth: 6, repayMonth: 24 },
+    { amount: 300 * MAN, borrowMonth: 35, repayMonth: 36 },
+    { amount: 200 * MAN, borrowMonth: 10, repayMonth: 30 },
+  ] as const;
+  const THREE = { developmentMonths: 3, costRate: 68, receiptLag: 1, advanceRate: 30, capital: 46 * MAN };
+  const SIX = { developmentMonths: 6, costRate: 52, receiptLag: 1, advanceRate: 20 };
+  const AGAIN: readonly (readonly [changes: Partial<Conditions>, limit: number, enough: number])[] = [
+    ...[null, EARLY!, MIDDLE!, LATE!, LONG_LOAN!].map((loan) => [{ ...THREE, loan }, 1, 3] as const),
+    ...[null, EARLY!, LATE!, LONG_LOAN!].flatMap((loan) => [[{ ...SIX, capital: 62 * MAN, loan }, 1, 3], [{ ...SIX, capital: 63 * MAN, loan }, 31, 33]] as const),
+  ];
+
+  it('開発が 2 か月以上では、上限より上に、また足りる伸びがあることがある。そのときは「どれも不足する」としない（DEF-03、設計書 6.7）', () => {
+    expect(AGAIN).toHaveLength(13);
+    for (const [changes, limit, enough] of AGAIN) {
+      expect(growthLimit(company(changes))).toEqual({ kind: 'limit', growth: limit * MAN, isShortAbove: false });
+      const shorts = shortsByGrowth(company(changes));
+      expect([shorts.indexOf(true) - 1, shorts.findIndex((short, growth) => growth > limit && !short)]).toEqual([limit, enough]);
+    }
+  });
+
+  it('上限のすぐ上だけでなく、範囲の終わりまで調べる。4 つ続けて不足した後に、また足りる条件', () => {
+    // 選べる範囲では、どれも、すぐ次の伸びで足りる。初めの注文の額と元手を、範囲の外の値にして、検査を通さずに渡す（設計書 3.7）
+    const conditions = { ...company({ developmentMonths: 6, costRate: 77, receiptLag: 1, advanceRate: 30 }), firstSales: 110 * MAN, capital: 983_500 };
+    expect(shortsByGrowth(conditions).slice(0, 6)).toEqual([false, true, true, true, true, false]);
+    expect(growthLimit(conditions)).toEqual({ kind: 'limit', growth: 0, isShortAbove: false });
+  });
+
+  it('その隣の条件（元手・原価の割合・開発の月数が 1 つ違う）では、上限より上は、どれも不足する', () => {
+    for (const [changes] of AGAIN) {
+      const { capital, costRate, developmentMonths } = company(changes);
+      const near = [{ capital: capital - MAN }, { capital: capital + MAN }, { costRate: costRate - 1 }, { costRate: costRate + 1 }, { developmentMonths: developmentMonths - 1 }].map((each) => company({ ...changes, ...each })).filter((each) => !AGAIN.some(([other]) => JSON.stringify(company(other)) === JSON.stringify(each)));
+      for (const conditions of near) {
+        const limit = growthLimit(conditions);
+        const shorts = shortsByGrowth(conditions);
+        if (limit.kind === 'limit') expect([limit.isShortAbove, shorts.slice(limit.growth / MAN + 1).every(Boolean)]).toEqual([true, true]);
+        else expect(limit.kind).toBe(shorts[0] ? 'short-at-zero' : 'none-in-range');
+      }
+    }
+  });
+
+  it('「長い開発で前金をもらう」の上限は 30（要件 7.1）。開発が長い会社は、伸び 0 でも不足する', () => {
+    expect([limitOf({ developmentMonths: 4, advanceRate: 30 }), limitOf({ developmentMonths: 4 })]).toEqual([30, 'short-at-zero']);
+  });
+
   it('36 か月の中だけを調べる。37 か月目に不足する伸びは、上限の中に入る（P2）', () => {
     expect(limitOf({ capital: 995 * MAN, costRate: 95 })).toBe(26);
   });
@@ -62,20 +109,25 @@ describe('別に書いた計算で、伸びを 1 つずつ動かした結果と�
       ),
     ),
   );
-  const found = [...all, ...EXPERIMENTS.map(({ conditions }) => conditions)].map((conditions) => ({ conditions, limit: growthLimit(conditions), shorts: shortsByGrowth(conditions) }));
+  // 開発の月数は、1 か月のほかに、2〜6 か月を順に割り当てたものも調べる
+  const long = all.map((conditions, index) => company({ ...conditions, developmentMonths: (index % 5) + 2 }));
+  const found = [...all, ...long, ...EXPERIMENTS.map(({ conditions }) => conditions)].map((conditions) => ({ conditions, limit: growthLimit(conditions), shorts: shortsByGrowth(conditions) }));
 
   it('3 種類の答えが、どれも出ている', () => {
     const count = (kind: GrowthLimit['kind']): number => found.filter(({ limit }) => limit.kind === kind).length;
-    expect(found).toHaveLength(367);
+    expect(found).toHaveLength(727);
     expect(Math.min(count('limit'), count('short-at-zero'), count('none-in-range'))).toBeGreaterThan(30);
   });
 
-  it('上限までは不足せず、それより上は 50 万円まで、どれも不足する', () => {
+  it('上限までは不足せず、その 1 つ上で不足する。`isShortAbove` は、それより上が 50 万円まで、どれも不足するか', () => {
     const wrong = found.filter(({ limit, shorts }) => {
       if (limit.kind === 'short-at-zero') return !shorts[0];
       if (limit.kind === 'none-in-range') return shorts.includes(true);
-      return shorts.some((short, growth) => short !== (growth * MAN > limit.growth));
+      const above = shorts.slice(limit.growth / MAN + 1);
+      return shorts.slice(0, limit.growth / MAN + 1).includes(true) || above[0] !== true || limit.isShortAbove !== above.every(Boolean);
     });
     expect(wrong).toEqual([]);
+    // 開発が 1 か月なら、いつも、どれも不足する。v1.0.0 の文を変えない（TST-06）
+    expect(found.filter(({ conditions, limit }) => conditions.developmentMonths === 1 && limit.kind === 'limit' && !limit.isShortAbove)).toEqual([]);
   });
 });

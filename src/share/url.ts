@@ -60,13 +60,13 @@ function readNumber(written: string): number | null {
   const value = Number(written);
   return /^\d+$/.test(written) && String(value) === written ? value : null;
 }
-/** 条件の数の並び。数の書き方か、個数が違えば `null`。範囲は、まだ調べない */
+/** 条件の数の並び。数の書き方か、個数が違えば `null`。範囲は、まだ調べない。版 1 の URL には開発の月数が無いので、1 か月とみなす（SHR-04） */
 function readConditions(written: string): Conditions | null {
   const numbers = written.split('.').map(readNumber);
   if (numbers.includes(null) || (numbers.length !== 7 && numbers.length !== 10)) return null;
   const [capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, amount, borrowMonth, repayMonth] = numbers as readonly number[] as readonly [number, number, number, number, number, number, number, number?, number?, number?];
   const loan = amount === undefined ? null : { amount: amount * MAN, borrowMonth: borrowMonth!, repayMonth: repayMonth! };
-  return { capital: capital * MAN, firstSales: firstSales * MAN, growth: growth * MAN, costRate, receiptLag, paymentLag, advanceRate, loan };
+  return { capital: capital * MAN, firstSales: firstSales * MAN, growth: growth * MAN, costRate, receiptLag, paymentLag, advanceRate, developmentMonths: 1, loan };
 }
 /** 選ぶもの。書いてなければ usual。省くはずの usual と、知らないものは `null` */
 const readChoice = <T extends string | number>(written: string | undefined, choices: readonly T[], usual: T): T | null => (written === undefined ? usual : (choices.find((each) => each !== usual && String(each) === written) ?? null));

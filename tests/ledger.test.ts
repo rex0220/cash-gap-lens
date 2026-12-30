@@ -6,36 +6,49 @@ const text = ({ debit, credit }: Entry): string => [debit, credit].map((lines) =
 /** 書いた科目のほかは 0 の残高 */
 const balances = (some: Partial<Balances>): Balances => ({ ...NO_BALANCES, ...some });
 /** ACC-02 の式の、左と右の差 */
-const gapInEquation = ({ cash, capital, sales, costOfSales, receivable, payable, advances, loan }: Balances): number =>
-  cash - (capital + (sales - costOfSales) - receivable + payable + advances + loan);
+const gapInEquation = ({ cash, capital, sales, costOfSales, receivable, workInProgress, payable, advances, loan }: Balances): number =>
+  cash - (capital + (sales - costOfSales) - receivable - workInProgress + payable + advances + loan);
 /** どの科目からも引ける、ACC-02 の成り立つ残高 */
-const RICH = balances({ cash: 900, receivable: 500, costOfSales: 400, payable: 300, advances: 200, loan: 100, capital: 700, sales: 500 });
+const RICH = balances({ cash: 900, receivable: 500, workInProgress: 150, costOfSales: 400, payable: 450, advances: 200, loan: 100, capital: 700, sales: 500 });
 
 const ALL: [name: string, entry: Entry, expected: string, changes: Partial<Balances>][] = [
   ['始まり（元手）', ENTRIES.start(50), 'cash 50 / capital 50', { cash: 950, capital: 750 }],
   ['前金の入金', ENTRIES.advance(50), 'cash 50 / advances 50', { cash: 950, advances: 250 }],
   [
     '納品（前金なし）',
-    deliverEntry({ sales: 100, cost: 80, advance: 0 }),
+    deliverEntry({ sales: 100, cost: 80, advance: 0 }, 'payable'),
     'receivable 100, costOfSales 80 / sales 100, payable 80',
-    { receivable: 600, costOfSales: 480, sales: 600, payable: 380 },
+    { receivable: 600, costOfSales: 480, sales: 600, payable: 530 },
   ],
   [
     '納品（前金あり）',
-    deliverEntry({ sales: 100, cost: 80, advance: 30 }),
+    deliverEntry({ sales: 100, cost: 80, advance: 30 }, 'payable'),
     'advances 30, receivable 70, costOfSales 80 / sales 100, payable 80',
-    { advances: 170, receivable: 570, costOfSales: 480, sales: 600, payable: 380 },
+    { advances: 170, receivable: 570, costOfSales: 480, sales: 600, payable: 530 },
+  ],
+  ['開発を進める', ENTRIES.work(50), 'workInProgress 50 / payable 50', { workInProgress: 200, payable: 500 }],
+  [
+    '開発が 2 か月以上の納品（前金なし）',
+    deliverEntry({ sales: 100, cost: 80, advance: 0 }, 'workInProgress'),
+    'receivable 100, costOfSales 80 / sales 100, workInProgress 80',
+    { receivable: 600, costOfSales: 480, sales: 600, workInProgress: 70 },
+  ],
+  [
+    '開発が 2 か月以上の納品（前金あり）',
+    deliverEntry({ sales: 100, cost: 80, advance: 30 }, 'workInProgress'),
+    'advances 30, receivable 70, costOfSales 80 / sales 100, workInProgress 80',
+    { advances: 170, receivable: 570, costOfSales: 480, sales: 600, workInProgress: 70 },
   ],
   ['月末の入金', ENTRIES.receive(50), 'cash 50 / receivable 50', { cash: 950, receivable: 450 }],
   ['借入', ENTRIES.borrow(50), 'cash 50 / loan 50', { cash: 950, loan: 150 }],
-  ['原価の支払い', ENTRIES['pay-cost'](50), 'payable 50 / cash 50', { payable: 250, cash: 850 }],
+  ['原価の支払い', ENTRIES['pay-cost'](50), 'payable 50 / cash 50', { payable: 400, cash: 850 }],
   ['借入の返済', ENTRIES.repay(50), 'loan 50 / cash 50', { loan: 50, cash: 850 }],
   ['足した元手', ENTRIES['top-up'](50), 'cash 50 / capital 50', { cash: 950, capital: 750 }],
 ];
 
-describe('取引ごとの仕訳（ACC-01、設計書 3.3 の表）', () => {
+describe('取引ごとの仕訳（ACC-01、設計書 3.3・6.4 の表）', () => {
   it('表の取引を、すべて確かめている', () => {
-    expect(ALL).toHaveLength(Object.keys(ENTRIES).length + 2);
+    expect(ALL).toHaveLength(Object.keys(ENTRIES).length + 4);
   });
 
   it.each(ALL)('%s', (_, entry, expected, changes) => {
@@ -48,8 +61,8 @@ describe('取引ごとの仕訳（ACC-01、設計書 3.3 の表）', () => {
     expect(gapInEquation(post(RICH, entry))).toBe(0);
   });
 
-  it('納品では、利益が「売上 − 原価」だけ増え、現金は動かない（BIZ-01、AD-14）', () => {
-    const after = post(RICH, deliverEntry({ sales: 100, cost: 80, advance: 30 }));
+  it.each(['payable', 'workInProgress'] as const)('納品では、利益が「売上 − 原価」だけ増え、現金は動かない（BIZ-01、AD-14）: 原価は %s', (costFrom) => {
+    const after = post(RICH, deliverEntry({ sales: 100, cost: 80, advance: 30 }, costFrom));
     expect(after.sales - after.costOfSales - (RICH.sales - RICH.costOfSales)).toBe(20);
     expect(after.cash).toBe(RICH.cash);
   });
@@ -68,6 +81,7 @@ describe('成り立たない仕訳は例外にする（ACC-01、ENG-03）', () =
     ['現金がマイナスになる支払い', ENTRIES['pay-cost'](RICH.cash + 1), /残高/],
     ['無い売掛金の入金', ENTRIES.receive(RICH.receivable + 1), /残高が、0 円以上の整数ではありません: receivable -1/],
     ['正しく表せない大きさの残高', ENTRIES.start(Number.MAX_SAFE_INTEGER), /残高/],
+    ['かけた原価より多い、仕掛品の納品', deliverEntry({ sales: 200, cost: 151, advance: 0 }, 'workInProgress'), /残高が、0 円以上の整数ではありません: workInProgress -1/],
   ])('%s', (_, entry, message) => {
     expect(() => post(RICH, entry)).toThrow(message);
   });
@@ -88,7 +102,7 @@ describe('残高は書き換えない（ENG-03）', () => {
   });
 
   it('返した残高と仕訳は、中まで凍結してある', () => {
-    const entry = deliverEntry({ sales: 100, cost: 80, advance: 30 });
+    const entry = deliverEntry({ sales: 100, cost: 80, advance: 30 }, 'payable');
     expect([post(RICH, entry), NO_BALANCES, entry, entry.debit, entry.credit, ...entry.debit, ...entry.credit].every(Object.isFrozen)).toBe(true);
   });
 });

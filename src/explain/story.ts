@@ -23,6 +23,8 @@ export type Scene =
   | { readonly kind: 'start'; readonly capital: number; readonly firstSales: number; readonly growth: number; readonly costRate: number }
   | { readonly kind: 'order'; readonly sales: number }
   | { readonly kind: 'advance'; readonly amount: number; readonly rate: number }
+  /** `orders` は、作っている注文の数。`payMonth` は、この月の原価を払う月 */
+  | { readonly kind: 'work'; readonly month: number; readonly amount: number; readonly orders: number; readonly payMonth: number }
   /** `rest` は、後から入る代金。`receiveMonth` と `payMonth` は、代金が入る月と、原価を払う月 */
   | { readonly kind: 'deliver'; readonly month: number; readonly sales: number; readonly cost: number; readonly profit: number; readonly rest: number; readonly hasAdvance: boolean; readonly receiveMonth: number; readonly payMonth: number }
   | { readonly kind: 'receive'; readonly month: number; readonly deal: number; readonly amount: number; readonly hasAdvance: boolean }
@@ -118,6 +120,8 @@ function sceneAt(run: Run, position: number): Scene {
       return { kind, sales: amount };
     case 'advance':
       return { kind, amount, rate: advanceRate };
+    case 'work':
+      return { kind, month, amount, orders: state.works.length, payMonth: month + paymentLag };
     case 'deliver': {
       const { profit } = movedAt(run, position);
       return { kind, month, sales: amount, cost: amount - profit, profit, rest: state.receivables.at(-1)!.amount, hasAdvance, receiveMonth: month + receiptLag, payMonth: month + paymentLag };

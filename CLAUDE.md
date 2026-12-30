@@ -2,7 +2,7 @@
 
 Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が尽きるしくみをのぞくブラウザー教材（MIT ライセンス）。隣の `../z80-lens`・`../watch-lens`・`../engine-lens`・`../reactor-lens`・`../acoustic-lens` の姉妹作で、道具と画面の流儀をならう。
 
-- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）は完了し、2026-12-30 に v1.0.0 を公開した（要件 0.12、設計書 0.27。公開の記録は付録 B.12）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。Phase 2「長い開発（仕掛品）」（v1.1.0）は、要件 0.15 と設計（設計書 0.32 の 6 章）を合意し、Codex の設計レビューも反映した。いまは実装の 1（エンジン）（6.13 の順。1 つ終わるごとにオーナーに見せる。7 の公開までは、main に push しない）。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
+- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）は完了し、2026-12-30 に v1.0.0 を公開した（要件 0.12、設計書 0.27。公開の記録は付録 B.12）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。Phase 2「長い開発（仕掛品）」（v1.1.0）は、要件 0.15 と設計（設計書 0.33 の 6 章）を合意し、実装の 1（エンジン）まで済み（付録 B.13）。次は 2（すき間の図・式の欄・表・比べる）（6.13 の順。1 つ終わるごとにオーナーに見せる。7 の公開までは、main に push しない）。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
 
 ## 文書
 
@@ -27,7 +27,7 @@ Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して
 - **言葉**: 簿記を知らない人に通じる言葉で書く。
 - **確かめる**: 作業の終わりに `npm run typecheck`・`npm run lint`・`npm test`・`npm run build` を動かし、結果をそのまま報告する。テストには要件の ID を書く。「実測」と書くのは、実際に測ったものだけ。
 - **並行作業**: ほかの Lens の重いテストと同時に走らせない。ほかの Lens のファイルは、読むだけにする。
-- **共有 URL の一覧**: `tests/urls/v1.0.0.txt` も、7 つの実験の定義も、書き直さない（タグ v1.0.0 から。SHR-01）。後の版の分は、別のファイルに足す。
+- **共有 URL の一覧**: `tests/urls/v1.0.0.txt` も、記録の控え `tests/records-v1.0.0.txt` も、7 つの実験の定義も、書き直さない（タグ v1.0.0 から。SHR-01）。後の版の分は、別のファイルに足す。
 - **依存**: 合意済みの npm の部品は `typescript`・`vitest`・`oxlint`・`@types/node` と、Phase 1 で足す 11 個（設計書 5.17 の P7）。ほかを足すときは、先にオーナーに確かめる。
 - **言語**: 文書・コメント・コミットのメッセージは日本語。README は日本語と英語。
 - **Git**: コミットと push は、オーナーが頼んだときだけ行う。main への push で、公開しているサイトが替わる（設計書 5.16）。

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Conditions, createRun, type Divergence, divergenceOf, matchAt, type Measure, placesOf, type Run, type State, type TransactionRecord } from '../src/engine';
+import { type Conditions, createRun, type Crossing, crossingOf, type Divergence, divergenceOf, matchAt, type Measure, placeOf, placesOf, type Run, type State, type TransactionRecord } from '../src/engine';
 import { EXPERIMENTS, type ExperimentId } from '../src/samples';
-import { company, ENDS, MAN, profitOf } from './helpers';
+import { company, ENDS, endsWith, MAN, profitOf } from './helpers';
 
 // 「比べる」の計算（設計書 5.3、CMP-03〜05、TST-04）。製品の「場所」を使わずに、月と取引の順だけで求めたものと比べる
 
@@ -10,7 +10,7 @@ const MEASURES = ['cash', 'profit'] as const;
 const runOf = (id: ExperimentId): Run => createRun(EXPERIMENTS.find((each) => each.id === id)!.conditions);
 
 /** 1 か月の取引の順。要件の BIZ-01 から、直に書く */
-const ORDER = ['order', 'advance', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay'];
+const ORDER = ['order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay'];
 /** 記録の順の鍵: 月、取引の順、その中の順（不足、足した元手、支払い） */
 const keyOf = ({ records }: Run, position: number): readonly [number, number, number] => {
   const { month, kind, shortage } = records[position]!;
@@ -52,17 +52,22 @@ function slowDivergence(run: Run, before: Run, what: Measure): Omit<Divergence, 
 
 /** いつも同じ並びで、条件の組を選ぶ（乱数は使わない）。半分は、1 つの条件だけが違う組にする */
 const FIELDS = ['capital', 'growth', 'costRate', 'receiptLag', 'paymentLag', 'advanceRate', 'loan'] as const;
+const ALL_FIELDS = [...FIELDS, 'developmentMonths'] as const;
 const POOL: readonly Conditions[] = [...ENDS, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[0, 7, 30].flatMap((growth) => [70, 200, 640].map((capital) => company({ growth: growth * MAN, capital: capital * MAN, loan: { amount: 80 * MAN, borrowMonth: 1, repayMonth: 2 } })))];
-const PAIRS: readonly (readonly [Run, Run])[] = Array.from({ length: 240 }, (_, index) => {
-  const a = POOL[(index * 89) % POOL.length]!;
-  const field = FIELDS[index % FIELDS.length]!;
-  const others = [...POOL.slice((index * 151 + 37) % POOL.length), ...POOL].filter((each) => JSON.stringify(each[field]) !== JSON.stringify(a[field]));
-  return [createRun(a), createRun(index % 2 === 0 ? others[0]! : { ...a, [field]: others[0]![field] })];
-});
+/** 開発の月数も、1〜6 か月で違う会社 */
+const LONG_POOL: readonly Conditions[] = POOL.map((conditions, index) => company({ ...conditions, developmentMonths: (index % 6) + 1 }));
+const pairsOf = (pool: readonly Conditions[], fields: readonly (keyof Conditions)[], length: number): readonly (readonly [Run, Run])[] =>
+  Array.from({ length }, (_, index) => {
+    const a = pool[(index * 89) % pool.length]!;
+    const field = fields[index % fields.length]!;
+    const others = [...pool.slice((index * 151 + 37) % pool.length), ...pool].filter((each) => JSON.stringify(each[field]) !== JSON.stringify(a[field]));
+    return [createRun(a), createRun(index % 2 === 0 ? others[0]! : { ...a, [field]: others[0]![field] })];
+  });
+const PAIRS = [...pairsOf(POOL, FIELDS, 240), ...pairsOf(LONG_POOL, ['developmentMonths', ...FIELDS], 240)];
 
 describe('取引の場所（AD-15、CMP-03）', () => {
-  it('範囲の端の組と 7 つの実験で、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
-    for (const conditions of POOL) {
+  it('範囲の端の組と 7 つの実験で、開発が何か月でも、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
+    for (const conditions of [...POOL, ...LONG_POOL]) {
       const run = createRun(conditions);
       const places = placesOf(run);
       expect([places.length, places[0]]).toEqual([run.records.length, 0]);
@@ -76,6 +81,13 @@ describe('取引の場所（AD-15、CMP-03）', () => {
     const [growing, flat] = [runOf('growing-1'), runOf('flat-1')];
     expect([at(growing, 3, 'pay-cost'), at(flat, 3, 'pay-cost'), at(growing, 3, 'shortage'), at(growing, 3, 'top-up')]).toEqual([66, 66, 64, 65]);
     expect([at(growing, 1, 'order'), at(growing, 1, 'deliver'), at(runOf('loan-1'), 12, 'repay')]).toEqual([3, 9, 285]);
+  });
+
+  it('月の中の場所は、v1.0.0 から動かさない。「開発を進める」は、前金の入金と納品の間（AD-24）', () => {
+    const [long, kinds] = [createRun(company({ developmentMonths: 2, receiptLag: 0, advanceRate: 30, loan: { amount: MAN, borrowMonth: 1, repayMonth: 2 } })), ['order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay'] as const];
+    expect(kinds.map((kind) => placeOf(1, kind))).toEqual([3, 6, 7, 9, 12, 15, 18, 21]);
+    expect(kinds.map((kind) => placeOf(2, kind) - placeOf(1, kind))).toEqual(kinds.map(() => 24));
+    expect(placesOf(long).slice(0, 10)).toEqual([0, 3, 6, 7, 15, 18, 27, 30, 31, 33]);
   });
 });
 
@@ -137,6 +149,14 @@ describe('分かれ目（CMP-04、TST-04）', () => {
     expect(EXPERIMENTS.find((each) => each.id === id)!.before).toBe(old);
   });
 
+  it('開発が長い会社と、長い開発で前金をもらう会社（EXP-04）。前より開発が長くても、同じ決まりで分かれる', () => {
+    const brief = (found: Divergence | null) => found && [found.month, found.kind, found.before / MAN, found.after / MAN, found.who];
+    const [long, advance] = [createRun(company({ developmentMonths: 4 })), createRun(company({ developmentMonths: 4, advanceRate: 30 }))];
+    const splits = (run: Run, before: Run) => [divergenceOf(run, before, 'profit'), divergenceOf(run, before, 'cash')].map(brief);
+    expect(splits(long, runOf('flat-1'))).toEqual([[1, 'deliver', 20, 0, 'before'], [1, 'pay-cost', 120, 180, 'both']]);
+    expect(splits(advance, long)).toEqual([null, [1, 'advance', 200, 230, 'after']]);
+  });
+
   it('別の書き方と同じ。前と後を入れ替えても、同じ取引で分かれ、金額と、どちらにあるかが入れ替わる', () => {
     const swapped = { both: 'both', after: 'before', before: 'after' };
     let found = 0;
@@ -167,12 +187,12 @@ describe('分かれ目（CMP-04、TST-04）', () => {
         for (const place of [...placesOf(run), ...placesOf(before)]) if (place < divergence.place) expect(valueAt(run, place)).toBe(valueAt(before, place));
         const moved = (each: Run): number => (divergence.place === 0 ? valueAt(each, 0) : valueAt(each, divergence.place) - valueAt(each, divergence.place - 1));
         expect(moved(run) - moved(before)).toBe(divergence.after - divergence.before);
-        if (FIELDS.filter((field) => JSON.stringify(run.conditions[field]) !== JSON.stringify(before.conditions[field])).length > 1) continue;
+        if (ALL_FIELDS.filter((field) => JSON.stringify(run.conditions[field]) !== JSON.stringify(before.conditions[field])).length > 1) continue;
         single += 1;
         const shown = VALUES[what](before.records[matchAt(run, divergence.position, before).position]!.state);
         if (shown === VALUES[what](run.records[divergence.position]!.state)) hidden += 1;
       }
-    expect([single > 80, hidden]).toEqual([true, 0]);
+    expect([single > 160, hidden]).toEqual([true, 0]);
   });
 
   it('同じ条件どうしでは無い', () => {
@@ -180,10 +200,84 @@ describe('分かれ目（CMP-04、TST-04）', () => {
   });
 });
 
+/** 月末の現金の差の符号を、1 か月に 1 字で並べる。どちらかが初めて不足する月から後は入れない。`crossingOf` を使わない */
+function signsOf(run: Run, before: Run): string {
+  const endsOf = ({ records }: Run): number[] => Array.from({ length: 36 }, (_, index) => records.filter(({ month }) => month === index + 1).at(-1)!.state.balances.cash);
+  const [mine, theirs] = [endsOf(run), endsOf(before)];
+  const months = Math.min(...[run, before].map(({ records }) => (records.find(({ kind }) => kind === 'shortage')?.month ?? 37) - 1));
+  return mine.slice(0, months).map((cash, index) => (cash > theirs[index]! ? '+' : cash < theirs[index]! ? '-' : '0')).join('');
+}
+
+describe('月末の現金の入れ替わり（EXP-05、P35、設計書 6.6）', () => {
+  const flat = (changes: Partial<Conditions> = {}): Run => createRun(company(changes));
+  const brief = (found: Crossing | null) => found && [found.month, found.before / MAN, found.after / MAN, found.since, found.first];
+
+  it('横ばいの会社と、開発だけを 2〜6 か月にした会社（設計書の付録 E.1）。3 か月と 5・6 か月も、逆になる', () => {
+    expect([2, 3, 4, 5, 6].map((developmentMonths) => brief(crossingOf(flat({ developmentMonths }), flat())))).toEqual([
+      [3, 60, 0, 1, 'after'],
+      [3, 60, 40.02, 1, 'after'],
+      [4, 80, 0, 1, 'after'],
+      [4, 80, 40, 1, 'after'],
+      [4, 80, 66.7, 1, 'after'],
+    ]);
+  });
+
+  it('1 か月目の月末が同じ額なら、初めて差が付いた 2 か月目を元にする。3 か月目も同じ額で、飛ばす。支払いが翌月末の、開発 1 か月と 4 か月（P35）', () => {
+    const [short, long] = [flat({ paymentLag: 1 }), flat({ paymentLag: 1, developmentMonths: 4 })];
+    expect([signsOf(long, short).slice(0, 4), brief(crossingOf(long, short)), brief(crossingOf(short, long))]).toEqual(['0+0-', [4, 160, 80, 2, 'after'], [4, 80, 160, 2, 'before']]);
+  });
+
+  it('ほかの条件も違えば、初めに多いのが、開発の短いほうのこともある（2R-02）。もう 1 度逆になっても、初めの月を返す', () => {
+    const [before, run] = [flat(), flat({ capital: 130 * MAN, developmentMonths: 4 })];
+    expect([signsOf(run, before), brief(crossingOf(run, before))]).toEqual(['-+-', [2, 40, 70, 1, 'before']]);
+  });
+
+  it('同じ会社どうし、1 か月目に不足する会社、足りなくなるまで逆にならない会社では、無い', () => {
+    expect([crossingOf(flat(), flat()), crossingOf(flat({ capital: 0, developmentMonths: 4 }), flat()), crossingOf(flat(), flat({ capital: 0 })), crossingOf(flat({ capital: 100 * MAN }), flat())]).toEqual([null, null, null, null]);
+  });
+
+  /** 符号の並びから求めたもの。初めの符号と逆の符号が、初めて出る所 */
+  function slowCrossing(run: Run, before: Run): Omit<Crossing, 'before' | 'after'> | null {
+    const signs = signsOf(run, before);
+    const [upTo] = /^0*(?:\+[+0]*-|-[-0]*\+)/.exec(signs) ?? [];
+    const since = signs.search(/[+-]/);
+    return upTo === undefined ? null : { month: upTo.length, since: since + 1, first: signs[since] === '+' ? 'after' : 'before' };
+  }
+
+  it('別の書き方と同じ。前と後を入れ替えると、同じ月で、金額と、初めに多いほうが入れ替わる', () => {
+    const seen = { 逆にならない: 0, 初めが同じ額: 0, 途中が同じ額: 0, また逆になる: 0 };
+    // 支払いが翌月末だと、1 か月目の月末は、どちらもまだ払っていないので、同じ額になる
+    const late = ENDS.filter(({ capital, paymentLag }, index) => capital > 0 && paymentLag === 1 && index % 7 === 0).map((conditions, index) => [createRun(company({ ...conditions, developmentMonths: (index % 5) + 2 })), createRun(conditions)] as const);
+    for (const [run, before] of [...PAIRS, ...late]) {
+      const [found, back, signs] = [crossingOf(run, before), crossingOf(before, run), signsOf(run, before)];
+      if (found === null) {
+        expect([slowCrossing(run, before), back]).toEqual([null, null]);
+        seen.逆にならない += 1;
+        continue;
+      }
+      const { before: old, after, ...rest } = found;
+      expect(rest).toEqual(slowCrossing(run, before));
+      const cashAt = ({ records }: Run): number => records.filter(({ month }) => month === found.month).at(-1)!.state.balances.cash;
+      expect([old, after]).toEqual([cashAt(before), cashAt(run)]);
+      expect(back).toEqual({ ...rest, before: after, after: old, first: rest.first === 'after' ? 'before' : 'after' });
+      seen.初めが同じ額 += Number(signs.startsWith('0'));
+      seen.途中が同じ額 += Number(/[+-]0+[+-]/.test(signs.slice(0, found.month)));
+      seen.また逆になる += Number(/\+[0]*-[-0]*\+|-[0]*\+[+0]*-/.test(signs));
+    }
+    expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]);
+  });
+
+  it('開発の月数だけが違えば、初めに多いのは、いつも開発の長いほう（設計書 6.6）', () => {
+    const runs = [1, 2, 3, 4, 5, 6].map((developmentMonths) => endsWith(developmentMonths).filter((_, index) => index % 5 === 0).map((conditions) => createRun(conditions)));
+    const found = runs.flatMap((longer, index) => runs.slice(0, index).flatMap((shorter) => longer.map((run, each) => crossingOf(run, shorter[each]!)))).filter((each) => each !== null);
+    expect([found.length > 300, found.filter(({ first }) => first !== 'after')]).toEqual([true, []]);
+  });
+});
+
 it('返す値は、中まで凍結してある。渡した記録は変わらない（ENG-03）', () => {
   const [run, before] = [runOf('growing-1'), runOf('flat-1')];
   const copy = structuredClone(before);
-  const results = [placesOf(run), matchAt(run, 5, before), divergenceOf(run, before, 'cash'), divergenceOf(run, before, 'profit')];
+  const results = [placesOf(run), matchAt(run, 5, before), divergenceOf(run, before, 'cash'), divergenceOf(run, before, 'profit'), crossingOf(createRun(company({ developmentMonths: 4 })), before)];
   expect(results.every((value) => value !== null && Object.isFrozen(value))).toBe(true);
   expect(before).toEqual(copy);
 });

@@ -201,7 +201,7 @@ describe('README のコードと、ライセンス（REL-01・03）', () => {
       "{ payment: 'pay-cost', due: 1280000, cash: 1160000, short: 120000 }",
       '[ { deal: 2, amount: 1300000 }, { deal: 3, amount: 1600000 } ]',
       '780000',
-      "{ kind: 'limit', growth: 200000 }",
+      "{ kind: 'limit', growth: 200000, isShortAbove: true }",
     ]);
     // 後ろに書いた説明の数は、増やす額、進める件数、利益の累計だけ
     const numbers = (language: Language): readonly string[] => [...code(language).matchAll(/\/\/ (.*)$/gm)].flatMap(([, note]) => note!.match(/\d+(?:,\d{3})*(?: 万円| 件)?/g) ?? []);

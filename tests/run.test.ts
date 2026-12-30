@@ -121,7 +121,7 @@ describe('伸びる会社の、初めの 3 か月（要件 7.1、設計書 3.4 �
       { deal: 2, amount: 130 * MAN },
       { deal: 3, amount: 160 * MAN },
     ]);
-    expect(state.payables).toEqual([{ deal: 3, amount: 128 * MAN }]);
+    expect([state.payables, state.works]).toEqual([[{ deal: 3, month: 3, amount: 128 * MAN }], []]);
   });
 
   it('不足が無ければ、firstShortage は null', () => {

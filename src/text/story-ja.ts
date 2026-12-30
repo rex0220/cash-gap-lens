@@ -25,6 +25,8 @@ function scene(s: Scene): Told {
       return { title: '注文を受けた', first: `${man(s.sales)} 万円の注文。まだ納品していないので、利益も現金も変わらない。`, rest: [] };
     case 'advance':
       return { title: '前金が入った。現金だけが増えた', first: `注文の ${s.rate}% の ${man(s.amount)} 万円を、先に受け取った。まだ納品していないので、売上ではなく、前受金（納品の前に受け取った代金）になる。`, rest: [] };
+    case 'work': // 仮の文。長い会社を選べるようにする前に、ほかの文と一緒に仕上げる（設計書 6.13 の 4）
+      return { title: '開発を進めた。利益も現金も動かない', first: `作っている ${s.orders} 件の注文に、この月は ${man(s.amount)} 万円の原価がかかった。払うのは、${monthEnd(s.payMonth, s.month)}。`, rest: ['まだ納品していないので、費用には数えない。仕掛品（作りかけのものに、かけた原価）とする。'] };
     case 'deliver':
       return {
         title: '納品した。利益だけが増えた',

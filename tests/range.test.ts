@@ -1,44 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Account, type Conditions, createRun, parseConditions, type Run } from '../src/engine';
-import { company, ENDS, MAN, profitOf } from './helpers';
-
-const DEBIT_SIDE: readonly Account[] = ['cash', 'receivable', 'costOfSales'];
-const sumOf = (items: readonly { readonly amount: number }[]): number => items.reduce((sum, { amount }) => sum + amount, 0);
-
-/** 記録の列の誤りを、すべて言葉で返す。エンジンの残高は使わず、仕訳だけから残高を足し直して比べる */
-function faultsOf({ records }: Run): string[] {
-  const faults: string[] = [];
-  const replayed: Record<Account, number> = { cash: 0, receivable: 0, costOfSales: 0, payable: 0, advances: 0, loan: 0, capital: 0, sales: 0 };
-  let [profit, topUps] = [0, 0];
-  for (const { position, kind, amount, entry, shortage, state } of records) {
-    const { balances, receivables, payables } = state;
-    const check = (ok: boolean, name: string): void => {
-      if (!ok) faults.push(`${position} ${kind}: ${name}`);
-    };
-    if (entry) {
-      check(sumOf(entry.debit) === sumOf(entry.credit), '仕訳の貸借（ACC-01）');
-      for (const line of entry.debit) replayed[line.account] += DEBIT_SIDE.includes(line.account) ? line.amount : -line.amount;
-      for (const line of entry.credit) replayed[line.account] += DEBIT_SIDE.includes(line.account) ? -line.amount : line.amount;
-    }
-    check((entry === null) === (kind === 'order' || kind === 'shortage' || (kind === 'start' && amount === 0)), '仕訳の有無');
-    check(JSON.stringify(Object.entries(balances).sort()) === JSON.stringify(Object.entries(replayed).sort()), '仕訳を足し直した残高');
-
-    const { cash, receivable, payable, advances, loan, capital } = balances;
-    check(cash === capital + profitOf(balances) - receivable + payable + advances + loan, 'ACC-02 の式');
-    check(cash + receivable === payable + advances + loan + capital + profitOf(balances), '貸借対照表の左右');
-    check(cash >= 0, '現金がマイナス（ENG-03）');
-    check((shortage !== null) === (kind === 'shortage'), '不足の内訳の有無');
-    if (shortage) check(shortage.cash === cash && shortage.due - shortage.cash === shortage.short && shortage.short === amount, '不足の、手元の現金・払う額・足りない額（BIZ-05）');
-    // 万円で小数 2 桁までに収まる（設計書 4 章）
-    check([amount, ...Object.values(balances), ...[...receivables, ...payables].map((lot) => lot.amount)].every((yen) => Number.isSafeInteger(yen) && yen % 100 === 0), '100 円の倍数（ENG-02）');
-    check(receivable === sumOf(receivables) && payable === sumOf(payables), '売掛金と買掛金の内訳（ACC-04）');
-    check(kind === 'deliver' ? profitOf(balances) > profit : profitOf(balances) === profit, '利益は納品だけで増える（DEF-02）');
-    if (kind === 'top-up') topUps += amount;
-    check(state.topUps === topUps, '足した元手の合計（BIZ-06）');
-    profit = profitOf(balances);
-  }
-  return faults;
-}
+import { type Conditions, createRun, parseConditions } from '../src/engine';
+import { faultsOf } from './faults';
+import { company, ENDS, MAN } from './helpers';
 
 describe('範囲の端どうしの、すべての組み合わせ（TST-02、DEF-01）', () => {
   const runs = ENDS.map((conditions) => createRun(conditions));

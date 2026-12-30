@@ -9,20 +9,34 @@ export interface Naive {
   readonly topUps: number;
 }
 
-export function naive({ capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, loan }: Conditions): Naive {
-  /** 1 か月目から n か月目までの、売上の合計（等差数列の和）の、ある割合 */
-  const shareOfSales = (n: number, percent: number): number => (n <= 0 ? 0 : ((n * firstSales + (growth * n * (n - 1)) / 2) * percent) / 100);
+export function naive({ capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, loan }: Conditions): Naive {
+  /** 1 か月目から n か月目までに受けた注文の、額の合計（等差数列の和）の、ある割合 */
+  const shareOfOrders = (n: number, percent: number): number => (n <= 0 ? 0 : ((n * firstSales + (growth * n * (n - 1)) / 2) * percent) / 100);
+
+  /**
+   * 1 か月目から n か月目までに出た原価の合計。できあがった注文の原価は、全部。
+   * 作りかけの、受けてから `age` か月目（受けた月が 1）の注文では、100 円に満たない分を切り捨てた 1 か月分の、`age` 倍（BIZ-09）
+   */
+  const costUntil = (n: number): number => {
+    let sum = shareOfOrders(n - developmentMonths + 1, costRate);
+    for (let age = 1; age < developmentMonths && age <= n; age += 1) {
+      const hundreds = ((firstSales + growth * (n - age)) * costRate) / 100 / 100;
+      sum += age * 100 * ((hundreds - (hundreds % developmentMonths)) / developmentMonths);
+    }
+    return sum;
+  };
 
   const monthEndCash: number[] = [];
   const shortages: { month: number; payment: 'pay-cost' | 'repay'; short: number }[] = [];
   let topUps = 0;
   for (let month = 1; month <= 36; month += 1) {
-    const received = shareOfSales(month, advanceRate) + shareOfSales(month - receiptLag, 100 - advanceRate);
+    // 前金は受けた月に、残りは、納品した月から数えて、入金の時期に入る（BIZ-08・12）
+    const received = shareOfOrders(month, advanceRate) + shareOfOrders(month - (developmentMonths - 1) - receiptLag, 100 - advanceRate);
     const borrowed = loan && month >= loan.borrowMonth ? loan.amount : 0;
     const repaidBefore = loan && month > loan.repayMonth ? loan.amount : 0;
     const repaidNow = loan && month === loan.repayMonth ? loan.amount : 0;
     // 1 円も足さないとしたときの、原価を払った後と、返済した後の現金。マイナスになれば、その深さが、足りない元手の合計
-    const afterCost = capital + received + borrowed - shareOfSales(month - paymentLag, costRate) - repaidBefore;
+    const afterCost = capital + received + borrowed - costUntil(month - paymentLag) - repaidBefore;
     const afterRepay = afterCost - repaidNow;
     for (const [payment, cash] of [['pay-cost', afterCost], ['repay', afterRepay]] as const) {
       const short = -cash - topUps;

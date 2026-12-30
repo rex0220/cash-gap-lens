@@ -9,6 +9,7 @@ const kinds: Readonly<Record<Kind, string>> = {
   start: '始まり',
   order: '受注',
   advance: '前金の入金',
+  work: '開発を進める',
   deliver: '納品',
   receive: '入金',
   borrow: '借入',
@@ -36,6 +37,7 @@ const loan: Readonly<Record<keyof Loan, string>> = { amount: '借りる額', bor
 const accounts: Readonly<Record<Account, string>> = {
   cash: '現金',
   receivable: '売掛金',
+  workInProgress: '仕掛品（作りかけ）',
   costOfSales: '売上原価',
   payable: '買掛金',
   advances: '前受金',
