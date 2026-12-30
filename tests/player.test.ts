@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Conditions, Loan, Session } from '../src/engine';
+import { type Conditions, type Loan, openSession, type Session } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
-import { change, changeLoan, compare, createPlayer, experimentOf, keepBefore, open, pause, type Player, putLoan, recordOf, refresh, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
-import { MAN } from './helpers';
+import { FIRST_VIEW } from '../src/share/view';
+import { change, changeLoan, compare, createPlayer, experimentOf, keepBefore, open, openShared, pause, type Player, putLoan, recordOf, refresh, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
+import { company, MAN } from './helpers';
 
 // 再生と操作（STP-01〜07、CMP-02、UI-10、設計書 5.4 の表）
 
@@ -32,6 +33,20 @@ describe('開いたとき（5.4、EXP-02・03）', () => {
       expect([player.isComparing, player.isRunning, player.editing, player.speed, player.unit, player.openings, experimentOf(conditionsOf(player))]).toEqual([before !== null, false, null, 2, 'month', busy.openings + 1, id]);
     }
     expect(open(start, 'growing-1').openings).toBe(1); // 中身が同じでも、入れ替えたとみなす
+  });
+
+  it('共有 URL を開くと、会社・位置・「比べる」・単位が URL のものになり、止まる。速さは変えず、つまみを作り直す（SHR-01、5.12）', () => {
+    const busy = run(setCost(90)(setSpeed(start, 2)));
+    const session = openSession(company({ costRate: 70 }), company(), { position: 3, reached: 5 });
+    const player = openShared(busy, { session, isComparing: false, view: FIRST_VIEW, unit: 'month' });
+    expect(player).toEqual({ session, isComparing: false, isRunning: false, speed: 2, unit: 'month', editing: null, openings: busy.openings + 1, changes: busy.changes + 1 });
+    expect([createPlayer({ session, isComparing: false, view: FIRST_VIEW, unit: 'month' }).session, busy.unit]).toEqual([session, 'transaction']);
+  });
+
+  it('`changes` は、条件を変えたときと、会社を入れ替えたときだけ増える。変えて元に戻しても増える（5.12）', () => {
+    const counts = (operate: Operate): number => operate(short).changes - short.changes;
+    expect([setCost(79), (p: Player) => all(p, setCost(79), setCost(80)), (p: Player) => putLoan(p, true), (p: Player) => all(p, (q) => putLoan(q, true), (q) => changeLoan(q, 'amount', MAN)), (p: Player) => open(p, 'growing-1')].map(counts)).toEqual([1, 2, 1, 2, 1]);
+    expect([setCost(80), step, topUp, stepBack, reset, toFirstShortage, (p: Player) => compare(p, false), keepBefore, (p: Player) => run(stepBack(p)), pause, refresh, (p: Player) => setUnit(setSpeed(p, 2), 'month')].map(counts)).toEqual(Array(12).fill(0));
   });
 
   it('どの実験とも違う条件には、名前が無い。元の値に戻すと、名前も戻る', () => {
@@ -83,6 +98,7 @@ const TABLE: readonly (readonly [name: string, operate: Operate, then: 'stops' |
   ['「比べる」を切る', (p) => compare(p, false), 'keeps', true],
   ['いまの条件を「前」にする', keepBefore, 'keeps', true],
   ['実験を選ぶ', (p) => open(p, 'loan-1'), 'stops', true],
+  ['共有 URL を開く', (p) => openShared(p, { session: p.session, isComparing: p.isComparing, view: FIRST_VIEW, unit: p.unit }), 'stops', true], // 中身が同じでも
   ['足りなくなる直前へ', toFirstShortage, 'stops', true],
   ['分かれ目へ', (p) => toDivergence(p, 'cash'), 'stops', true],
   ['選んである値を、もう一度選ぶ', (p) => all(p, setCost(conditionsOf(p).costRate), (q) => putLoan(q, false), (q) => compare(q, q.isComparing)), 'keeps', false],

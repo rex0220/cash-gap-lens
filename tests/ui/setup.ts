@@ -7,7 +7,14 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 /** 図の欄の大きさ（ピクセル）。happy-dom は並べないので、決めて渡す */
 const BOX = { left: 0, top: 0, width: 720, height: 560 };
 
+// happy-dom は、`history.replaceState()` の後にも、遅れて `hashchange` を出す。本物のブラウザーは出さないので、止める。
+// テストが出すのは、ふつうの `Event`（page.tsx の `moveTo`）
+addEventListener('hashchange', (event) => {
+  if (event instanceof HashChangeEvent) event.stopImmediatePropagation();
+});
+
 beforeEach(() => {
+  history.replaceState(null, '', '/');
   vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class {
     constructor(private readonly tell: () => void) {}

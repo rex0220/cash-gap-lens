@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gapOf } from '../../engine';
 import { man, type Text } from '../../text';
+import { useAddressChange } from '../hooks/use-address';
 import { useAwake } from '../hooks/use-awake';
 import { useGaze } from '../hooks/use-gaze';
 import type { Act } from '../hooks/use-player';
@@ -83,6 +84,7 @@ function GazeDialog({ speed, text, onClose }: GazeProps & { readonly onClose: ()
     dialog.current?.close();
     onClose();
   };
+  useAddressChange(finish); // 別の URL を開くか、開けないことを知らせるので、終える（5.11）
 
   const { month, state, shortage } = recordOf(session);
   const { capitalAndProfit, cash, gap } = gapOf(state);

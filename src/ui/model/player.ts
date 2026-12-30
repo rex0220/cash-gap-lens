@@ -22,6 +22,8 @@ import {
   type TransactionRecord,
 } from '../../engine';
 import { type ExperimentId, EXPERIMENTS } from '../../samples';
+import type { Shared } from '../../share/url';
+import { FIRST_VIEW } from '../../share/view';
 
 /** 1 秒に進む回数（UI-10） */
 export const SPEEDS = [0.5, 1, 2] as const;
@@ -53,6 +55,8 @@ export interface Player {
   readonly editing: Editing | null;
   /** 状態を丸ごと入れ替えた回数。替わったら、画面は、押さえたままかもしれないつまみを作り直す（AD-21） */
   readonly openings: number;
+  /** 条件を変えたか、実験か共有 URL を開いた回数。変えて元に戻しても増える。替わったら、画面は、共有 URL の知らせを消す（5.12） */
+  readonly changes: number;
 }
 
 export const recordOf = ({ run, position }: Session): TransactionRecord => run.records[position]!;
@@ -87,8 +91,12 @@ function movedTo(player: Player, session: Session): Player {
 /** 動けなければ、何も変えない */
 const moved = (player: Player, move: Move<string>): Player => (move.ok ? movedTo(player, move.session) : player);
 
-/** 初めて開いたとき: 「伸びる会社」の始まり */
-export const createPlayer = (): Player => ({ session: sessionOf('growing-1'), isComparing: true, isRunning: false, speed: 1, unit: 'transaction', editing: null, openings: 0 });
+/** 何も書かれていない URL で開く実験（5.4） */
+export const FIRST_EXPERIMENT: ExperimentId = 'growing-1';
+/** 何も書かれていない URL で開くもの: 「伸びる会社」の始まり */
+export const START: Shared = { session: sessionOf(FIRST_EXPERIMENT), isComparing: true, view: FIRST_VIEW, unit: 'transaction' };
+/** ページを開いたとき */
+export const createPlayer = ({ session, isComparing, unit }: Shared = START): Player => ({ session, isComparing, isRunning: false, speed: 1, unit, editing: null, openings: 0, changes: 0 });
 
 export const step = (player: Player): Player => moved(player, stepSession(player.session, player.unit));
 export const stepBack = (player: Player): Player => moved(player, stepBackSession(player.session, player.unit));
@@ -122,11 +130,15 @@ export function keepBefore(player: Player): Player {
   return session === player.session && player.isComparing ? player : { ...player, session, isComparing: true, editing: null };
 }
 
+/** 会社を丸ごと入れ替えた後。止めて、続けている変更を区切り、つまみを作り直す */
+const opened = (player: Player): Player => ({ ...player, isRunning: false, editing: null, openings: player.openings + 1, changes: player.changes + 1 });
 /** 実験を開く。「前」がある実験は「比べる」を入れ、無い実験は切る（EXP-02・03）。速さと単位は変えない */
 export function open(player: Player, id: ExperimentId): Player {
   const session = sessionOf(id);
-  return { ...player, session, isComparing: session.before !== null, isRunning: false, editing: null, openings: player.openings + 1 };
+  return opened({ ...player, session, isComparing: session.before !== null });
 }
+/** 共有 URL を開く（SHR-01）。速さは変えない。見え方は、画面の側で替える */
+export const openShared = (player: Player, { session, isComparing, unit }: Shared): Player => opened({ ...player, session, isComparing, unit });
 
 /** 「眺める」に入るときと、終えるとき。止めて、押さえたままかもしれないつまみを作り直す（AD-21）。続けている変更は、区切らない */
 export const refresh = (player: Player): Player => ({ ...player, isRunning: false, openings: player.openings + 1 });
@@ -135,7 +147,7 @@ export const refresh = (player: Player): Player => ({ ...player, isRunning: fals
 function edited(player: Player, editing: Editing, conditions: Conditions): Player {
   const result = parseConditions(conditions);
   if (!result.ok) return player; // 範囲の外の値は、受け取らない
-  return { ...player, session: changeConditions(editing.base, result.conditions, player.isComparing), isRunning: false, editing };
+  return { ...player, session: changeConditions(editing.base, result.conditions, player.isComparing), isRunning: false, editing, changes: player.changes + 1 };
 }
 function editingOf({ editing, session }: Player, key: Editing['key']): Editing {
   return editing?.key === key ? editing : { key, base: session, loan: session.run.conditions.loan, moved: 'borrowMonth' };

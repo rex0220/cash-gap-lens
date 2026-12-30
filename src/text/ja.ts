@@ -2,6 +2,7 @@
 import type { Account, Kind, Loan } from '../engine';
 import type { Payment } from '../explain';
 import type { ExperimentId } from '../samples';
+import type { ShareProblem } from '../share/url';
 import { storyJa } from './story-ja';
 
 const kinds: Readonly<Record<Kind, string>> = {
@@ -67,6 +68,25 @@ export const ja = {
   },
   /** 文の途中に書く、取引の言い方 */
   in: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目の${kinds[kind]}`),
+
+  /** 共有 URL（設計書 5.12・5.14） */
+  share: {
+    copy: 'URL をコピー',
+    copyNote: 'いまの条件と、いる所を、図の見え方ごと開ける URL をコピーする。',
+    copied: 'コピーしました',
+    manual: '自動でコピーできなかった。この URL を選んで、コピーする。',
+    address: 'コピーする URL',
+    problems: {
+      unreadable: '共有 URL を読めなかった。途中で切れているか、書き換わっている。',
+      newer: 'この共有 URL は、新しい版の Cash Gap Lens で作られている。ページを読み直すと、開けることがある。',
+      'out-of-range': 'この共有 URL は、値が範囲の外なので、開けない。',
+      conflict: 'この共有 URL は、値の組み合わせが正しくないので、開けない。',
+    } satisfies Record<ShareProblem, string>,
+    /** 開けなかったときに、代わりに出しているもの */
+    start: (experiment: string): string => `代わりに、実験「${experiment}」を出している。`,
+    same: '画面は、そのまま。',
+    close: '閉じる',
+  },
 
   controls: {
     title: '操作',

@@ -1,7 +1,7 @@
 // 製品の画面の並びを、窓 39 通りで調べる（設計書 5.5・5.15）。見本を調べる check-layout.mjs から写して直した。
 // 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、
 //   node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ %]
-// 場面ごとに 1 回だけ操作して、その状態のまま、見え方（大きく見る図と値の欄の組。どの図とどの欄も 1 度は出る）と、窓の大きさを変える。最後に、「眺める」の並びと、窓の幅が小数になるときの並びも調べる。求める値は、エンジンの記録から別に作る。解説の題だけは、題に要る事実を別に作って比べ、全部の文字は製品の文を使って、見えるかを調べる。
+// 場面ごとに 1 回だけ操作して、その状態のまま、見え方（大きく見る図と値の欄の組。どの図とどの欄も 1 度は出る）と、窓の大きさを変える。共有 URL の知らせが出ている 3 つの場面と、「眺める」の並び、窓の幅が小数になるときの並びも調べる。求める値は、エンジンの記録から別に作る。解説の題だけは、題に要る事実を別に作って比べ、全部の文字は製品の文を使って、見えるかを調べる。
 // LANGUAGE=en で、英語の画面を調べる（省くと日本語）。ONLY="1366x768 390x844" で、その窓だけを調べる。TOUCH=1 で、指で使う機械として開く。
 // 道具そのものを確かめるには、BREAK に、並びを崩す CSS を書く（例: BREAK='[data-part=outcome]{visibility:hidden}'）
 import { existsSync } from 'node:fs';
@@ -82,6 +82,12 @@ const SCENES = [
     amounts: terms(balances).map(man), short: now.shortage && man(now.shortage.short), hasLoan: conditions.loan !== null };
 });
 
+// 共有 URL の知らせ（設計書 5.12・5.14）。開けない URL でページを開いた（代わりに「伸びる会社」の始まりを出す）、後から開けない URL に替えた、コピーできない。文は、いちばん長いものと、2 つの種類
+const NOTICES = [
+  ['開けない URL で開いた', '比べる: 始まり', `${T.share.problems.newer}${T.space}${T.share.start(T.experiments['growing-1'])}`, null], ['開けない URL に替えた', '不足', `${T.share.problems.newer}${T.space}${T.share.same}`, `location.hash = 'v=9'`],
+  ['コピーできない', '比べる: 不足', T.share.manual, `Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error()) } }); document.querySelector('header [aria-label="${T.share.copy}"]').click()`],
+].map(([name, scene, text, act]) => ({ ...SCENES.find((each) => each.name === scene), name: `知らせ（${name}）`, notice: text, act }));
+
 /** ページの中で使う小さな道具 */
 const TOOLS = `window.tools = (() => {
   const T = ${JSON.stringify(T, (_, value) => (typeof value === 'function' ? undefined : value))}, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), drawn = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
@@ -115,11 +121,11 @@ const probe = (scene, [figure, tab]) => `(async () => {
   await drawn(); scrollTo(0, 0); for (const e of all('.scroll-pane')) if (!e.querySelector('.history')) e.scrollTop = 0;
   // 履歴は、開くと、ひとりでに、いまの行が見える所まで送られる。前の窓の検査が欄を送っているので、開き直して、ほかの検査が送る前に確かめる
   if (tab === 'history') { for (const each of ['limit', 'history']) { press([...group(T.values.title).children].find((b) => b.firstChild.textContent === T.values.tabs[each]), each); await drawn(); } const [a, b, h] = ['.history [aria-current]', '.values .scroll-pane', '.history thead'].map((q) => box(one(q))); if (b.height < h.height + a.height) add('履歴の欄が、1 行も見えないほど低い'); else if (a.top < h.bottom - 1.5 || a.bottom > b.bottom + 1.5) add('履歴のいまの行が、欄の中に見えない'); }
-  const is = (condition) => matchMedia(condition).matches, wide = is('(width >= 48rem)'), promised = !big && (is('(width >= 1200px)') ? is('(height >= 600px)') : is('(width >= 768px)') && is('(height >= 680px)')), coarse = matchMedia('(pointer: coarse)').matches;
+  const is = (condition) => matchMedia(condition).matches, wide = is('(width >= 48rem)'), notice = one('.notice'), fits = !big && (is('(width >= 1200px)') ? is('(height >= 600px)') : is('(width >= 768px)') && is('(height >= 680px)')), promised = fits && !notice, coarse = matchMedia('(pointer: coarse)').matches;
   const hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
   // (1) はみ出し・重なり・切れ
   const over = (what) => { const d = document.documentElement.scrollWidth - innerWidth; if (d > 0) add(what + ' ' + d); }; over('横にはみ出す');
-  const panels = all('header, .controls, .story, .figure, .mini, .values, .equation-panel').filter((e) => box(e).width > 0), nameOf = (e) => e.getAttribute('aria-label') ?? e.tagName; if (panels.length !== (wide ? 7 : 6)) add('欄の数が違う ' + panels.length);
+  const panels = all('header, .notice, .controls, .story, .figure, .mini, .values, .equation-panel').filter((e) => box(e).width > 0), nameOf = (e) => e.getAttribute('aria-label') ?? e.tagName; if (panels.length !== (wide ? 7 : 6) + (notice ? 1 : 0)) add('欄の数が違う ' + panels.length);
   panels.forEach((a, k) => panels.slice(k + 1).forEach((b) => { if (hit(box(a), box(b))) add('欄が重なる ' + nameOf(a) + ' / ' + nameOf(b)); }));
   for (const e of [...panels, ...all('.condition, .story .scroll-pane, .values .scroll-pane, .figure-note')]) if (e.scrollWidth > e.clientWidth + 1) add('中身が横にはみ出す ' + (e.getAttribute('aria-label') ?? e.className.slice(0, 24)) + ' ' + (e.scrollWidth - e.clientWidth));
   for (const q of ['.figure', '.controls', '.equation-panel']) { const e = one(q); if (e.scrollHeight > e.clientHeight + 1) add('中身が縦にはみ出す ' + q + ' ' + (e.scrollHeight - e.clientHeight)); }
@@ -128,6 +134,8 @@ const probe = (scene, [figure, tab]) => `(async () => {
   for (const e of all('.values :is(th, td)')) if (e.scrollWidth > e.clientWidth + 1) add('表の字が、隣の列にかかる ' + (tab === 'history' ? '履歴' : e.textContent) + ' ' + (e.scrollWidth - e.clientWidth));
   const stage = box(one('.stage')); if (stage.height < 110) add('図が小さすぎる ' + Math.round(stage.height)); if (one('.story .scroll-pane').clientHeight < 40) add('解説がつぶれる'); for (const e of all('.mini, .values')) if (box(e).width > 0 && box(e).height < (promised ? 80 : 40)) add('欄がつぶれる ' + nameOf(e) + ' ' + Math.round(box(e).height));
   if (promised) { if (document.documentElement.scrollHeight > innerHeight + 1) add('約束した高さで送る ' + (document.documentElement.scrollHeight - innerHeight)); for (const e of panels) if (box(e).bottom > innerHeight + 1) add('窓の外 ' + nameOf(e)); }
+  // 知らせの間は、その分（64 ピクセル）だけ、ページが高くなってよい
+  if (Boolean(notice) !== Boolean(want.notice)) add('知らせの有無が違う'); if (notice) { const more = document.documentElement.scrollHeight - innerHeight; if (fits && more > 65) add('知らせの分より高くなる ' + more); const room = one('.values .scroll-pane').clientHeight; if (fits && room < 75) add('知らせの分だけ、値の欄が縮む ' + room); if (box(notice).top < box(one('header')).bottom || box(notice).bottom > box(one('.controls')).top) add('知らせが、題名のすぐ下に無い'); }
   if (!wide && !big && ((innerWidth >= 480 && innerHeight >= 272) || innerHeight >= 544)) { const [a, b] = [box(one('.story')), box(one('.figure'))], d = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top); if (d > innerHeight + 0.5) add('解説と図が一度に入らない ' + Math.round(d - innerHeight)); }
   if (all('.stage svg').length !== (wide ? 2 : 1)) add('図の数が違う');
   for (const s of all('.stage svg')) { const r = box(s), texts = all('text', s), boxes = texts.map(box), size = s.closest('.mini') ? '小さい図' : '図'; boxes.forEach((b, k) => { if (b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 2) add(size + 'の文字がはみ出す ' + texts[k].textContent); boxes.slice(k + 1).forEach((c, j) => { if (hit(b, c, 2.5)) add(size + 'の文字が重なる ' + texts[k].textContent + ' × ' + texts[k + 1 + j].textContent); }); }); for (const e of all('circle', s)) { const b = box(e); if (b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom) add(size + 'の丸がはみ出す'); } }
@@ -143,8 +151,9 @@ const probe = (scene, [figure, tab]) => `(async () => {
       if (q.left < -1 || q.right > innerWidth + 1 || q.top < -2 || q.bottom > innerHeight + 2) return add('見えない ' + what + '（窓の外 ' + [q.left, q.right, q.top, q.bottom].map(Math.round) + '）'); const on = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2); if (!on || !(owner === on || owner.contains(on))) return add('見えない ' + what + '（上に重なる ' + String(on?.className?.baseVal ?? on?.className ?? '').slice(0, 20) + '）'); } } };
   shown('月', one('[data-part=clock]'), want.clock); if (want.whatIf) shown('仮の続き', one('[data-part=clock]'), want.whatIf); else if (one('[data-part=clock] span')) add('足していないのに、仮の続きがある');
   shown('結末の 1 行', one('[data-part=outcome]'), T.unit); all('.term').forEach((e, i) => { shown('式の額 ' + i, e.children[1], want.amounts[i]); if (e.children[1].textContent !== ['', '＝', '＋', '−', '＋', '＋', '＋'][i] + want.amounts[i]) add('式の額が違う ' + i + ' ' + e.children[1].textContent); const moved = e.querySelector('[data-part=change]'); if (want.changes[i] !== null) { shown('式の動いた額 ' + i, moved, want.changes[i]); if (moved && moved.textContent !== want.changes[i]) add('式の動いた額が違う ' + i + ' ' + moved.textContent); } else if (moved) add('動いていないのに、動いた額がある ' + i); }); if (want.partsText) shown('内訳', one('[data-part=parts]'), want.partsText); else if (one('[data-part=parts]')) add('足していないのに、内訳がある'); shown('式の単位', one('.equation [data-part=unit]'), T.unit); shown('図の単位', one('.figure .stage [data-part=unit]'), T.unit); if (figure === 'gap') shown('図の現金', one('[data-part=label-cash]'), want.amounts[0]); if (wide && other === 'flow') shown('小さい図の単位', one('.mini [data-part=unit]'), T.unit);
-  // 題名の行: 言語を選べる、幅 480 から 1 段に収まる、実験の名前が切れない
-  { const e = one('header select'), pen = document.createElement('canvas').getContext('2d'), style = getComputedStyle(e); pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily; const text = e.selectedOptions[0].textContent, room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 14; if (pen.measureText(text).width > room) add('実験の名前が切れる ' + text + ' ' + Math.round(pen.measureText(text).width - room)); for (const b of all('header [lang]')) touch(b, '言語 ' + b.lang); if (!big && innerWidth >= 480 && box(one('header')).height > 36) add('題名の行が 1 段に収まらない ' + Math.round(box(one('header')).height)); }
+  if (notice) { shown('知らせの文', notice.querySelector('p'), want.notice); touch(button(T.share.close), '知らせを閉じる'); const field = notice.querySelector('input'); if (field) { touch(field, 'コピーする URL'); if (box(field).width < 120) add('URL の欄が狭い ' + Math.round(box(field).width)); } scrollTo(0, 0); }
+  // 題名の段: 「URL をコピー」が押せて、字（狭い窓では印）が切れない。並ぶものが重ならない。言語を選べる、幅 480 から 1 段に収まる、実験の名前が切れない
+  { const e = one('header select'), pen = document.createElement('canvas').getContext('2d'), style = getComputedStyle(e); pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily; const text = e.selectedOptions[0].textContent, room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 14; if (pen.measureText(text).width > room) add('実験の名前が切れる ' + text + ' ' + Math.round(pen.measureText(text).width - room)); for (const b of all('header [lang]')) touch(b, '言語 ' + b.lang); { const copy = one('header [aria-label="' + T.share.copy + '"]'), items = [one('h1'), one('header label'), copy, one('header [role=group]')].map(box), said = copy && [...copy.children].filter((s) => box(s).width > 0); touch(copy, 'URL をコピー'); if (said?.length !== 1 || (innerWidth >= 512 && !big) !== (said[0].textContent !== '') && !big) add('「URL をコピー」の字と印の出し分けが違う'); if (copy.scrollWidth > copy.clientWidth + 1) add('「URL をコピー」の字が切れる'); items.forEach((a, i) => items.slice(i + 1).forEach((b) => { if (hit(a, b)) add('題名の段で重なる'); })); } if (!big && innerWidth >= 480 && box(one('header')).height > 36) add('題名の段が 1 段に収まらない ' + Math.round(box(one('header')).height)); }
   // 仕訳。1 行に 1 つの科目
   { const rows = all('.entry tr').map((e) => [e.querySelector('th span'), e.querySelector('th').lastChild, e.lastChild].map((each) => each.textContent).join(' ')); if (rows.join() !== (want.entry ?? []).join()) add('仕訳が違う ' + rows.join()); if (all('.entry th span').some((e) => e.getClientRects().length > 1)) add('借方・貸方の字が折れる');
     all('.entry tr').forEach((e, i) => { shown('仕訳 ' + i, e.children[0].firstElementChild, undefined, true); shown('仕訳の額 ' + i, e.lastElementChild, undefined, true); }); for (let e = one('.entry'); e; e = e.parentElement) e.scrollTop = 0; scrollTo(0, 0); }
@@ -186,6 +195,12 @@ for (const [index, scene] of SCENES.entries()) {
     if (index === part && look === scene.looks[0]) sizes.set(`${width}×${height}`, measured);
     for (const what of out) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${scene.name} ${look.join('・')}`]);
   } }
+}
+for (const [index, scene] of NOTICES.entries()) {
+  if ((SCENES.length + index) % parts !== part) continue;
+  await page.size(1440, 900); if (scene.act === null) { await page.open('about:blank'); await page.open(`${url}#v=9`); await page.run(TOOLS); if (process.env.BREAK) await page.run(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(process.env.BREAK)} }))`); } else { await page.run(setup(scene)); await page.run(`(async () => { ${scene.act}; await tools.wait(100); })()`); }
+  for (const look of scene.looks) { await page.run(show(look)); for (const [width, height] of SIZES) { await page.size(width, height); total += 1; for (const what of (await page.run(probe(scene, look))).out) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${scene.name} ${look.join('・')}`]); } }
+  await page.run(`(async () => { const { T, button, press, wait } = tools; press(button(T.share.close), '閉じる'); await wait(0); if (document.querySelector('.notice') || document.activeElement?.getAttribute('aria-label') !== T.share.copy) throw new Error('閉じた後が違う'); })()`);
 }
 // 眺める（設計書 5.11）。時計を預かって、7 つの実験の、始まりと、いちばん長くとどまる所まで進める
 const GAZE = `(async () => { const { T, drawn, all, one } = tools, out = [], add = (what) => out.push('眺める: ' + what), box = (e) => e.getBoundingClientRect(), hit = (a, b, m) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;

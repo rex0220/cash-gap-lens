@@ -58,6 +58,23 @@ export const en: Text = {
   },
   in: (month, kind) => (month === 0 ? kinds.start : `Month ${month}, ${small(kind)}`),
 
+  share: {
+    copy: 'Copy URL',
+    copyNote: 'Copies a URL that opens these conditions at this point, with the same view.',
+    copied: 'Copied',
+    manual: 'The URL could not be copied automatically. Select it here and copy it.',
+    address: 'URL to copy',
+    problems: {
+      unreadable: 'The shared URL could not be read. It was cut short or altered.',
+      newer: 'This shared URL was made by a newer version of Cash Gap Lens. Reloading the page may help.',
+      'out-of-range': 'The shared URL was not opened, because one of its values is out of range.',
+      conflict: 'The shared URL was not opened, because its values do not fit together.',
+    },
+    start: (experiment) => `Showing the experiment “${experiment}” instead.`,
+    same: 'The screen stays as it was.',
+    close: 'Close',
+  },
+
   controls: {
     title: 'Controls',
     run: '▶ Run',

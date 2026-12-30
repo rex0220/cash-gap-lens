@@ -48,6 +48,20 @@ export function experiment(): string {
   return options[selectedIndex]!.textContent;
 }
 
+/** アドレスの `#` の後ろを替える。知らせはまだ届かない。返すものを呼ぶと届く。happy-dom の `HashChangeEvent` は止めてあるので（setup.ts）、ふつうの `Event` に、替わった先を付ける */
+export function moveTo(text: string): () => void {
+  history.replaceState(null, '', text === '' ? '/' : `/#${text}`);
+  const newURL = location.href;
+  return () => void fireEvent(window, Object.assign(new Event('hashchange'), { newURL }));
+}
+/** 開いた後に、`#` の後ろを替える */
+export const goTo = (text: string): void => moveTo(text)();
+/** `#` の後ろに書いて、ページを開く */
+export function showAt(text: string): void {
+  history.replaceState(null, '', `/#${text}`);
+  show();
+}
+
 /** 時計を進める */
 export const pass = (milliseconds: number): void => act(() => void vi.advanceTimersByTime(milliseconds));
 /** ページが隠れる */

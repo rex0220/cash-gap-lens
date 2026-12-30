@@ -1,29 +1,42 @@
 import { useRef, useState } from 'react';
-import { FIRST_VIEW, type View } from '../share/view';
+import type { View } from '../share/view';
 import { TEXTS } from '../text';
 import { useLanguage } from './hooks/use-language';
 import { usePlayer } from './hooks/use-player';
+import { openPage, useShare } from './hooks/use-share';
 import { experimentOf, open } from './model/player';
 import { ControlPanel } from './panels/ControlPanel';
+import { CopyButton } from './panels/CopyButton';
 import { EquationPanel } from './panels/EquationPanel';
 import { FigurePanel, MiniFigure } from './panels/FigurePanel';
 import { FillPatterns } from './panels/Fills';
 import { Header } from './panels/Header';
+import { NoticeBar } from './panels/NoticeBar';
 import { StoryPanel } from './panels/StoryPanel';
 import { ValuesPanel } from './panels/ValuesPanel';
 
 export function App() {
   const [language, setLanguage] = useLanguage();
   const text = TEXTS[language];
-  const [player, act] = usePlayer();
+  const [{ opened, notice }] = useState(openPage);
+  const [player, act] = usePlayer(opened);
   /** 見え方。会社の状態と分けて持ち、`Step Back` でも実験を選んでも変えない（5.4） */
-  const [view, setView] = useState<View>(FIRST_VIEW);
+  const [view, setView] = useState<View>(opened.view);
   const stepButton = useRef<HTMLButtonElement>(null);
   const look = (change: Partial<View>): void => setView((now) => ({ ...now, ...change }));
+  const share = useShare({ player, act, view, first: notice, onOpen: setView });
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const closeNotice = (): void => {
+    share.closeNotice();
+    copyButton.current?.focus(); // 押したボタンは消えるので
+  };
   return (
     <div className="page">
       <FillPatterns />
-      <Header text={text} language={language} onLanguage={setLanguage} experiment={experimentOf(player.session.run.conditions)} onExperiment={(id) => act((p) => open(p, id))} />
+      <Header text={text} language={language} onLanguage={setLanguage} experiment={experimentOf(player.session.run.conditions)} onExperiment={(id) => act((p) => open(p, id))}>
+        <CopyButton ref={copyButton} copy={share.copy} text={text} />
+      </Header>
+      <NoticeBar notice={share.notice} onClose={closeNotice} text={text} />
       <ControlPanel stepButton={stepButton} player={player} act={act} text={text} />
       <main className="screen">
         <div className="lead">

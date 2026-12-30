@@ -5,7 +5,10 @@
  * 窓の境は、`(width < 48rem)` と `(width >= 48rem)` の対で書く。窓の幅は、拡大すると小数になるので、`max-width: 47.99rem` では、すき間ができる。
  * 欄の名前: story は解説、figure は大きい図、mini は小さい図、values は値の欄、equation は式の欄。
  */
+/* 題名の下の知らせが出ている間に、足す高さ。約束した高さには収めず、ページを高くする（5.5） */
 .page {
+  --notice: 0rem;
+
   display: flex;
   min-height: 100svh;
   flex-direction: column;
@@ -13,6 +16,9 @@
   padding: 0.5rem 0.75rem;
   font-size: 0.8125rem;
   line-height: 1.45;
+}
+.page:has(> .notice) {
+  --notice: 4rem;
 }
 .screen {
   display: grid;
@@ -333,7 +339,7 @@
 @media (width >= 48rem) {
   .page {
     height: 100svh;
-    min-height: 42.5rem;
+    min-height: calc(42.5rem + var(--notice));
   }
   .lead {
     display: contents;
@@ -372,7 +378,7 @@
 /* 幅 1200 ピクセルからの横長。式の欄をいちばん下の 1 行にして、高さ 600 ピクセルから収める */
 @media (width >= 75rem) and (orientation: landscape) {
   .page {
-    min-height: 37.5rem;
+    min-height: calc(37.5rem + var(--notice));
   }
   .screen {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
@@ -540,6 +546,9 @@
   }
   select {
     min-height: 1.75rem;
+  }
+  .notice input {
+    min-height: 1.5rem;
   }
   /* つながったボタン。隣のボタンと、高さがそろう */
   [role='group'] > button {
