@@ -5,7 +5,7 @@ import { launch } from './chrome.mjs';
 const url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/';
 /** 「伸びる会社」の不足へ、足した後に戻った所。借入のある、自分で決めた条件 */
 const BUSY = 'v=1&now=200.100.30.80.2.0.0&was=200.100.0.80.2.0.0&cmp=1&at=10&to=14&tab=history&span=12&ahead=0&unit=month', LOAN = 'v=1&now=200.100.33.80.2.0.0.100.3.20&at=5';
-const page = await launch(); let bad = 0, count = 0;
+const page = await launch(), WANT = 22; let bad = 0, count = 0;
 const same = (name, got, wanted) => { count += 1; const [a, b] = [got, wanted].map((each) => JSON.stringify(each)); if (a !== b) { bad += 1; console.log(`✗ ${name}\n   ${a}\n   ${b}`); } else console.log(`✓ ${name}`); };
 const run = (code) => page.run(`(async () => { const all = (q) => [...document.querySelectorAll(q)], named = (name) => all('button').find((b) => b.getAttribute('aria-label') === name || b.firstChild?.textContent === name), knob = (name) => document.querySelector('[data-knob=' + name + ']'), rest = (ms = 60) => new Promise((ok) => setTimeout(ok, ms)), chosen = (name) => document.querySelector('[role=group][aria-label="' + name + '"] [aria-pressed=true]').firstChild.textContent;
   const seen = () => ({ experiment: document.querySelector('select').selectedOptions[0].textContent, where: knob('history').getAttribute('aria-valuetext'), reached: knob('history').max, growth: knob('growth').getAttribute('aria-valuetext'), loan: knob('repayMonth')?.getAttribute('aria-valuetext') ?? null, tab: chosen('値の欄'), unit: chosen('1 回に進むのは'), hash: location.hash.slice(1), notice: document.querySelector('.notice')?.textContent ?? null });
@@ -48,5 +48,6 @@ try {
   same('Chrome が断ると、URL の欄が出て、全部を選んである', denied, [`${url}#${LOAN}`, true, true, 0, true]);
   if (process.env.SHOT) { await page.shot(`${process.env.SHOT}/share-manual.png`); await visit('#v=9'); await page.shot(`${process.env.SHOT}/share-problem.png`); await page.size(360, 740); await visit('#v=9'); await run('await rest(200)'); await page.shot(`${process.env.SHOT}/share-narrow.png`); }
   same('例外は 0', page.errors, []); same('ほかのサイトと通信しない（GEN-03）', [...page.sites], [new URL(url).origin]);
-  console.log(`${count} 件、違うもの ${bad}`);
+  console.log(`${count} 件（あるはず ${WANT}）、違うもの ${bad}`);
 } finally { await page.close(); }
+process.exitCode = count === WANT && bad === 0 ? 0 : 1;

@@ -62,7 +62,7 @@ for (const [now, was] of COMPANIES) {
   const records = run.records;
   const end = records.length - 1;
   const every = (/** @type {string} */ kind) => records.filter((record) => record.kind === kind).map(({ position }) => position);
-  const [shortages, topUps, repays] = [every('shortage'), every('top-up'), every('repay')];
+  const [shortages, topUps, borrows, repays] = [every('shortage'), every('top-up'), every('borrow'), every('repay')];
   /** 同じ月の、2 つ目の足した元手 */
   const second = topUps.filter((position, i) => i > 0 && records[position]?.month === records[topUps[i - 1] ?? 0]?.month);
   /** いまの番号と、着いたことのある、いちばん先の番号 @type {(readonly [number, number])[]} */
@@ -76,6 +76,8 @@ for (const [now, was] of COMPANIES) {
     ...shortages.slice(0, 1).flatMap((position) => /** @type {const} */ ([[position, position], [position, end], [position + 1, position + 1]])),
     ...shortages.slice(-1).map((position) => /** @type {const} */ ([position, position])),
     ...second.slice(0, 1).flatMap((position) => /** @type {const} */ ([[topUps[topUps.indexOf(position) - 1] ?? 0, position], [position, position]])),
+    // 借入と、その前の、同じ月の入金。月の中の順が替わると、2 つの番号が入れ替わる
+    ...borrows.flatMap((position) => [position - 1, position]).filter((position) => records[position]?.kind !== 'deliver').map((position) => /** @type {const} */ ([position, position])),
     ...repays.slice(0, 1).map((position) => /** @type {const} */ ([position, end])),
   ];
   for (const [position, reached] of new Map(places.map((place) => [place.join(), place])).values()) {

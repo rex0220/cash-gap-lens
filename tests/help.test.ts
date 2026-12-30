@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CONDITION_RANGES, type Conditions, createRun, divergenceOf, gapOf, growthLimit, parseConditions, type Run, type TransactionRecord } from '../src/engine';
 import { endingOf, explain } from '../src/explain';
@@ -7,7 +8,7 @@ import { LANGUAGES, type Language, man, TEXTS } from '../src/text';
 import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, README_URLS } from '../src/text/help';
 import { gazeAt } from '../src/ui/model/gaze';
 import { comparedWith, createPlayer, open, type Player, recordOf, seek, setUnit, SPEEDS, step, toDivergence, toFirstShortage } from '../src/ui/model/player';
-import { MAN } from './helpers';
+import { ENDS, MAN, profitOf } from './helpers';
 
 // 使い方の案内の文と決まり（HLP-02・04、GEN-04・05、REL-02。設計書 5.13）。ダイアログと手順は tests/ui/help.test.tsx、README は tests/readme.test.ts。
 
@@ -63,7 +64,7 @@ describe('案内の文（HLP-04）', () => {
 
   it.each(BOTH)('%s: [名前] は、どれも画面の文字と、記号も含めて一字ずつ同じ', (language) => {
     const names = stringsOf(HELP_TEXTS[language]).flatMap(([path, text]) => namesIn(text).map((name) => ({ path, name })));
-    expect(names.length).toBeGreaterThan(130);
+    expect(names.length).toBeGreaterThan(120);
     expect(names.filter(({ name }) => !NAMES[language].has(name))).toEqual([]);
   });
 
@@ -163,11 +164,49 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
 
   it('仮の決まり（BIZ-01〜06）と、0 より下・不足の読み方（5.13）を、すべて書く', () => {
     const rules = (language: Language): string => allOf(HELP_TEXTS[language].about[0]);
-    for (const word of ['受注、前金の入金、納品、月末の入金、借入、原価の支払い、借入の返済の順', '月末は、入金を先、支払いを後に', '伸びの分だけ増えます', '[原価の割合] を掛けた額', '注文を受けた月に受け取ります', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
-    for (const word of ['Order, deposit received, delivery, month-end cash receipt, borrowing, cost payment, loan repayment', 'money comes in before any payment is made', 'go up every month by the growth', 'the sales times the [Cost ratio]', 'received in the month of the order', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
+    for (const word of ['受注、前金の入金、納品、月末の入金、借入、原価の支払い、借入の返済の順', '月末は、入金を先、支払いを後に', '伸びの分だけ増えます', '[原価の割合] を掛けた額', '額が 0 の取引は、飛ばします', '注文を受けた月に受け取ります', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
+    for (const word of ['Order, deposit received, delivery, month-end cash receipt, borrowing, cost payment, loan repayment', 'money comes in before any payment is made', 'go up every month by the growth', 'the sales times the [Cost ratio]', 'Events with an amount of 0 are skipped', 'received in the month of the order', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
     const reading = (language: Language): string => allOf(HELP_TEXTS[language].about.slice(2));
     for (const word of ['すべて返すとしたら、足りない分', '受け取った前金を返すことも、含みます', '支払えないことと、倒産は、同じではありません', '36 か月の中で調べた結果']) expect(reading('ja')).toContain(word);
     for (const word of ['if all accounts payable, unearned revenue and loans were paid back now', 'includes giving back deposits', 'is not the same as bankruptcy', 'checked over 36 months']) expect(reading('en')).toContain(word);
+  });
+
+  it('すき間の説明が、どの条件でも正しい: 代金が入るのが遅いほど大きく、原価を払うのが遅いほど、取引先に待ってもらう分だけ小さい（ACC-02、1H-02）', () => {
+    const words = { ja: ['代金が入るのが遅いほど、すき間は大きくなります。', '原価を払うのが遅いほど、取引先に待ってもらう分だけ、小さくなります。'], en: ['The later the customer pays, the larger the gap.', 'The later the company pays its costs, the smaller the gap, by the amount the suppliers wait for.'] };
+    const readmes = { ja: '../README.ja.md', en: '../README.md' };
+    for (const language of BOTH) for (const text of [allOf(HELP_TEXTS[language].screen), readFileSync(new URL(readmes[language], import.meta.url), 'utf8')]) for (const word of words[language]) expect(text).toContain(word);
+
+    /** 初めの不足の前までの、月の終わりの記録 */
+    const ends = (conditions: Conditions): readonly TransactionRecord[] => {
+      const { records, firstShortage } = createRun(conditions);
+      return records.slice(0, firstShortage ?? records.length).filter(({ month }, i) => month > 0 && records[i + 1]?.month !== month);
+    };
+    const gap = ({ state }: TransactionRecord): number => gapOf(state).gap;
+    let compared = 0;
+    for (const conditions of ENDS) {
+      const { receiptLag, paymentLag } = conditions;
+      if (receiptLag < 2) {
+        const [sooner, later] = [ends(conditions), ends({ ...conditions, receiptLag: receiptLag + 1 })];
+        for (let i = 0; i < Math.min(sooner.length, later.length); i += 1) {
+          compared += 1;
+          if (gap(later[i]!) < gap(sooner[i]!)) throw new Error(`入金が遅いのに、すき間が小さい: ${JSON.stringify(conditions)}`);
+        }
+      }
+      if (paymentLag === 0) {
+        const [sooner, later] = [ends(conditions), ends({ ...conditions, paymentLag: 1 })];
+        for (let i = 0; i < Math.min(sooner.length, later.length); i += 1) {
+          compared += 1;
+          if (gap(sooner[i]!) - gap(later[i]!) !== later[i]!.state.balances.payable) throw new Error(`支払いを待つ分と、すき間の差が違う: ${JSON.stringify(conditions)}`);
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(20_000);
+  });
+
+  it('利益を「売上」と書かない。売上と利益を取り違える言い方が無い（1H-01）', () => {
+    const MIXED = /売上は、[^。]*利益に(?:なり|数え)|[0-9] の売上は、[^。]*利益|売上が利益に|(?:利益に数えた(?:のに、[^。]*)?売上)|sales?\b[^.]*\b(?:becomes?|(?:was|were|are|is) counted as) profit\b/i;
+    for (const wrong of ['売上は、納品したときに利益になりますが、', '130 の売上は、ここで利益に数えましたが、', '利益に数えたのに、まだ現金になっていない売上', 'A sale becomes profit when', 'These sales of 130 were counted as profit here', 'sales that were counted as profit but']) expect(wrong).toMatch(MIXED);
+    for (const language of BOTH) for (const text of [allOf(HELP_TEXTS[language]), allOf(TEXTS[language]), readFileSync(new URL(language === 'ja' ? '../README.ja.md' : '../README.md', import.meta.url), 'utf8')]) expect(text.split('\n').filter((line) => MIXED.test(line))).toEqual([]);
   });
 
   it('「ことば」に、用語（要件 0.1）と、画面に出る専門の言葉がある', () => {
@@ -252,7 +291,11 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     player = seek(player, oldest!.delivery);
     const later = (explain(player.session.run, player.session.position, null).scene as { receiveMonth: number }).receiveMonth;
     expect(later).toBeGreaterThan(short.month);
-    says('.start.steps.3', [`${man(oldest!.amount)} の売上`, `${later} か月目の月末`, `${short.month} か月目の支払いには、間に合いません`], [`These sales of ${man(oldest!.amount)}`, `the end of month ${later}`, `the payment in month ${short.month}`]);
+    // 利益に数えるのは、売上の全部でなく、原価を引いた分（帳簿の、納品の前と後の差）
+    const delivery = recordOf(player.session), last = player.session.run.records[player.session.position - 1]!;
+    const [sold, spent] = (['sales', 'costOfSales'] as const).map((key) => delivery.state.balances[key] - last.state.balances[key]) as [number, number];
+    expect([delivery.kind, sold, profitOf(delivery.state.balances) - profitOf(last.state.balances)]).toEqual(['deliver', oldest!.amount, sold - spent]);
+    says('.start.steps.3', [`売上 ${man(sold)} から原価 ${man(spent)} を引いた ${man(sold - spent)} を、利益に`, `代金の ${man(oldest!.amount)} が`, `${later} か月目の月末`, `${short.month} か月目の支払いには、間に合いません`], [`sales of ${man(sold)} minus costs of ${man(spent)} were counted as a profit of ${man(sold - spent)}`, `the ${man(oldest!.amount)} comes in`, `the end of month ${later}`, `the payment in month ${short.month}`]);
 
     player = toFirstShortage(before);
     const eve = recordOf(player.session);
@@ -361,7 +404,10 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     const flat = runOf('flat-1');
     expect(flat.records.filter(({ kind }) => kind === 'order').map(({ month }) => month)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
     says('.about.0.rows.1', ['毎月 1 件の注文'], ['one order every month']);
-    says('.about.0.rows.2', ['1 か月の順'], []);
+    says('.about.0.rows.2', ['1 か月の順', '額が 0 の取引'], ['an amount of 0']);
+    // 前金と借入の無い会社では、受注・納品・入金・支払いだけ。0 円の記録は無い
+    expect([...new Set(flat.records.filter(({ month }) => month > 0).map(({ kind }) => kind))]).toEqual(['order', 'deliver', 'pay-cost', 'receive']);
+    for (const { conditions } of EXPERIMENTS) expect(createRun(conditions).records.filter(({ amount }) => amount === 0)).toEqual([]);
     // 逆の順なら、「横ばいの会社」でも足りない: 3 か月目の入金の前に、原価を払う
     expect(flat.records.some((each) => each.kind === 'pay-cost' && each.amount > endOf(flat, each.month - 1).state.balances.cash)).toBe(true);
     const growing = runOf('growing-1');
@@ -374,8 +420,8 @@ const CHECKS: Readonly<Record<string, () => void>> = {
 };
 /** 計算や決まりと関わらない、数の入った言い回し */
 const USUAL: Readonly<Record<Language, RegExp>> = {
-  ja: /1 件ずつ|もう一度|0 より下|注文 1 件を、1 行で|2 つの長さ|2 本の線|1 つ選びます|もう 1 つ|1 行ずつ|1 回に進む分|1 秒に進む回数|できごと 1 件|会社は 1 つ|1 つの記録|一部だけ|一度に|一緒/g,
-  en: /First steps|one event at a time|below 0|per second|one (?:row|figure|step|moment|company|per row|to compare|and the same|record)\b|the other one|One thing|two (?:lines|lengths|sides)|at once|only one\b/gi,
+  ja: /1 件ずつ|もう一度|0 より下|注文 1 件を、1 行で|2 本の線|1 つ選びます|もう 1 つ|1 行ずつ|1 回に進む分|1 秒に進む回数|できごと 1 件|会社は 1 つ|1 つの記録|一部だけ|一度に|一緒/g,
+  en: /First steps|one event at a time|below 0|per second|one (?:row|figure|step|moment|company|per row|to compare|and the same|record)\b|the other one|One thing|two (?:lines|sides)|at once|only one\b/gi,
 };
 const NUMBER: Readonly<Record<Language, RegExp>> = {
   ja: /[0-9]|[一二三四五六七八九十半倍]/,

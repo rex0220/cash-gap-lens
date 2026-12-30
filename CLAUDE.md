@@ -2,7 +2,7 @@
 
 Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が尽きるしくみをのぞくブラウザー教材（MIT ライセンス）。隣の `../z80-lens`・`../watch-lens`・`../engine-lens`・`../reactor-lens`・`../acoustic-lens` の姉妹作で、道具と画面の流儀をならう。
 
-- **今の段階: Phase 0（計算。画面なし）は 2026-12-27 に完了（要件 0.5、設計書 0.8）。Phase 1（画面、v1.0.0）は、合意済みの設計（要件 0.11、設計書 0.24 の 5 章）の 5.16 の順で実装している。1（骨組みとすき間の図）、2（取引の流れと値の欄）、3（比べると眺める）、4（解説と 2 つの言語）、5（共有 URL）、6（使い方の案内、README、ライセンスの表示）、7（公開の準備。手元でできること）は 2026-12-30 に済み。4 までのレビュー（1C・1D・1E）と、差分の再レビュー（1F）も反映した。次は、7 の後の Codex のレビューと、8（公開）。1 つ終わるごとにオーナーに見せ、合図を待って次へ進む。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
+- **今の段階: Phase 0（計算。画面なし）は 2026-12-27 に完了（要件 0.5、設計書 0.8）。Phase 1（画面、v1.0.0）は、合意済みの設計（要件 0.12、設計書 0.25 の 5 章）の 5.16 の順で実装している。1（骨組みとすき間の図）、2（取引の流れと値の欄）、3（比べると眺める）、4（解説と 2 つの言語）、5（共有 URL）、6（使い方の案内、README、ライセンスの表示）、7（公開の準備。手元でできること）は 2026-12-30 に済み。Codex のレビュー（1C〜1I。設計書の付録 C.7〜C.9）も反映した。次は、差分の再レビューと、8（公開）。1 つ終わるごとにオーナーに見せ、合図を待って次へ進む。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
 
 ## 文書
 

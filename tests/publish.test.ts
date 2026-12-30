@@ -243,6 +243,10 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
     ...['https://example.com/a.js', 'http://example.com', 'wss://example.com', 'https://github.com/rex0220/other', 'https://www.w3.org.example.com/'].map((url): [string, string, string] => ['assets/index-a_B-1.js', `a="${url}"`, `決めていない URL がある: ${url}`]),
     // `https:` を省いた URL
     ...['"', "'", '`'].map((quote): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src=${quote}//example.org/pixel${quote}`, '決めていない URL がある: //example.org/pixel']),
+    // 頭の空白は、ブラウザーが無視する
+    ...[' ', '\t', '  \n'].map((space): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src="${space}//cdn.example.org/pixel"`, '決めていない URL がある: //cdn.example.org/pixel']),
+    // 初めに、別のファイルを読む書き方
+    ...['import"./b.js"', 'import "./b.js";x()', "import x from './b.js'", 'import{a as b}from"./b.js"', 'import*as a from"./b.js"', 'import a,{b}from"./b.js"', 'import {\n  a,\n  b,\n} from "./b.js"', 'export*from"./b.js"', 'export * as a from "./b.js"', 'export{a}from"./b.js"', 'x();import"./b.js"'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '別のファイルを読んでいる']),
     // 埋めたものの後ろにあるものも、見逃さない
     ...['url("data:image/svg+xml,a"),url("//example.com/a.png")', "url('data:,\"'),url(https://example.com/a.png)", 'url(data:,a),url(b.png)'].map((value): [string, string, string] => ['assets/index-c.css', `a{background:${value}}`, 'ほかのファイルを読んでいる']),
     ['license.txt', null, 'Cash Gap Lens の表示が無い'],
@@ -282,6 +286,10 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
   it.each(['"', "'", ''])('スタイルに埋めた SVG は、中に名前の URL があっても通る（囲み: %j）', (quote) => {
     const svg = quote === '"' ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" : 'data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27/%3E';
     expect(broken('assets/index-c.css', `a{background:url(${quote}${svg}${quote}) no-repeat}`)).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('スクリプトの中の、読み込みでない import・export は通る', () => {
+    expect(broken('assets/index-a_B-1.js', 'a="import data from here";b={import:"x",export:"y"};c.import="z";d="export the books";important="w";import_from="v";export{a as b};')).toEqual({ status: 0, stderr: '' });
   });
 
   it('スクリプトの中の、URL でない `//` は通る', () => {

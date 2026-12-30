@@ -2,7 +2,8 @@
 // 使い方: 公開する形で配り（serve-site.mjs）、 node prototypes/phase1/check-touch.mjs [何組目] [組の数]
 import { launch } from './chrome.mjs';
 const SITE = process.env.SITE ?? 'http://127.0.0.1:4532/cash-gap-lens/', page = await launch(), q = JSON.stringify; let good = 0, bad = 0;
-const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number);
+const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 14; // 1 つの窓で見る数
+if (PHONES.length === 0) throw new Error(`見る窓が無い: ${part} 組目（${parts} 組のうち、0 から数えて）`);
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
 const see = (code) => page.run(`(() => { const all = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0), named = (n) => all('button').find((b) => b.firstChild?.textContent === n || b.getAttribute('aria-label') === n), knob = (k) => document.querySelector('[data-knob=' + k + ']'), where = () => knob('history').getAttribute('aria-valuetext'), middle = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }; ${code} })()`);
@@ -14,7 +15,7 @@ const pressAt = async (find, what) => { const at = await see(`const b = ${find};
 const press = (name) => pressAt(`named(${q(name)})`, name);
 try {
   await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  for (const [width, height] of [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part)) {
+  for (const [width, height] of PHONES) {
     const at = `${width}×${height}`; await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 3, mobile: true });
     await page.open('about:blank'); await page.open(SITE); await see(`localStorage.setItem('cash-gap-lens-language', 'ja'); location.reload()`); await rest(700);
     same(`${at} 幅は端末の幅。横にはみ出さず、縮めて出ない`, await see(`return [innerWidth, document.documentElement.scrollWidth <= innerWidth, visualViewport.scale]`), [width, true, 1]);
@@ -38,8 +39,8 @@ try {
     await rest(3400); const out = await see(`return middle(document.querySelector('dialog button'))`); await tap(out); same(`${at} 消えている「戻る」に触れると、初めは出すだけ`, await see(`return document.querySelector('dialog') !== null`), true); await tap(out); same(`${at} もう 1 回で、戻る`, await see(`return document.querySelector('dialog') === null`), true);
     await press('使い方'); await drag(await see(`return middle(document.querySelector('[role=tabpanel]'))`), [0, -100]); same(`${at} 案内の中身を、指で送れる`, await see(`return document.querySelector('[role=tabpanel]').scrollTop > 20`), true);
     await press('閉じる'); same(`${at} 案内が閉じる`, await see(`return document.querySelector('dialog') === null`), true);
-    console.log(`${at} まで: 合ったもの ${good}、違ったもの ${bad}`);
+    console.log(`${at} まで: 合ったもの ${good}（あるはず ${EACH * (PHONES.findIndex(([w]) => w === width) + 1)}）、違ったもの ${bad}`);
   }
   console.log('例外', page.errors, '通信した先', [...page.sites]);
 } finally { await page.close(); }
-process.exitCode = bad + page.errors.length + [...page.sites].filter((each) => each !== new URL(SITE).origin).length === 0 ? 0 : 1;
+process.exitCode = good === EACH * PHONES.length && bad + page.errors.length + [...page.sites].filter((each) => each !== new URL(SITE).origin).length === 0 ? 0 : 1;

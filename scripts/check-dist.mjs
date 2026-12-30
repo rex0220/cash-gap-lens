@@ -42,8 +42,10 @@ const READS = /@import|\/\/|\b(?:image-set|image|src)\(|url\(\s*(?!\s*["']?#)/i;
 const INERT = [/\/\*[\s\S]*?\*\//g, /url\(\s*(?:"data:[^"\\]*"|'data:[^'\\]*'|data:[^\s"'()\\]*)\s*\)/gi];
 /** スクリプトが通信する命令と、後から別のファイルを読む命令 */
 const TALKS = /\b(?:fetch|importScripts|import)\s*(?:\?\.\s*)?\(|\b(?:XMLHttpRequest|WebSocket|WebTransport|EventSource|sendBeacon)\b/;
-/** スクリプトの中の URL。`https:` を省いて、`//` から書いたものも */
-const URLS = /\b(?:https?|wss?):\/\/[^\s"'`)]*|(?<=["'`])\/\/[\w[][^\s"'`)]*/gi;
+/** スクリプトの頭などで、別のファイルを読む書き方。画面は 1 つにまとめるので、あれば、読む先は `dist/` に無い。ただの言葉の import は、よい */
+const LOADS = /(?<![\w$.])(?:import\s*(?:["'`]|[\w$*{][^;"'`()]*?\bfrom\s*["'`])|export\s*[*{][^;"'`()]*?\bfrom\s*["'`])/;
+/** スクリプトの中の URL。`https:` を省いて、`//` から書いたものも。頭の空白は、ブラウザーが無視する */
+const URLS = /\b(?:https?|wss?):\/\/[^\s"'`)]*|(?<=["'`]\s*)\/\/[\w[][^\s"'`)]*/gi;
 /** スクリプトの中に書いてよい URL の始まり。どれも、読みに行くものではない: SVG などの名前、React の間違いの説明、案内のリンク */
 const PLACES = ['http://www.w3.org/', 'https://react.dev/errors/', 'https://github.com/rex0220/cash-gap-lens/'];
 /** HTML の空白。`\s` は U+00A0 なども含むが、それで区切ったタグを、ブラウザーは別の名前のタグとして読む */
@@ -79,6 +81,8 @@ if (!isFilled('index.html')) {
       const text = read(file);
       const talk = TALKS.exec(text)?.[0];
       if (talk !== undefined) problems.push(`${file} に、通信する命令がある: ${talk}`);
+      const load = LOADS.exec(text)?.[0];
+      if (load !== undefined) problems.push(`${file} が、別のファイルを読んでいる: ${load}`);
       for (const [url] of text.matchAll(URLS)) if (!PLACES.some((place) => url.startsWith(place))) problems.push(`${file} に、決めていない URL がある: ${url}`);
     }
   }

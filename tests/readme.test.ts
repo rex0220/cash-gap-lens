@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { createRun, type Run, STANDARD, type TransactionRecord } from '../src/engine';
+import { type Conditions, createRun, type Run, STANDARD, type TransactionRecord } from '../src/engine';
 import { endingOf } from '../src/explain';
 import { type ExperimentId, EXPERIMENTS } from '../src/samples';
 import { LANGUAGES, type Language, man, TEXTS } from '../src/text';
@@ -91,7 +91,10 @@ describe('README に書いた数（HLP-04）', () => {
     en: /Z80|one (?:instruction|beat|event) at a time|by one (?:event|month)|each order is one row|one and the same|first steps|the first event|are both in Japanese/g,
   };
 
-  it('どれも、計算と決まりから求めた値と同じで、確かめていない数が無い', () => {
+  /** 5 つの実験に共通の伸び。すぐ下で、条件と比べる */
+  const GROWS: Readonly<Record<Language, string>> = { ja: '毎月 30 ずつ増え', en: 'Sales grow by 30 every month' };
+
+  it('どれも、計算と決まりから求めた値と同じで、確かめていない数が無い。実験や写真を取り違えていない', () => {
     const flat = lowestOf('flat-1'), limit = lowestOf('limit-1');
     const short = shortOf(runOf('growing-1'));
     const { due, short: missing } = short.shortage!;
@@ -117,36 +120,68 @@ describe('README に書いた数（HLP-04）', () => {
     const [capital, first, rate] = [man(STANDARD.capital), man(STANDARD.firstSales), STANDARD.costRate];
     const marks = limit.months;
 
-    const words: Readonly<Record<Language, readonly string[]>> = {
-      ja: [
-        `が、${short.month} か月目に、現金が足りなくなって止まった`, `足した線が ${total} まで上がり、現金の線は ${man(short.shortage!.cash)} で`, `「${man(missing)} 足りない」とある。右に`, '3 つの表が並ぶ', `${EXPERIMENTS.length} つの実験`,
-        `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で`,
-        `売上は毎月 ${first}。現金は ${flat.months[0]} か月目の月末に ${flat.lowest} まで減り`,
-        `**${short.month} か月目に、${man(due)} の支払いに ${man(missing)} 足りない。** そのときの利益の累計は ${man(profitOf(short))} で、まだ入金されていない売上が ${man(short.state.balances.receivable)} ある`, '毎月 30 ずつ増え',
-        `毎月 20 ずつなら、${marks.join('・')} か月目の月末の現金がちょうど ${limit.lowest} になる`, `21 ずつだと、${over.month} か月目に ${man(over.shortage!.short)} 足りない`,
-        `翌月末に入れば足りる。月末の現金は、いちばん少ないときで ${early} |`, `売上の ${advanceRate}% を先に受け取れば足りる。月末の現金は、いちばん少ないときで ${deposit} |`,
-        `${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`,
-        `6 か月目の終わりまで進めて`, `「前」が ${short.month} か月目に丸の付いた ✕ で止まり、「後」の現金の線は ${man(after.state.balances.cash)} で`, `「前」が「${man(missing)} 足りない」、「後」が ${early} とある`,
-        '36 か月の中だけ', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます',
-      ],
-      en: [
-        `stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements', 'the seven experiments', 'Seven experiments',
-        `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000',
-        `Sales stay at ${first} a month. Cash falls to ${flat.lowest} at the end of month ${flat.months[0]}`,
-        `**In month ${short.month}, the company is ${man(missing)} short for a payment of ${man(due)}.** Its total profit is ${man(profitOf(short))} at that point, and ${man(short.state.balances.receivable)} of its sales`, 'Sales grow by 30 every month',
-        `With growth of 20 a month, cash is exactly ${limit.lowest} at the end of months ${marks.join(' and ')}`, `With growth of 21, the company is ${man(over.shortage!.short)} short in month ${over.month}`,
-        `at the end of the next month. The lowest month-end cash is ${early} |`, `pay ${advanceRate}% in advance. The lowest month-end cash is ${deposit} |`,
-        `borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`,
-        'at the end of month 6, compared', `stop at a circled ✕ in month ${short.month}, while the cash line of “after” goes on at ${man(after.state.balances.cash)}`, `“${man(missing)} short” for “before” and ${early} for “after”`,
-        'over 36 months only', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.',
-      ],
+    // 置いた所ごとに比べる。表は 1 行ずつ、写真の説明は 1 枚ずつ、ほかは文のまま。別の実験や、別の写真のものと取り違えても、落ちる
+    type Place = ExperimentId | 'short' | 'compare' | 'rest';
+    const words: Readonly<Record<Language, Readonly<Record<Place, readonly string[]>>>> = {
+      ja: {
+        short: [`「伸びる会社」が、${short.month} か月目に、現金が足りなくなって止まった`, `足した線が ${total} まで上がり、現金の線は ${man(short.shortage!.cash)} で`, `「${man(missing)} 足りない」とある。右に`, '3 つの表が並ぶ'],
+        compare: ['「入金を早める」を、6 か月目の終わりまで進めて、「伸びる会社」と比べている', `「前」が ${short.month} か月目に丸の付いた ✕ で止まり、「後」の現金の線は ${man(after.state.balances.cash)} で`, `「前」が「${man(missing)} 足りない」、「後」が ${early} とある`],
+        'flat-1': [`売上は毎月 ${first}。現金は ${flat.months[0]} か月目の月末に ${flat.lowest} まで減り`],
+        'growing-1': [`売上が${GROWS.ja}る。**${short.month} か月目に、${man(due)} の支払いに ${man(missing)} 足りない。** そのときの利益の累計は ${man(profitOf(short))} で、まだ入金されていない売上が ${man(short.state.balances.receivable)} ある`],
+        'limit-1': [`毎月 20 ずつなら、${marks.join('・')} か月目の月末の現金がちょうど ${limit.lowest} になるが、支払える。21 ずつだと、${over.month} か月目に ${man(over.shortage!.short)} 足りない`],
+        'early-receipt-1': [`${GROWS.ja}ても、代金が翌月末に入れば足りる。月末の現金は、いちばん少ないときで ${early} |`],
+        'advance-1': [`${GROWS.ja}ても、売上の ${advanceRate}% を先に受け取れば足りる。月末の現金は、いちばん少ないときで ${deposit} |`],
+        'late-payment-1': [`${GROWS.ja}ても、原価を翌月末に払えば足りる。`],
+        'loan-1': [`${GROWS.ja}る会社が、${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`],
+        rest: [`${EXPERIMENTS.length} つの実験`, `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+      },
+      en: {
+        short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
+        compare: ['“Getting paid sooner”, at the end of month 6, compared with “Growing sales”', `stop at a circled ✕ in month ${short.month}, while the cash line of “after” goes on at ${man(after.state.balances.cash)}`, `“${man(missing)} short” for “before” and ${early} for “after”`],
+        'flat-1': [`Sales stay at ${first} a month. Cash falls to ${flat.lowest} at the end of month ${flat.months[0]}`],
+        'growing-1': [`${GROWS.en}. **In month ${short.month}, the company is ${man(missing)} short for a payment of ${man(due)}.** Its total profit is ${man(profitOf(short))} at that point, and ${man(short.state.balances.receivable)} of its sales have not been paid for yet`],
+        'limit-1': [`With growth of 20 a month, cash is exactly ${limit.lowest} at the end of months ${marks.join(' and ')}, but every payment is made. With growth of 21, the company is ${man(over.shortage!.short)} short in month ${over.month}`],
+        'early-receipt-1': [`${GROWS.en}, but there is enough cash when customers pay at the end of the next month. The lowest month-end cash is ${early} |`],
+        'advance-1': [`${GROWS.en}, but there is enough cash when customers pay ${advanceRate}% in advance. The lowest month-end cash is ${deposit} |`],
+        'late-payment-1': [`${GROWS.en}, but there is enough cash when the company pays its costs at the end of the next month.`],
+        'loan-1': [`${GROWS.en}. The company borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`],
+        rest: ['the seven experiments', 'Seven experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+      },
     };
     expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment]).toEqual([1, 80, 'repay']);
+    const conditionsOf = (id: ExperimentId): Conditions => EXPERIMENTS.find((each) => each.id === id)!.conditions;
+    expect([conditionsOf('early-receipt-1').receiptLag, conditionsOf('late-payment-1').paymentLag, endingOf(runOf('late-payment-1')).kind]).toEqual([1, 1, 'enough']);
+
+    /** 置いた所。表の行は実験の名前で、写真の説明はファイルの名前で決める */
+    const placeOf = (line: string, language: Language): Place => {
+      const photo = /^!\[.*\]\(docs\/images\/(short|compare)-/.exec(line)?.[1];
+      return photo === 'short' || photo === 'compare' ? photo : (EXPERIMENTS.find(({ id }) => line.startsWith(`| ${TEXTS[language].experiments[id]} |`))?.id ?? 'rest');
+    };
+    /** 正しくない所。書いてあるはずの文が無いか、確かめていない数が残っている */
+    const wrongIn = (language: Language, source: string): readonly string[] => {
+      const lines = source.replaceAll(/```[\s\S]*?```/g, '').split('\n').map((line) => [placeOf(line, language), line.replaceAll(/\]\([^)\s]+\)|<https:[^>]+>/g, ']')] as const);
+      return (Object.keys(words[language]) as Place[]).flatMap((where) => {
+        const here = lines.filter(([each]) => each === where).map(([, line]) => line);
+        const missed = words[language][where].filter((word) => !here.some((line) => line.includes(word)));
+        const left = here.map((line) => words[language][where].reduce((now, word) => now.replaceAll(word, ''), line).replace(/`[^`]+`/g, '').replace(USUAL[language], '')).filter((line) => NUMBER[language].test(line));
+        return [...(where !== 'rest' && here.length !== 1 ? ['1 行でない'] : []), ...missed, ...left].map((what) => `${where}: ${what}`);
+      });
+    };
     for (const language of BOTH) {
-      const text = readme(language).replaceAll(/```[\s\S]*?```/g, '').replaceAll(/\]\([^)\s]+\)|<https:[^>]+>/g, ']');
-      expect(words[language].filter((word) => !text.includes(word))).toEqual([]);
-      const left = text.split('\n').map((line) => words[language].reduce((now, word) => now.replaceAll(word, ''), line).replace(/`[^`]+`/g, '').replace(USUAL[language], '')).filter((line) => NUMBER[language].test(line));
-      expect(left).toEqual([]);
+      const text = readme(language);
+      expect(wrongIn(language, text)).toEqual([]);
+      // どの 2 つの実験の説明、2 枚の写真の説明を取り違えても、見つける
+      const lines = text.split('\n');
+      const at = lines.flatMap((line, i) => (placeOf(line, language) === 'rest' ? [] : [i]));
+      expect(at).toHaveLength(EXPERIMENTS.length + 2);
+      const bodyOf = (line: string): RegExpExecArray => /^(\| [^|]+ \| |!\[)(.*?)( \||\]\(docs\/.*)$/.exec(line)!;
+      for (const i of at) {
+        for (const j of at.filter((each) => each > i && lines[each]![0] === lines[i]![0])) {
+          const [one, other] = [bodyOf(lines[i]!), bodyOf(lines[j]!)];
+          const swapped = lines.map((line, k) => (k === i ? one[1]! + other[2]! + one[3]! : k === j ? other[1]! + one[2]! + other[3]! : line)).join('\n');
+          expect(new Set(wrongIn(language, swapped).map((what) => what.split(':')[0])), `${lines[i]!} ⇔ ${lines[j]!}`).toEqual(new Set([placeOf(lines[i]!, language), placeOf(lines[j]!, language)]));
+        }
+      }
     }
   });
 });

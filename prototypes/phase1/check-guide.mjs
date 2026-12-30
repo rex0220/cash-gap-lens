@@ -4,7 +4,7 @@
 import { TEXTS } from '../../src/text/index.ts';
 import { launch } from './chrome.mjs';
 const [only, width = 1366, height = 768] = process.argv.slice(2), url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/', q = JSON.stringify;
-const page = await launch(); let bad = 0, good = 0;
+const page = await launch(), WANT = (only ? 1 : 2) * 45 + 4; let bad = 0, good = 0; // 1 つの言語で 45 件。ほかに、ライセンスの 3 つと、通信
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -109,15 +109,15 @@ async function followSteps(language) {
   const remember = async () => { early += ` ${await see(`return all()`)}`; };
   /** 手順ごとの、押すことと、着く所と、画面に出る文 */
   const go = [
-    async () => { names(1, T.gap.title, `~${C.step}`, C.units.transaction, `~${label}`, X['flat-1'], X['growing-1'], C.step); await press(T.gap.title, '.figure'); await press(C.units.transaction); await choose(label, X['flat-1']); await choose(label, X['growing-1']); await steps(1); return [T.at(1, 'deliver', null), `${T.story.profit} +20`, `${T.story.cash} ${T.story.still}`]; },
+    async () => { names(1, T.gap.title, `~${C.step}`, C.units.transaction, X['flat-1'], X['growing-1'], C.step); await press(T.gap.title, '.figure'); await press(C.units.transaction); await choose(label, X['flat-1']); await choose(label, X['growing-1']); await steps(1); return [T.at(1, 'deliver', null), `${T.story.profit} +20`, `${T.story.cash} ${T.story.still}`]; },
     async () => { names(2, C.step); await steps(2); return [T.at(1, 'pay-cost', null), `${T.story.profit} ${T.story.still}`, `${T.story.cash} −80`]; },
     async () => { names(3, `~${C.step}`, C.units.month, C.step); await press(C.units.month); await steps(3); return [T.at(3, 'shortage', 'pay-cost'), T.story.topUp('12'), toSales]; },
     async () => { names(4, `~${T.story.title}`, toSales); await press(toSales); same('ボタンが消えたら、Step へ', await focused(), C.step); return [T.at(2, 'deliver', null)]; },
     async () => { names(5, C.toShortage); await press(C.toShortage); return [T.at(3, 'receive', null)]; },
     async () => { names(6, `~${TABS.tables}`, TABS.versus, V.toSplit.cash); await press(TABS.versus, '.values'); await press(V.toSplit.cash, '.values'); return [T.at(2, 'pay-cost', null), V.splitAt(T.in(2, 'pay-cost'), '40', '16')]; },
     async () => { names(7, T.conditions.growth); await slideTo(21); await remember(); await slideTo(20); return [T.at(0, 'start', null), T.outcome.enough('0', [5, 6]), T.outcome.limit.limit('20')]; },
-    async () => { names(8, `~${label}`, X['early-receipt-1'], T.conditions.growth, `~${label}`, X['loan-1']); await choose(label, X['early-receipt-1']); await slideTo(50); same('伸び 50 でも足りる', await see(`return all().includes(${q(T.outcome.limit['none-in-range']())})`), true); await remember(); await choose(label, X['loan-1']); return [T.at(0, 'start', null), T.outcome.limit.limit('30')]; },
-    async () => { names(9, `~${label}`, X['late-payment-1']); await choose(label, X['late-payment-1']); return [T.at(0, 'start', null), T.outcome.enough('116', [3]), T.gap.moved]; },
+    async () => { names(8, X['early-receipt-1'], T.conditions.growth, X['loan-1']); await choose(label, X['early-receipt-1']); await slideTo(50); same('伸び 50 でも足りる', await see(`return all().includes(${q(T.outcome.limit['none-in-range']())})`), true); await remember(); await choose(label, X['loan-1']); return [T.at(0, 'start', null), T.outcome.limit.limit('30')]; },
+    async () => { names(9, X['late-payment-1']); await choose(label, X['late-payment-1']); return [T.at(0, 'start', null), T.outcome.enough('116', [3]), T.gap.moved]; },
     async () => { names(10, T.gaze.open); early = String(await see(`return document.querySelectorAll('header option').length`)); const before = await behind(); await press(T.gaze.open); await rest(400); const r = await see(`const e = dialog.getBoundingClientRect(); return [Math.round(e.width), Math.round(e.height)]`); same('窓いっぱい', r, [Number(width), Number(height)]); await key('Escape', { ms: 150 }); same('Esc で戻る', [await behind(), await see(`return dialog`), await focused()], [before, null, T.gaze.open]); return [T.at(0, 'start', null)]; },
   ];
   same('手順の数', guide.length, go.length);
@@ -140,5 +140,6 @@ try {
   }
   same('ほかのサイトと通信しない', [...page.sites], [new URL(url).origin]);
   if (page.errors.length > 0) { bad += 1; console.log(page.errors); }
-  console.log(`\n合ったもの ${good}、違ったもの ${bad}`);
+  console.log(`\n合ったもの ${good}（あるはず ${WANT}）、違ったもの ${bad}`);
 } finally { await page.close(); }
+process.exitCode = good === WANT && bad === 0 ? 0 : 1;

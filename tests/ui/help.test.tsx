@@ -90,10 +90,10 @@ describe('`?` のボタンと中身（HLP-01・02）', () => {
   it.each(BOTH)('%s: 案内に書いた名前が、どれも、目で見える文字として画面に出る（HLP-04）', (language) => {
     const t = TEXTS[language];
     const seen = new Set<string>();
-    /** 読み上げだけの文字（`.sr-only`、`aria-label`）は、数えない */
+    /** 読み上げだけの文字（`.sr-only`、`aria-label`）は、数えない。幅によって読み上げだけになるもの（`max-[38rem]:sr-only` など）も、見えない窓があるので、数えない */
     const look = (): void => {
       for (const each of document.querySelectorAll('body *')) {
-        if (each.closest('.sr-only') !== null) continue;
+        if (each.closest('[class*="sr-only"]') !== null) continue;
         for (const text of [each.textContent, ...[...each.childNodes].map(({ textContent }) => textContent ?? '')]) seen.add(text.replaceAll('\u00a0', ' ').trim());
       }
     };
@@ -528,7 +528,7 @@ describe('手順（HLP-04）', () => {
     expect([chosen(T.chooseFigure), here()]).toEqual([T.gap.title, at(1, 'deliver')]);
     expect(moved()).toContain(`${T.story.profit} +20`);
     expect(moved()).toContain(`${T.story.cash} ${T.story.still}`);
-    tells(1, T.gap.title, `~${c.step}`, c.units.transaction, `~${T.experiment}`, x['flat-1'], x['growing-1'], c.step);
+    tells(1, T.gap.title, `~${c.step}`, c.units.transaction, x['flat-1'], x['growing-1'], c.step);
     pushSteps(2);
     expect(here()).toBe(at(1, 'pay-cost'));
     expect(moved()).toContain(`${T.story.profit} ${T.story.still}`);
@@ -571,11 +571,16 @@ describe('手順（HLP-04）', () => {
     expect([outcome().includes(T.outcome.limit['none-in-range']()), experiment()]).toEqual([true, T.custom]);
     pushExperiment('loan-1');
     expect(outcome()).toContain(T.outcome.limit.limit('30'));
-    tells(8, `~${T.experiment}`, x['early-receipt-1'], d.growth, `~${T.experiment}`, x['loan-1']);
+    tells(8, x['early-receipt-1'], d.growth, x['loan-1']);
     pushExperiment('late-payment-1');
     expect(outcome()).toContain(T.outcome.enough('116', [3]));
     expect(document.body.textContent).toContain(T.gap.moved);
-    tells(9, `~${T.experiment}`, x['late-payment-1']);
+    tells(9, x['late-payment-1']);
+    // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所で言う。どの窓でも題名の右にあることは、Chrome で見る（check-screen.mjs）
+    const menu = screen.getByRole('combobox', { name: T.experiment });
+    expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    const MENU = { ja: ['題名の右の欄で', '題名の右の欄で', '同じ欄で', '題名の右の欄で'], en: ['the menu to the right of the title', 'the menu to the right of the title', 'the same menu', 'the menu to the right of the title'] }[language];
+    expect([1, 8, 9].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名の右の|同じ)欄で/g : /the (?:menu to the right of the title|same menu)/g) ?? [])).toEqual(MENU);
 
     // 10。眺めて、戻る
     const left = background();

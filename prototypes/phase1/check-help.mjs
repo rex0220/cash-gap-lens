@@ -17,7 +17,8 @@ const probe = `(async () => {
     const dialog = document.querySelector('dialog'), r = box(dialog), frame = dialog.firstElementChild;
     if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) add('案内が窓からはみ出す', lang);
     if (document.activeElement?.getAttribute('role') !== 'tab') add('フォーカスがタブに無い', lang);
-    for (const tab of dialog.querySelectorAll('[role=tab]')) {
+    const tabs = [...dialog.querySelectorAll('[role=tab]')]; if (tabs.length !== 5) add('タブの数が違う ' + tabs.length, lang);
+    for (const tab of tabs) {
       tab.click(); await drawn(); count += 1;
       const at = lang + ' ' + tab.textContent, panel = dialog.querySelector('[role=tabpanel]');
       most = Math.max(most, panel.scrollHeight / panel.clientHeight);
@@ -41,13 +42,13 @@ const probe = `(async () => {
   }
   return { count, most: Number(most.toFixed(1)), out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, 3)]) };
 })()`;
-const page = await launch({ text: (16 * percent) / 100, fast: true }); let total = 0, bad = 0;
+const page = await launch({ text: (16 * percent) / 100, fast: true }); let total = 0, wanted = 0, bad = 0;
 try {
   for (const [i, [w, h]] of SIZES.entries()) {
     if (i % parts !== part) continue;
     await page.size(w, h); await page.open(url);
     if (process.env.BREAK) await page.run(`document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(process.env.BREAK)} })) && 0`);
-    const { count, most, out } = await page.run(probe); total += count;
+    const { count, most, out } = await page.run(probe); total += count; wanted += 10; // 2 つの言語の、5 つのタブ
     console.log(`${w}×${h} いちばん長いタブは、欄の ${most} 倍`);
     for (const [k, n, v] of out) { bad += n; console.log(`   ${k}: ${n} 例 ${v.join(' | ')}`); }
     if (shots) for (const lang of ['ja', 'en']) for (const tab of [0, 4]) {
@@ -60,10 +61,11 @@ try {
   if (part === 0 && percent === 100) for (const [lang, isCustom] of [['ja', false], ['ja', true], ['en', false], ['en', true]]) {
     await page.size(480, 700); await page.open(url); if (process.env.BREAK) await page.run(`document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(process.env.BREAK)} })) && 0`);
     await page.run(`(() => { document.querySelector('button[lang=${lang}]').click(); if (${isCustom}) { const e = document.querySelector('[data-knob=growth]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '370000'); e.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
-    const two = []; for (let w = 480; w <= 800; w += 1) { await page.size(w, 700); total += 1; if (await page.run(`(() => { const [first, ...rest] = [...document.querySelector('header').children].map((e) => e.getBoundingClientRect()); return innerWidth !== ${w} || rest.some((b) => b.top >= first.bottom || b.right > innerWidth); })()`)) two.push(w); }
+    const two = []; wanted += 321; for (let w = 480; w <= 800; w += 1) { await page.size(w, 700); total += 1; if (await page.run(`(() => { const [first, ...rest] = [...document.querySelector('header').children].map((e) => e.getBoundingClientRect()); return innerWidth !== ${w} || rest.some((b) => b.top >= first.bottom || b.right > innerWidth); })()`)) two.push(w); }
     bad += two.length; if (two.length > 0) console.log(`   題名の段が 2 段 ${lang}${isCustom ? ' 自分で決めた条件' : ''}: ${two.length} 幅 ${two[0]}〜${two.at(-1)}`);
   }
-  console.log(`${total} 通り、見つかったもの ${bad}`, page.errors);
+  const away = [...page.sites].filter((each) => each !== new URL(url).origin); bad += away.length;
+  console.log(`${total} 通り（あるはず ${wanted}）、見つかったもの ${bad}`, page.errors, 'ほかのサイトとの通信', away);
 } finally { await page.close(); }
-// 何も見ていなければ、合格にしない
-process.exitCode = total > 0 && bad + page.errors.length === 0 ? 0 : 1;
+// 何も見ていないか、見た数が足りなければ、合格にしない
+process.exitCode = total > 0 && total === wanted && bad + page.errors.length === 0 ? 0 : 1;
