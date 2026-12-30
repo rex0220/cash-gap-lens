@@ -1,13 +1,20 @@
 // 製品の画面を、happy-dom の上で動かす。時計は pass(ミリ秒) で進める。並びと見た目は分からない。レビューで使う（docs/codex-review-prompt.md）。
+// HASH_OF_PAGE に共有 URL の `#` の後ろを書くと、それを開いて始める。LANGUAGE_OF_PAGE=en で、英語
 // 使い方: node --import ./prototypes/phase1/hooks.mjs --input-type=module -e 'const { press, slide, see } = await import("./prototypes/phase1/stage.mjs"); …'
 import { mock } from 'node:test';
 import { Window } from 'happy-dom';
 const window = new Window({ url: 'http://localhost/', width: 1440, height: 900 });
-for (const name of ['document', 'navigator', 'localStorage', 'HTMLElement', 'HTMLIFrameElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'MutationObserver']) Object.defineProperty(globalThis, name, { value: window[name], configurable: true, writable: true });
+for (const name of ['document', 'navigator', 'localStorage', 'location', 'history', 'HTMLElement', 'HTMLIFrameElement', 'Element', 'Node', 'Event', 'MouseEvent', 'KeyboardEvent', 'MutationObserver']) Object.defineProperty(globalThis, name, { value: window[name], configurable: true, writable: true });
 Object.assign(globalThis, {
   window, IS_REACT_ACT_ENVIRONMENT: true, addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window), getComputedStyle: window.getComputedStyle.bind(window),
   ResizeObserver: class { constructor(tell) { this.tell = tell; } observe() { this.tell(); } disconnect() {} },
 });
+// happy-dom は、アドレスを替えた後に、遅れて hashchange を出す（replaceState の後にも。本物のブラウザーは出さない）。止めて、visit から出す
+window.addEventListener('hashchange', (event) => { if (event instanceof window.HashChangeEvent) event.stopImmediatePropagation(); });
+/** 「URL をコピー」が書いた文字。古い順。機械のクリップボードには書かない */
+export const copied = [];
+Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (text) => void copied.push(text) }, configurable: true });
+if (process.env.HASH_OF_PAGE) location.hash = process.env.HASH_OF_PAGE; // 共有 URL で、ページを開く
 window.Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 720, height: 560 });
 localStorage.setItem('cash-gap-lens-language', process.env.LANGUAGE_OF_PAGE ?? 'ja');
 mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
@@ -29,7 +36,7 @@ export const button = (name, group) => {
 /** 押す。押せないボタンなら、わけを返す */
 export const press = async (name, group) => {
   const one = button(name, group), why = one.getAttribute('aria-disabled') === 'true' ? document.getElementById(one.getAttribute('aria-describedby')).textContent : undefined;
-  await act(() => one.click());
+  await act(async () => one.click()); // コピーのように、遅れて終わるものも待つ
   return why;
 };
 const put = (element, value, type) => act(() => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set.call(element, String(value)); element.dispatchEvent(new window.Event(type, { bubbles: true })); });
@@ -37,6 +44,8 @@ export const slider = (name) => all('input[type=range]').find((each) => (each.ge
 /** つまみを動かす。金額は円（伸び 30 万円は 300000） */
 export const slide = (name, value) => put(slider(name), value, 'input');
 export const choose = (experiment) => put(document.querySelector('select'), experiment, 'change');
+/** 開いたまま、アドレスの `#` の後ろを替える。空の文字なら、消す */
+export const visit = (text) => act(() => { location.hash = text; window.dispatchEvent(Object.assign(new window.Event('hashchange'), { newURL: location.href })); });
 /** 時計を進める */
 export const pass = (milliseconds) => act(() => mock.timers.tick(milliseconds));
 /** 欄ごとの文字 */
