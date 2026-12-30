@@ -36,6 +36,9 @@ const stripComments = (source: string): string =>
     quote === undefined && characters === undefined ? ' ' : part,
   );
 
+/** 文の辞書では、引用符の中は、画面に出す言葉（「In a narrow window」など）なので、空にする。計算を書ける `${ }` のある、バッククォートの中は残す */
+const stripWords = (code: string): string => code.replace(/`(?:\\[\s\S]|[^`\\])*`|(['"])(?:\\.|(?!\1)[^\\\n])*\1/g, (part, quote?: string) => (quote === undefined ? part : quote + quote));
+
 const isWithin = (root: string, target: string): boolean => relative(root, target).split(sep)[0] !== '..';
 
 /**
@@ -53,7 +56,7 @@ function violations(file: string, source: string): string[] {
   // 型だけの読み込みは、先に調べて取り除く。`import { type A }` は、実行のときに読み込まれるので、型だけとはみなさない
   const code = stripComments(source).replace(/\b(?:import|export)\s+type\b(?!\s*(?:,|from\b))[^;'"]*?\bfrom\s*(['"])([^'"]+)\1/g, (part, _, name: string) => (allows(name, [...place.values, ...place.types]) ? ' ' : part));
   const imported = [...code.matchAll(/(?<!['".])\b(?:from|import)\s*(['"])([^'"]+)\1/g)].map((match) => match[2] ?? '');
-  return [...imported.filter((name) => !allows(name, place.values)).map((name) => `import ${name}`), ...(code.match(FORBIDDEN) ?? [])];
+  return [...imported.filter((name) => !allows(name, place.values)).map((name) => `import ${name}`), ...((place.root === TEXT ? stripWords(code) : code).match(FORBIDDEN) ?? [])];
 }
 
 const sourcesIn = (root: string): string[] =>
@@ -93,6 +96,9 @@ describe('場所ごとの、読み込んでよいもの（ENG-01、設計書 1 �
     expect(wrongIn(TEXT, `import type { A } from '../engine';\nimport { b } from '../share/view';\nimport type { C } from '../samples';`)).toEqual(['import ../share/view']); // 前の文が型だけでも、後の文は別に見る
     expect(wrongIn(MODEL, `import { useState } from 'react';`, `import type { ReactNode } from 'react';`, `import '../panels/Panel';`, `setInterval(tick, 1000);`)).toEqual(['import react', 'import react', 'import ../panels/Panel', 'setInterval']);
     expect(wrongIn(MODEL, `import { openSession } from '../../engine/session';`, `import type { Range } from '../../engine/conditions';`)).toEqual(['import ../../engine/session', 'import ../../engine/conditions']); // 公開 API だけを使う
+    expect(wrongIn(TEXT, `const a = 'In a narrow window';`, `const a = "the document";`)).toEqual([]); // 画面に出す言葉
+    expect(wrongIn(TEXT, `const a = { b: 'it\\'s', c: window.name };`, 'const a = `it\'s ${Date.now()}, isn\'t it`;', `const a = 'x' + document.title + 'y';`)).toEqual(['window', 'Date', 'document']);
+    expect(wrongIn(MODEL, `const a = 'window';`)).toEqual(['window']); // ほかの場所では、引用符の中も見る
     expect(() => violations(join(folder('ui'), 'App.tsx'), '')).toThrow('場所の決まりが無い');
   });
 });

@@ -2,40 +2,55 @@
 
 **Why can a profitable company run out of cash?** — [日本語](README.ja.md)
 
-Cash Gap Lens will be a browser teaching tool. You step a small company forward and back, one transaction at a time, and see how a gap opens between its profit and its cash. A sale becomes profit when the goods are delivered, but the cash arrives later. If a payment comes due in between, the company can be short of cash while it is still making a profit. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, and [Engine Lens](https://github.com/rex0220/engine-lens), which steps through a gasoline engine.
+Cash Gap Lens is a browser teaching tool about the money of a company. You step a small company forward and back, one event at a time, and see how a “gap” opens between its profit and its cash. A sale becomes profit when the goods are delivered, but the cash arrives later. If a payment comes due in between, the company can be short of cash while it is still making a profit. It is a sibling of [Z80 Lens](https://github.com/rex0220/z80-lens), which steps through a Z80 CPU one instruction at a time, [Watch Lens](https://github.com/rex0220/watch-lens), which steps through a mechanical watch one beat at a time, [Engine Lens](https://github.com/rex0220/engine-lens), which steps through an engine by crank angle, [Reactor Lens](https://github.com/rex0220/reactor-lens), which looks into a nuclear reactor, [Acoustic Lens](https://github.com/rex0220/acoustic-lens), which looks into the sound of strings and pipes, and [Array Lens](https://github.com/rex0220/array-lens), which looks into the beam of an antenna.
 
-> **Work in progress.** Only the calculation engine is finished. There is no page to open yet.
+**Try it:** <https://rex0220.github.io/cash-gap-lens/>
 
-## What the engine does
+![The screen of “Growing sales”, stopped in month 3 because cash has run short. In the figure of the gap on the left, the line of capital plus profit has risen to 278, the cash line is at 116, and a ✕ is marked “12 short”. On the right are an explanation that the company cannot pay although it is still profitable, buttons that go back to the deliveries of sales not yet paid for, the flow of deals, and the three statements](docs/images/short-en.png)
 
-- **One transaction at a time.** It records 36 months of orders, deliveries, receipts, cost payments, borrowing and repayment. Cash and profit change only through journal entries, the way transactions are written in the books.
-- **Forward and back.** You move by one transaction or by one month. When you go back, the books are exactly as they were.
-- **From the shortage back to the cause.** If there is not enough cash, the payment is not made and the company stops there. You can see how much is missing and which sales have not been paid yet, and go back to the delivery of each one.
-- **One record for everything.** The income statement, the balance sheet, the cash flow, and the gap between profit and cash all come from the same records.
-- **The limit on growth.** It finds how much sales can grow each month without a shortage of cash during the 36 months.
+## What you can do
+
+- **Step forward and back.** `Step ▶` moves on by one event or by one month, and `◀ Step Back` goes back, with every amount exactly as it was. `▶ Run` keeps it moving.
+- **See the gap.** In `The gap`, the space between the line of capital plus profit and the line of cash is the gap. The colors and patterns that fill it show how much of the sales has not been paid for yet, and how much the company still has to pay.
+- **Go from the shortage back to its cause.** If there is not enough cash, the payment is not made and the company stops there. Press the button of a sale that has not been paid for yet to go back to its delivery. You can also see what would happen next if the missing amount were added as capital.
+- **Change the conditions and compare.** Change the growth of sales, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
+- **See the limit on growth.** The screen always shows how much sales can grow every month, under the current conditions, without running short of cash.
+- **Follow each order.** In `Flow of deals`, each order is one row. The gap comes from the difference between how long the customer takes to pay and how long the company takes to pay its costs.
+- **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
+- **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the seven experiments play in turn.
+- **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.
+- **Read the guide.** The `?` at the top right opens a guide with first steps, the parts of the screen, the terms, and what is calculated. Nothing stops while it is open.
+
+You can switch the screen between English and Japanese.
 
 ## Seven experiments
 
-Every company here makes a profit every month. The standard company starts with 200 in cash. Its sales are 100 in the first month, and its costs are 80% of sales. Customers pay at the end of the second month after the sale, and the company pays its costs at the end of the same month. Amounts are in units of 10,000 yen.
+Every company here makes a profit every month. The standard company starts with 200 of capital in cash. Its sales are 100 in the first month, and its costs are 80% of sales. Customers pay at the end of the second month after the delivery, and the company pays its costs at the end of the same month. Amounts are in units of ¥10,000.
 
-| Experiment | What happens |
+| Experiment | What to look for |
 |---|---|
-| Flat sales | Sales stay at 100 a month. Cash falls to 40 at the end of month 2 and then rises |
-| Growing sales | Sales grow by 30 every month. **In month 3, the company is 12 short for a payment of 128.** Its total profit so far is 78, and 290 of its sales have not been paid yet |
-| The limit on growth | With growth of 20 a month, cash is exactly 0 at the end of months 5 and 6, but every payment is made. With 21, the company is 5 short in month 5 |
-| Getting paid sooner | Growth is 30 a month, but customers pay one month earlier. There is enough cash. The lowest month-end is 116 |
-| Taking a deposit | Growth is 30 a month, but customers pay 30% in advance. There is enough cash. The lowest month-end is 71 |
-| Paying later | Growth is 30 a month, but the company pays its costs one month later. There is enough cash, but the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |
-| Borrowing | Growth is 30 a month. The company borrows 100 in month 3 and repays it in month 12, which leaves 6. If it repays in month 11, it is 20 short |
+| Flat sales | Sales stay at 100 a month. Cash falls to 40 at the end of month 2 and grows after that |
+| Growing sales | Sales grow by 30 every month. **In month 3, the company is 12 short for a payment of 128.** Its total profit is 78 at that point, and 290 of its sales have not been paid for yet |
+| The limit on growth | With growth of 20 a month, cash is exactly 0 at the end of months 5 and 6, but every payment is made. With growth of 21, the company is 5 short in month 5 |
+| Getting paid sooner | Sales grow by 30 every month, but there is enough cash when customers pay at the end of the next month. The lowest month-end cash is 116 |
+| Taking a deposit | Sales grow by 30 every month, but there is enough cash when customers pay 30% in advance. The lowest month-end cash is 71 |
+| Paying later | Sales grow by 30 every month, but there is enough cash when the company pays its costs at the end of the next month. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |
+| Borrowing | Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12, which leaves 6 of cash. If it repays in month 11, it is 20 short |
+
+![The screen of “Getting paid sooner”, at the end of month 6, compared with “Growing sales”. In the figure of the gap on the left, the dashed lines of “before” stop at a circled ✕ in month 3, while the cash line of “after” goes on at 160. In the table on the right, the lowest cash is “12 short” for “before” and 116 for “after”](docs/images/compare-en.png)
 
 ## How this differs from a real company
 
-- All the numbers are **made up** for the explanation. They do not describe a real company.
-- Fixed costs such as wages and rent, taxes, interest, inventory, capital investment and late payments are left out.
+- All the numbers of the company are **made up** for the explanation. They do not describe a real company.
+- Fixed costs such as wages and rent, taxes, interest, inventory, capital investment, promissory notes, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
 - At the end of each month, money is assumed to come in before it goes out. In the opposite order, even the company with flat sales runs short.
-- After a shortage, you can see what would happen if the owner put in the missing amount. That money is never paid back.
+- What follows a shortage is a “what if”: it assumes that the missing amount was added as capital. That money is never paid back.
+- Whether there is enough cash is checked over 36 months only.
+- Being unable to pay because cash is short is not the same as bankruptcy. Only whether the company can pay is calculated here.
 
-This is not a tool for forecasting or judging the finances of your own company, and it does not give business or lending advice.
+This is not a tool for forecasting or diagnosing the finances of your own company, and it gives no business or lending advice. The figures and all the numbers on the screen come from one and the same calculation.
+
+Everything runs in your browser, and your conditions are not sent to a server. Only your choice of language is remembered in the browser. It has been tested in Chrome on macOS.
 
 ## Development
 
@@ -43,34 +58,42 @@ You need Node.js 22.12 or later (except 23 and 25).
 
 ```sh
 npm install
+npm run dev        # the screen, for development
 npm run typecheck
 npm run lint
 npm test
+npm run build
 ```
 
-The engine in `src/engine/` is TypeScript that uses neither the DOM nor any external package. Amounts are whole numbers of yen. The conditions of the seven experiments are in [`src/samples/`](src/samples/).
+The calculation in `src/engine/` is TypeScript that uses neither the DOM nor any outside library, so it also runs in Node.js. Amounts are whole numbers of yen, and are turned into units of ¥10,000 only where they are shown. The conditions of the seven experiments are in [`src/samples/`](src/samples/).
 
 ```ts
 import { growthLimit, openSession, parseConditions, STANDARD, statementsAt, step, toFirstShortage } from './src/engine';
 
-const parsed = parseConditions({ ...STANDARD, growth: 300_000 }); // sales grow by 300,000 yen every month
+const parsed = parseConditions({ ...STANDARD, growth: 300_000 }); // sales grow by ¥300,000 every month
 if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
 
 const before = toFirstShortage(openSession(parsed.conditions)); // just before cash runs short
-if (before.ok) {
-  const next = step(before.session, 'transaction'); // move forward by one transaction
-  if (next.ok) {
-    const { run, position } = next.session;
-    run.records[position]?.shortage?.short; // the missing amount (yen)
-    run.records[position]?.state.receivables; // sales that have not been paid yet
-    statementsAt(run, position).profitAndLoss.total.profit; // total profit so far (yen)
-  }
-}
-growthLimit(parsed.conditions); // the largest growth without a shortage
+if (!before.ok) throw new Error(before.reason);
+const next = step(before.session, 'transaction'); // move forward by one event
+if (!next.ok) throw new Error(next.reason);
+
+const { run, position } = next.session;
+const { shortage, state } = run.records[position]!;
+console.log(shortage); // due: the payment, cash: the cash on hand, short: the missing amount (yen)
+console.log(state.receivables); // sales not yet paid for. deal: the month of the order
+console.log(statementsAt(run, position).profitAndLoss.total.profit); // 780000, the total profit (yen)
+console.log(growthLimit(parsed.conditions)); // the largest growth that still has enough cash
 ```
 
-The [requirements](docs/requirements.md) and the [design](docs/architecture.md) are written in Japanese.
+After `npm install`, save this example as `example.ts` next to `package.json` to run it with Node.js 24. The imports inside `src/` leave out file extensions, so `hooks.mjs` is needed to fill them in.
+
+```sh
+node --import ./prototypes/phase1/hooks.mjs example.ts
+```
+
+The requirements are in [docs/requirements.md](docs/requirements.md) and the design is in [docs/architecture.md](docs/architecture.md). They are both in Japanese.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The licenses of the bundled libraries are on the site ([React](https://rex0220.github.io/cash-gap-lens/third-party-licenses.md), [Tailwind CSS](https://rex0220.github.io/cash-gap-lens/tailwindcss-license.txt)).

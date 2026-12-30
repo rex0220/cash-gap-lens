@@ -51,7 +51,7 @@ await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchP
 }
 if (what === 'keys') {
 // キーボードだけで: 不足まで進め、足して続け、つまみを動かす
-await fresh(); const order = []; for (let i = 0; i < 40; i += 1) { await key('Tab'); const now = await page.run('focused()'); if (now === 'BODY' || (i > 0 && now === order[0])) break; order.push(now); }
+await fresh(); const order = []; for (let i = 0; i < 50; i += 1) { await key('Tab'); const now = await page.run('focused()'); if (now === 'BODY' || (i > 0 && now === order[0])) break; order.push(now); }
 out['Tab の順'] = order.join(' → ');
 const until = async (name) => { for (let i = 0; i < 60; i += 1) { if ((await page.run('focused()')) === name) return; await key('Tab'); } throw new Error(`Tab で着けない: ${name}`); };
 await until('Step ▶'); for (let i = 0; i < 12; i += 1) await key(i % 2 ? ' ' : 'Enter'); const stopped = [await page.run('heading()'), await page.run('focused()')]; await until('12 を元手に足して続ける'); await key('Enter'); await page.run('wait()'); stopped.push(await page.run('heading()'), await page.run('focused()'));

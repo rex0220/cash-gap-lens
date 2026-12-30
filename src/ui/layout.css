@@ -550,6 +550,11 @@
   .notice input {
     min-height: 1.5rem;
   }
+  /* 案内の「くわしい説明」 */
+  dialog a {
+    display: inline-block;
+    line-height: 1.5rem;
+  }
   /* つながったボタン。隣のボタンと、高さがそろう */
   [role='group'] > button {
     min-width: 1.75rem;

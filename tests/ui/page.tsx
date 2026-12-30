@@ -27,7 +27,7 @@ export function press(name: string, times = 1): void {
 export const whyOf = (name: string): string | null => whyIn(button(name));
 export const whyIn = (element: HTMLElement): string | null => (element.getAttribute('aria-disabled') === 'true' ? document.getElementById(element.getAttribute('aria-describedby')!)!.textContent : null);
 /** 「比べる」の入り切り。値の欄にも、同じ名前のタブがある */
-export const comparing = (): HTMLElement => screen.getAllByRole('button', { name: '比べる' }).find((each) => each.closest('[role="group"]') === null)!;
+export const comparing = (name = '比べる'): HTMLElement => screen.getAllByRole('button', { name }).find((each) => each.closest('[role="group"]') === null)!;
 
 /** 選ぶボタンの組 */
 const group = (name: string): HTMLElement => screen.getByRole('group', { name });
@@ -76,10 +76,10 @@ export const region = (name: string): HTMLElement => screen.getByRole('region', 
 export const part = (name: string): string | null => document.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
 export const clock = (): string => part('clock')!;
 /** いまの記録の名前。履歴のつまみの、読み上げの値 */
-export const where = (): string => spoken('履歴');
+export const where = (history = '履歴'): string => spoken(history);
 /** 解説の題 */
 export const heading = (): string => within(region('解説')).getByRole('heading', { level: 3 }).textContent;
-export const figure = (): HTMLElement => within(region('すき間の図')).getByRole('img');
+export const figure = (name = 'すき間の図'): HTMLElement => within(region(name)).getByRole('img');
 /** 図の中の、名前を付けた部分 */
 export const drawn = (name: string): Element[] => [...figure().querySelectorAll(`[data-part="${name}"]`)];
 /** 着いていない所の、2 本の線。描いていなければ、長さが無い */
@@ -90,11 +90,37 @@ export const table = (name: RegExp | string): Readonly<Record<string, string>> =
 export const hintsIn = (name: RegExp | string): Readonly<Record<string, string>> => Object.fromEntries(within(screen.getByRole('table', { name })).getAllByRole('rowheader').flatMap((cell) => (cell.children.length === 0 ? [] : [[cell.firstChild!.textContent!, cell.children[0]!.textContent!]])));
 
 /** 式の欄の額。動いた額があれば、後ろに付ける */
-export const equation = (): Readonly<Record<string, string>> =>
+export const equation = (panel = '式の欄'): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    [...region('式の欄').querySelectorAll('.term')].map((term) => {
+    [...region(panel).querySelectorAll('.term')].map((term) => {
       const [name, change] = [...term.querySelector('dt')!.children].map((each) => each.textContent.trim());
       const amount = term.querySelector('dd')!.lastChild!.textContent!;
       return [name!, change === undefined ? amount : `${amount}（${change}）`];
     }),
   );
+
+/** 使い方の案内。開いていなければ `null`。「眺める」も `<dialog>` なので、タブのあるほうを探す */
+export const helpOrNull = (): HTMLDialogElement | null => document.querySelector('dialog:has([role="tablist"])');
+export function help(): HTMLDialogElement {
+  const found = helpOrNull();
+  if (found === null) throw new Error('案内が開いていません');
+  return found;
+}
+/** `?` を押す。クリックではボタンにフォーカスが移らないブラウザーと同じに、フォーカスは動かさない */
+export function openHelp(name = '使い方'): HTMLDialogElement {
+  press(name);
+  return help();
+}
+/** 案内で Esc を押す。ブラウザーは cancel を出し、止められなければ閉じる */
+export function pressEscape(): void {
+  const element = help();
+  act(() => {
+    if (element.dispatchEvent(new Event('cancel', { cancelable: true }))) element.close();
+  });
+}
+/** 案内のほかの画面。自動で付く ID は、案内を開くと番号がずれるので、除く。選ぶ欄の値は、HTML に出ないので添える */
+export function background(): string {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  page.querySelector('dialog:has([role="tablist"])')?.remove();
+  return `${experiment()} ${page.innerHTML.replace(/_r_[0-9a-z]+_/g, 'id')}`;
+}

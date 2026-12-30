@@ -1,0 +1,220 @@
+import type { HelpTexts } from './help';
+
+// 使い方の案内（英語）。項目と、印の決まりは、日本語（help-ja.ts）と同じ。
+
+export const helpEn: HelpTexts = {
+  open: 'Guide',
+  title: 'Guide to Cash Gap Lens',
+  close: 'Close',
+  tabList: 'Guide topics',
+  tabs: { start: 'First steps', screen: 'The screen', moving: 'Controls', words: 'Terms', about: 'What is calculated' },
+  readme: 'More details (README)',
+  newTab: '(opens in a new tab)',
+  start: {
+    intro: 'Cash Gap Lens is a teaching tool. You step a small company forward and back, one event at a time, and see why it can run short of cash while it is still making a profit. All the numbers are made up for the explanation, so they cannot forecast or diagnose your own company. It gives no business or lending advice.',
+    before: 'You can start these steps from any screen. They begin by choosing two experiments in a row, so that everyone starts from the same place. All amounts are in units of ¥10,000.',
+    steps: [
+      ['Above the figure, choose [The gap]. To the right of [Step ▶], choose [1 event]. In [Experiment], choose [Flat sales] and then [Growing sales]. Then press [Step ▶] 2 times.', 'The company takes an order and delivers it in month 1. Sales of 100 minus costs of 80 make a profit of 20, and only profit goes up. The customer pays at the end of month 3, so cash does not move.'],
+      ['Press [Step ▶] 1 more time.', 'The company pays the cost of 80, and only cash goes down. The profit was already counted at the delivery. The money for those sales comes in 2 months later. In the figure, a gap of 100 opens between the two lines.'],
+      ['To the right of [Step ▶], choose [1 month], and press [Step ▶] 2 times.', 'The company stops at the cost payment in month 3. It has to pay 128 but has only 116 in cash, so it is 12 short. Its total profit is 78, so it is still profitable.'],
+      ['Under [What happened], press [To the month 2 delivery (130)].', 'This goes from the payment that could not be made back to sales that have not been paid for yet. These sales of 130 were counted as profit here, but the money comes in at the end of month 4. That is too late for the payment in month 3.'],
+      ['Press [Just before shortage].', 'This goes to just before the payment, when the 100 for month 1 has come in. In the figure, the fill reaches 12 below 0. If the company now tries to pay 128, it is 12 short.'],
+      ['To the right of [Statements], choose [Compare], and press [To the cash split].', 'This goes to where cash splits from the company with the same sales every month (“before”). It is just after the cost payment of month 2. Total profit is 46, more than the 40 of “before”. But the payment is larger too, so cash is 16, less than the 40 of “before”.'],
+      ['Move the [Growth / month] slider down to 20, where the ▼ is.', 'The ▼ marks the limit on growth. The company goes back to its start, and now it has enough cash for 36 months. Its lowest month-end cash is exactly 0, in months 5 and 6. With growth of 21, it runs short in month 5.'],
+      ['In [Experiment], choose [Getting paid sooner], and move the [Growth / month] slider up to 50. Then, in [Experiment], choose [Borrowing].', 'When customers pay 1 month sooner, the company does not run short even with growth of 50. For the company that borrows 100, the limit on growth goes up from 20 to 30.'],
+      ['In [Experiment], choose [Paying later].', 'When the company pays its costs 1 month later, it has enough cash. But the part of the gap that the suppliers wait for has only moved to them. They get their money 1 month later. This is not a recommendation.'],
+      ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 7 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
+    ],
+    notes: [
+      'Nothing stops while this guide is open. Close it, try something, and open it again to read on from where you were.',
+      'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Pay costs in] and [Loan].',
+    ],
+    experiments: {
+      heading: 'What to look for in the 7 experiments',
+      rows: [
+        ['[Flat sales]', 'Sales are 100 every month.', 'Look for: cash falls to 40 at the end of month 2, but money starts to come in from month 3, and cash grows after that. The gap at the end of each month stays at 200 from month 2, and does not widen.'],
+        ['[Growing sales]', 'Sales grow by 30 every month.', 'Look for: in month 3, the company is 12 short for a payment of 128. Its total profit is 78 at that point, and 290 of its sales have not been paid for yet.'],
+        ['[The limit on growth]', 'Sales grow by 20 every month. This is the fastest growth that still has enough cash.', 'Look for: cash is exactly 0 at the end of months 5 and 6, but every payment is made.'],
+        ['[Getting paid sooner]', 'Sales grow by 30 every month, and customers pay 1 month sooner, at the end of the next month.', 'Look for: profit is the same, yet now there is enough cash. The lowest month-end cash is 116, in month 2.'],
+        ['[Taking a deposit]', 'Sales grow by 30 every month, and customers pay 30% in the month they order.', 'Look for: the gap is smaller by the amount received early. The lowest month-end cash is 71, in month 4.'],
+        ['[Paying later]', 'Sales grow by 30 every month, and the company pays its costs 1 month later, at the end of the next month.', 'Look for: the lowest month-end cash is 116, in month 3. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation.'],
+        ['[Borrowing]', 'Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12.', 'Look for: 6 of cash is left after the repayment. If it repays 1 month sooner, in month 11, it is 20 short.'],
+      ],
+      note: 'Choosing an experiment goes back to the start of the company. [Growing sales] opens compared with [Flat sales], and the 4 experiments from [Getting paid sooner] down open compared with [Growing sales].',
+    },
+  },
+  screen: [
+    {
+      heading: 'The last line of the controls',
+      rows: [['How it ends with these conditions', 'It always shows when and by how much the company runs short within 36 months (or, if it does not, its lowest month-end cash), and the limit on growth. Stepping forward, or adding the missing amount as capital, does not change it.']],
+    },
+    {
+      heading: 'The explanation and the figures',
+      rows: [
+        ['[What happened]', 'At each step, it tells you what happened, and how much [Profit] and [Cash] moved. The [Journal entry (what is recorded)] for the event is shown with it.', 'When cash runs short, the journal entry gives way to a button that goes on, and buttons that go back to the deliveries in [Sales not yet paid for].'],
+        ['[The gap]', 'The pale purple line is capital plus total profit, and the thick white line is cash. In between, accounts receivable is filled in the direction that lowers cash. Accounts payable, unearned revenue and loans are filled in the direction that raises it. The colors and patterns are the same as the marks in the equation.', 'If the fill reaches below 0, that is what would be missing if everything owed, such as accounts payable, were paid back now. A ✕ marks a payment that really cannot be made.'],
+        ['[Show ahead]', 'Draws faint lines for what is still to come, up to the next shortage.'],
+        ['6, 12, 24, 36 [months]', 'The range shown in [The gap]. It widens by itself when the current month no longer fits.'],
+        ['[Flow of deals]', 'Each order is drawn as one row. The upper bar runs until the customer pays, and the lower bar until the cost is paid. The difference between the two lengths is where the gap comes from. Select a row that has been delivered to go to just after its delivery.', 'A [Loan] does not belong to any order, so it is not shown here.'],
+      ],
+      note: 'Choose one figure to see large. The other one is shown small (but not in a narrow window).',
+    },
+    {
+      heading: 'The equation',
+      rows: [['What cash is made of', '[Cash] = [Capital] + [Total profit] − [Accounts receivable] + [Accounts payable] + [Unearned revenue] + [Loans payable]. This holds after every event. A number with + or − beside a name is the amount moved by the current event.']],
+    },
+    {
+      heading: 'The values',
+      rows: [
+        ['[Statements]', '[Income statement]: how much the company earned. [Balance sheet]: what it has now, and how that was funded. [Cash flow]: how much came in, and how much went out.'],
+        ['[Compare]', 'Shows [Cash], [Total profit] and [Accounts receivable] for “before” and “after”, with the [Lowest cash] and the [Limit on growth] over 36 months.'],
+        ['[History]', 'Lists the events reached so far, one per row. Select a row to go to that event.'],
+        ['[Outcome and limit]', 'How it ends with the current conditions, the starting capital it takes to have enough cash for 36 months, and the limit on growth.'],
+      ],
+    },
+  ],
+  moving: [
+    {
+      heading: 'Moving forward and back',
+      rows: [
+        ['[▶ Run], [⏸ Pause]', 'Start moving, and stop. They take turns in the same place. The company stops by itself when cash runs short, and at the end of the 36 months.'],
+        ['[Speed]', 'How many steps are made per second. Choose [½], [1] or [2].'],
+        ['[Step ▶]', 'Moves forward by [1 event] or [1 month], whichever is chosen, and stops.'],
+        ['[1 event], [1 month]', 'How far one step goes. [1 month] goes to the end of the month. If cash runs short on the way, it stops there.'],
+        ['[◀ Step Back]', 'Goes back by the same amount. Every amount is exactly what you saw on the way forward.'],
+        ['The [History] slider', 'Goes straight to any point you have reached.'],
+        ['[Reset]', 'Goes back to the start of the company, with the same conditions.'],
+        ['[Just before shortage]', 'Goes to just before the earliest payment that cannot be made, even if you have not come that far yet. It cannot be pressed if cash does not run short with these conditions.'],
+      ],
+    },
+    {
+      heading: 'When cash runs short',
+      rows: [
+        ['It stops', 'If there is less cash than the amount to pay, nothing is paid, and the company stops there.'],
+        ['[Sales not yet paid for]', 'Press a button below it to go back to just after that delivery. This lets you trace sales that were counted as profit but have not turned into cash yet.'],
+        ['[Add 12 as capital and go on]', 'Shows what would happen next if the missing amount were added as capital. The number is the missing amount. The company stops at every shortage, and you choose each time.', 'After that, the total added is shown at the top, as in [What if (12 added)].'],
+      ],
+    },
+    {
+      heading: 'Changing the conditions',
+      rows: [
+        ['[Growth / month]', 'How much more is sold than in the month before. Choose from 0 to 50. The ▼ marks the limit on growth.'],
+        ['[Starting capital]', 'The cash the company starts with. Choose from 0 to 1,000.'],
+        ['[Cost ratio]', 'The part of the sales that is paid to the suppliers. Choose from 50 to 95%.'],
+        ['[Deposit]', 'The part of the sales that is received in the month of the order. Choose from 0 to 50%, in steps of 10%.'],
+        ['[Paid in]', 'When the money for a delivery comes in: [0 mo], [1 mo] or [2 mo] after the end of the month of the delivery.'],
+        ['[Pay costs in]', 'When the costs are paid: [0 mo] or [1 mo] after the end of the month of the delivery.'],
+        ['[Loan]', 'Choose [Yes] to show the [Loan amount], [Borrow in] and [Repay in] sliders. The loan can be from 1 to 300. The month of repayment is always later than the month of borrowing.'],
+      ],
+      note: 'Changing a condition goes back to the start of the company, and the result before the change becomes “before”. While you compare, “before” stays the same. If you keep moving the same slider and return it to its earlier value, you return to where you were.',
+    },
+    {
+      heading: 'Comparing',
+      rows: [
+        ['[Compare] above the figure', 'When it is on, the lines of “before” are drawn over the figure, dashed, and the amounts of “before” are added to the equation. “Before” is kept when you turn it off.'],
+        ['[To the profit split], [To the cash split]', 'They are under [Compare], to the right of [Statements]. They go to the earliest event where the amount differs from “before”. You can also press a ◇ in the figure.'],
+        ['[Use the current conditions as “before”]', 'It is in the same place. The result of the current conditions becomes the one to compare with.'],
+        ['Different conditions', 'The conditions that differ from “before” are written below the figure. With 2 or more differences, this comparison alone cannot tell which condition is the cause.'],
+      ],
+    },
+    {
+      heading: 'Just watching',
+      rows: [['[⛶ Watch]', '[The gap] fills the whole page, and the 7 experiments play in turn, 1 month at a time, over and over. Each is a short tour, up to month 12. It uses the [Speed] you had chosen.', '[Back (Esc)] fades out when you do nothing, and comes back when you move the mouse or touch the screen. Press it to return to what you left, stopped.']],
+    },
+    {
+      heading: 'Showing it to others',
+      rows: [['[Copy URL]', 'Copies a URL that opens the same conditions and the same “before”, at the same point, with the same view of the figures. In a narrow window, it is the button with a chain on it. The page opens stopped. The language and the [Speed] stay as they are for the person who opens it.']],
+    },
+    {
+      heading: 'What reloading clears',
+      rows: [
+        ['When you reload', 'If you close or reload the page, you are back at the start of [Growing sales]. If you opened a shared URL and have not moved or changed anything since, you are back at that URL. To keep what you have, press [Copy URL].'],
+        ['What is kept without a URL', 'Whether you chose Japanese or English. It is remembered if your browser allows it.'],
+      ],
+    },
+  ],
+  words: [
+    {
+      heading: 'Earning and money',
+      rows: [
+        ['Capital', 'Money put into the company: the [Starting capital], plus anything added when cash ran short. It is not profit.'],
+        ['Sales', 'The price of the goods, counted when they are delivered, not when the money comes in.'],
+        ['Costs (cost of goods sold)', 'What is paid to the suppliers for the goods that were sold. It is counted together with the sales, not when it is paid.'],
+        ['Profit, profitable', 'Profit is what is left when costs are taken from sales. A company with a profit is profitable. All the profit since the start, added up, is the total profit.'],
+        ['Growth', 'How much more is sold every month than in the month before.'],
+        ['Gap', 'The difference between “capital + total profit” and cash.'],
+        ['Short (shortage)', 'The amount to pay is more than the cash, so the payment cannot be made.'],
+        ['Lowest cash', 'The smallest amount of cash at the end of any month.'],
+        ['Limit on growth', 'The largest growth with enough cash for 36 months.'],
+      ],
+    },
+    {
+      heading: 'Money still to come or go',
+      rows: [
+        ['Accounts receivable', 'Sales that have been delivered but not yet paid for.'],
+        ['Accounts payable', 'Costs not yet paid to the suppliers.'],
+        ['Deposit, unearned revenue', 'A deposit is money received before the delivery. Until the delivery, the books call it unearned revenue. At the delivery, it turns into sales.'],
+        ['Loans payable', 'Money borrowed and not yet repaid.'],
+        ['0 mo, 1 mo, 2 mo', 'The end of the month of the delivery, the end of the next month, and the end of the month after that.'],
+      ],
+    },
+    {
+      heading: 'The books',
+      rows: [
+        ['Event', 'One thing that moves the books or the cash. An order moves neither, but it is counted as an event.'],
+        ['Journal entry', 'The way an event is written in the books. It has a left side and a right side, and the totals of the two sides are always the same.'],
+        ['Debit, credit', 'The left side of a journal entry is the debit, and the right side is the credit. Here they are only names for the two sides.'],
+        ['Income statement', 'A table of how much was earned in a period.'],
+        ['Balance sheet', 'A table of what the company has at one moment, and where the money for it came from.'],
+        ['Cash flow', 'A table of how much cash came in, how much went out, and for what.'],
+      ],
+    },
+    {
+      heading: 'Comparing, and going on',
+      rows: [
+        ['“Before” and “after”', '“Before” is the company before a condition was changed. “After” is the company with the current conditions.'],
+        ['Split', 'The earliest event where the amounts of “before” and “after” differ.'],
+        ['What if', 'What comes next, as if the missing amount had been added as capital.'],
+      ],
+    },
+  ],
+  about: [
+    {
+      heading: 'How the company works (all assumptions)',
+      rows: [
+        ['The numbers', 'The sales, the costs and the timing are all made up, so that the way it works is easy to see. Sales in the starting month are always 100. With any conditions you can choose, every month makes a profit.'],
+        ['Orders', 'The company takes one order every month, and delivers it within that month. Sales go up every month by the growth. The cost is the sales times the [Cost ratio].'],
+        ['The order of events in a month', 'Order, deposit received, delivery, month-end cash receipt, borrowing, cost payment, loan repayment.'],
+        ['Money comes in before it goes out', 'At the end of a month, money comes in before any payment is made. In the opposite order, even [Flat sales] would run short.'],
+        ['Deposit', 'It is received in the month of the order. The rest comes in at the time chosen in [Paid in].'],
+        ['When cash runs short', 'The company never pays only a part. Capital that was added is not paid back later.'],
+      ],
+    },
+    {
+      heading: 'What is not calculated',
+      rows: [
+        ['Fixed costs, taxes, interest', 'Costs that do not depend on sales, such as wages and rent, taxes, and interest on the loan are left out.'],
+        ['Inventory, capital investment', 'There are no unsold goods, and no machines or buildings are bought.'],
+        ['Promissory notes, transfer fees', 'Neither promissory notes nor bank transfer fees are included.'],
+        ['Late payments, bad debts', 'Customers always pay in full, and on time.'],
+        ['The cash of the suppliers', 'The cash of other companies is not calculated. It cannot tell whether the suppliers can carry the gap that moves to them in [Paying later].'],
+        ['Other companies, real companies', 'Only one company runs, and there is no score or ranking. You cannot load the data of a real company or export the books. It does not reproduce any real company or bankruptcy.'],
+      ],
+    },
+    {
+      heading: 'Below 0 in the figure',
+      rows: [
+        ['What the fill means', 'It is what would be missing if all accounts payable, unearned revenue and loans were paid back now. That includes giving back deposits. The company does not really pay everything back at once.'],
+        ['How it differs from a real shortage', 'In month 3 of [Growing sales], the fill reaches 112 below 0 just after the delivery. But 100 comes in at the end of the month before the payment, so the company is really 12 short. Even a company with enough cash can reach below 0.'],
+      ],
+    },
+    {
+      heading: 'Reading the results',
+      rows: [
+        ['“Cannot pay” and bankruptcy', 'Being unable to pay because cash is short is not the same as bankruptcy. All that is calculated here is whether a payment can be made.'],
+        ['Within 36 months only', 'The outcome, the limit on growth and the starting capital it takes are all results checked over 36 months. They do not tell whether there is enough cash after that.'],
+        ['Everything from one record', 'The figures, the tables and the numbers in the explanation all come from one and the same record. Amounts are calculated as whole numbers of yen, and shown in units of ¥10,000.'],
+      ],
+    },
+  ],
+};
