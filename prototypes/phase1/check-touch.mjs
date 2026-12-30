@@ -1,0 +1,45 @@
+// スマートフォンの条件（mobile、DPR 3、指）で、公開する形の画面を開き、指だけで操作する（UI-13、設計書 5.14・5.15、付録 B.11）。本物のスマートフォンの代わりにはならない。Array Lens の同じ名前の道具から写して直した
+// 使い方: 公開する形で配り（serve-site.mjs）、 node prototypes/phase1/check-touch.mjs [何組目] [組の数]
+import { launch } from './chrome.mjs';
+const SITE = process.env.SITE ?? 'http://127.0.0.1:4532/cash-gap-lens/', page = await launch(), q = JSON.stringify; let good = 0, bad = 0;
+const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number);
+const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
+const see = (code) => page.run(`(() => { const all = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0), named = (n) => all('button').find((b) => b.firstChild?.textContent === n || b.getAttribute('aria-label') === n), knob = (k) => document.querySelector('[data-knob=' + k + ']'), where = () => knob('history').getAttribute('aria-valuetext'), middle = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }; ${code} })()`);
+const touch = async (type, points) => { await page.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }); await rest(16); };
+const tap = async ([x, y]) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); await rest(90); };
+const drag = async ([x, y], [dx, dy], steps = 12) => { await touch('touchStart', [[x, y]]); for (let i = 1; i <= steps; i += 1) await touch('touchMove', [[x + (dx * i) / steps, y + (dy * i) / steps]]); await touch('touchEnd', []); await rest(250); };
+/** 見える所まで送ってから、触れる。ほかのものが上にあったら、止まる */
+const pressAt = async (find, what) => { const at = await see(`const b = ${find}; if (!b) return null; b.scrollIntoView({ block: 'center' }); const at = middle(b), top = document.elementFromPoint(...at); return b === top || b.contains(top) ? at : 'ほかのものが上にある'`); if (!Array.isArray(at)) throw new Error(`${at ?? '無い'}: ${what}`); await rest(30); await tap(at); };
+const press = (name) => pressAt(`named(${q(name)})`, name);
+try {
+  await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  for (const [width, height] of [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part)) {
+    const at = `${width}×${height}`; await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 3, mobile: true });
+    await page.open('about:blank'); await page.open(SITE); await see(`localStorage.setItem('cash-gap-lens-language', 'ja'); location.reload()`); await rest(700);
+    same(`${at} 幅は端末の幅。横にはみ出さず、縮めて出ない`, await see(`return [innerWidth, document.documentElement.scrollWidth <= innerWidth, visualViewport.scale]`), [width, true, 1]);
+    const isFolded = await see(`return all('.controls button[aria-expanded=false]').length > 0`); if (isFolded) await pressAt(`all('.controls button[aria-expanded=false]')[0]`, '開く');
+    // 1 件ずつ進めて不足まで行き、原因の納品へ戻り、足して続ける
+    for (let i = 0; i < 12; i += 1) await press('Step ▶'); same(`${at} 不足で止まる`, await see('return where()'), '3 か月目・原価の支払いで不足');
+    await pressAt(`all('button').find((b) => /の納品（130）へ/.test(b.textContent))`, '納品へ'); same(`${at} 原因の納品へ`, await see('return where()'), '2 か月目・納品');
+    await press('足りなくなる直前へ'); same(`${at} 直前へ`, (await see('return where()')).startsWith('3 か月目'), true);
+    await press('Step ▶'); await pressAt(`all('button').find((b) => b.textContent.includes('元手に足して続ける'))`, '足して続ける'); same(`${at} 足して続ける`, await see('return where()'), '3 か月目・足した元手（原価の支払い）');
+    // 伸びのつまみを、指で左へ動かす。結末の 1 行が変わり、始まりに戻る
+    const from = await see(`const i = knob('growth'); i.scrollIntoView({ block: 'center' }); const b = i.getBoundingClientRect(), part = (i.value - i.min) / (i.max - i.min); return [b.left + 8 + (b.width - 16) * part, b.top + b.height / 2]`), end = await see(`return document.querySelector('[data-part=outcome]').textContent`); await rest(50);
+    await drag(from, [-40, 0]); const growth = await see(`return Number(knob('growth').value) / 10000`);
+    same(`${at} つまみが、指に付いてくる`, [growth < 30 && growth >= 0, await see('return where()'), (await see(`return document.querySelector('[data-part=outcome]').textContent`)) !== end], [true, '始まり', true]);
+    // 図の上で縦に動かすと、ページだけが送られる
+    await see(`document.querySelector('.figure [role=img]').scrollIntoView({ block: 'center' })`); await rest(60);
+    const [spot, isOn, room, top] = await see(`const at = middle(document.querySelector('.figure [role=img]')); return [at, document.elementFromPoint(...at)?.closest('.figure') !== null, document.documentElement.scrollHeight - innerHeight - scrollY, scrollY]`), stay = await see('return where()');
+    same(`${at} 指を置くのは図の上で、ページは送れる`, [isOn, room > 60], [true, true]); await drag(spot, [0, -120]); same(`${at} 図の上で縦に動かすと、ページだけが送られる`, [(await see('return scrollY')) - top > 20, await see('return where()')], [true, stay]);
+    // 動かす、止める、眺める、戻る、案内
+    await press('▶ Run'); await rest(300); await press('⏸ Pause'); same(`${at} 動いて、止まる`, await see(`return [where() !== '始まり', named('▶ Run') !== undefined]`), [true, true]);
+    await press('⛶ 眺める'); await rest(200); same(`${at} 眺めるは、窓いっぱい`, await see(`const r = document.querySelector('dialog').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]`), [width, height]);
+    await rest(3400); const out = await see(`return middle(document.querySelector('dialog button'))`); await tap(out); same(`${at} 消えている「戻る」に触れると、初めは出すだけ`, await see(`return document.querySelector('dialog') !== null`), true); await tap(out); same(`${at} もう 1 回で、戻る`, await see(`return document.querySelector('dialog') === null`), true);
+    await press('使い方'); await drag(await see(`return middle(document.querySelector('[role=tabpanel]'))`), [0, -100]); same(`${at} 案内の中身を、指で送れる`, await see(`return document.querySelector('[role=tabpanel]').scrollTop > 20`), true);
+    await press('閉じる'); same(`${at} 案内が閉じる`, await see(`return document.querySelector('dialog') === null`), true);
+    console.log(`${at} まで: 合ったもの ${good}、違ったもの ${bad}`);
+  }
+  console.log('例外', page.errors, '通信した先', [...page.sites]);
+} finally { await page.close(); }
+process.exitCode = bad + page.errors.length + [...page.sites].filter((each) => each !== new URL(SITE).origin).length === 0 ? 0 : 1;
