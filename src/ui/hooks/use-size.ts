@@ -10,6 +10,9 @@ export interface Size {
 /** 図の文字の大きさ（ピクセル）。ページの文字を大きくしていれば、図が埋まらない所まで大きくする */
 export const chartTextOf = ({ rootText }: Size, isSmall: boolean): number => (isSmall ? 10.5 * Math.min(rootText / 16, 1.15) : 12 * Math.min(rootText / 16, 1.4));
 
+/** 「眺める」の図の文字の大きさ。窓が広いほど、大きくする */
+export const gazeTextOf = ({ width, height, rootText }: Size): number => Math.max(12, Math.min(20, width / 70, height / 32)) * Math.min(rootText / 16, 1.4);
+
 /** 置いた場所の大きさ（ピクセル）。まだ分からなければ null */
 export function useSize(): readonly [size: Size | null, measure: (element: Element | null) => (() => void) | undefined] {
   const [size, setSize] = useState<Size | null>(null);

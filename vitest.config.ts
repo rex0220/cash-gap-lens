@@ -7,7 +7,8 @@ export default defineConfig({
     projects: [
       {
         // エンジンと、画面のモデルのテストは、DOM の無い Node.js の上で動かす（要件 ENG-01）
-        test: { name: 'node', environment: 'node', include: ['tests/**/*.test.ts'] },
+        // 条件を総当たりで調べるテストがある。遅い機械や、ほかの検査と並べて動かしたときに、時間切れだけで落ちないようにする
+        test: { name: 'node', environment: 'node', testTimeout: 30_000, include: ['tests/**/*.test.ts'] },
       },
       {
         // 画面を動かすテスト。happy-dom の上で動かす

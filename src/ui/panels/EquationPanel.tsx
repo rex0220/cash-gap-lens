@@ -1,14 +1,14 @@
-import type { Session } from '../../engine';
 import { man, signedMan, type Text } from '../../text';
 import { termsAt, type TermKey } from '../model/equation';
-import { recordOf } from '../model/player';
+import { comparedWith, type Player, recordOf } from '../model/player';
+import { matchedRecord } from '../model/versus';
 import { fillOf } from './Fills';
 
 /** 式の中の、額の前に付ける記号 */
 const SIGNS: Readonly<Record<TermKey, string>> = { cash: '', capital: '＝', profit: '＋', receivable: '−', payable: '＋', advances: '＋', loan: '＋' };
 
 /** 図の線と塗りの見本。元手と利益の累計は、合わせて 1 本の線 */
-function Swatch({ term }: { readonly term: TermKey }) {
+export function Swatch({ term }: { readonly term: TermKey }) {
   const isLine = term === 'cash' || term === 'capital' || term === 'profit';
   return (
     <svg viewBox="0 0 12 12" aria-hidden="true" className="mr-1 inline-block size-[0.8em] shrink-0 self-center overflow-hidden rounded-xs">
@@ -17,14 +17,17 @@ function Swatch({ term }: { readonly term: TermKey }) {
   );
 }
 
-/** 式の欄（ACC-02、UI-09）。いまの 7 つの額と、いまの取引で動いた額。8 つめの場所に、単位を書く */
-export function EquationPanel({ session, text }: { readonly session: Session; readonly text: Text }) {
+/** 式の欄（ACC-02、UI-09）。いまの 7 つの額と、いまの取引で動いた額。比べていれば、同じ所の「前」の額も。8 つめの場所に、単位を書く */
+export function EquationPanel({ player, text }: { readonly player: Player; readonly text: Text }) {
   const t = text.equation;
+  const { session } = player;
+  const before = comparedWith(player);
+  const earlier = before && termsAt({ run: before, position: matchedRecord(session, before).position });
   const { topUps } = recordOf(session).state;
   return (
     <section aria-label={t.title} className="equation-panel rounded-md border border-line bg-panel px-2.5 py-1">
       <dl className="equation">
-        {termsAt(session).map(({ key, amount, change }) => (
+        {termsAt(session).map(({ key, amount, change }, index) => (
           <div key={key} className="term min-w-0">
             <dt className="flex gap-1 whitespace-nowrap text-muted">
               <span className="truncate">
@@ -37,8 +40,16 @@ export function EquationPanel({ session, text }: { readonly session: Session; re
               {SIGNS[key] === '' ? null : <span className="mr-1 text-muted">{SIGNS[key]}</span>}
               {man(amount)}
             </dd>
-            {/* 足した元手の内訳は、短い説明より優先する（5.8） */}
-            {key === 'capital' && topUps > 0 ? <dd data-part="parts" className="text-[0.72rem] leading-[1.15] text-here">{t.parts(man(session.run.conditions.capital), man(topUps))}</dd> : <dd className="hint min-h-[1.05rem] truncate text-muted">{t.hints[key]}</dd>}
+            {/* 足した元手の内訳は、「前」の額や、短い説明より優先する（5.8） */}
+            {key === 'capital' && topUps > 0 ? (
+              <dd data-part="parts" className="text-[0.72rem] leading-[1.15] text-here">
+                {t.parts(man(session.run.conditions.capital), man(topUps))}
+              </dd>
+            ) : (
+              <dd data-part={earlier === null ? 'hint' : 'before'} className="hint min-h-[1.05rem] truncate text-muted">
+                {earlier === null ? t.hints[key] : `${text.versus.before} ${man(earlier[index]!.amount)}`}
+              </dd>
+            )}
           </div>
         ))}
         <div data-part="unit" className="self-center text-[0.72rem] text-muted">

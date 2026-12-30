@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Conditions, Loan, Session } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
-import { change, changeLoan, compare, createPlayer, experimentOf, keepBefore, open, pause, type Player, putLoan, recordOf, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
+import { change, changeLoan, compare, createPlayer, experimentOf, keepBefore, open, pause, type Player, putLoan, recordOf, refresh, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
 import { MAN } from './helpers';
 
 // 再生と操作（STP-01〜07、CMP-02、UI-10、設計書 5.4 の表）
@@ -86,6 +86,7 @@ const TABLE: readonly (readonly [name: string, operate: Operate, then: 'stops' |
   ['足りなくなる直前へ', toFirstShortage, 'stops', true],
   ['分かれ目へ', (p) => toDivergence(p, 'cash'), 'stops', true],
   ['選んである値を、もう一度選ぶ', (p) => all(p, setCost(conditionsOf(p).costRate), (q) => putLoan(q, false), (q) => compare(q, q.isComparing)), 'keeps', false],
+  ['「眺める」の出入り', refresh, 'stops', false],
   ['速さと単位', (p) => setUnit(setSpeed(p, 2), 'month'), 'keeps', false],
   ['いまいる記録へ移る', (p) => seek(p, p.session.position), 'stops', false],
   ['始まりの Step Back', (p) => (p.session.position === 0 ? stepBack(p) : p), 'keeps', false],

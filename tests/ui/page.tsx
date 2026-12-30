@@ -24,7 +24,10 @@ export function press(name: string, times = 1): void {
   }
 }
 /** 押せないわけ。読み上げでは、ボタンの説明になる。押せるなら `null` */
-export const whyOf = (name: string): string | null => (isOff(name) ? document.getElementById(button(name).getAttribute('aria-describedby')!)!.textContent : null);
+export const whyOf = (name: string): string | null => whyIn(button(name));
+export const whyIn = (element: HTMLElement): string | null => (element.getAttribute('aria-disabled') === 'true' ? document.getElementById(element.getAttribute('aria-describedby')!)!.textContent : null);
+/** 「比べる」の入り切り。値の欄にも、同じ名前のタブがある */
+export const comparing = (): HTMLElement => screen.getAllByRole('button', { name: '比べる' }).find((each) => each.closest('[role="group"]') === null)!;
 
 /** 選ぶボタンの組 */
 const group = (name: string): HTMLElement => screen.getByRole('group', { name });

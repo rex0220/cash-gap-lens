@@ -15,7 +15,7 @@ export interface Term {
 }
 
 /** いまの記録の、7 つの額と、動いた額（円） */
-export function termsAt({ run, position }: Session): readonly Term[] {
+export function termsAt({ run, position }: Pick<Session, 'run' | 'position'>): readonly Term[] {
   const [before, now] = [run.records[position - 1], run.records[position]!];
   return TERMS.map((key) => ({ key, amount: amountOf(now.state, key), change: amountOf(now.state, key) - (before ? amountOf(before.state, key) : 0) }));
 }

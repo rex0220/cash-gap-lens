@@ -1,7 +1,7 @@
 // 製品の画面の並びを、窓 39 通りで調べる（設計書 5.5・5.15）。見本を調べる check-layout.mjs から写して直した。
 // 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、
 //   node prototypes/phase1/check-screen.mjs [何組目] [組の数] [文字の大きさ %]
-// 場面ごとに 1 回だけ操作して、その状態のまま、見え方（大きく見る図と値の欄の、3 つの組。どの図とどの欄も 1 度は出る）と、窓の大きさを変える。求める値は、エンジンの記録から別に作る。
+// 場面ごとに 1 回だけ操作して、その状態のまま、見え方（大きく見る図と値の欄の組。どの図とどの欄も 1 度は出る）と、窓の大きさを変える。最後に、「眺める」の並びも調べる。求める値は、エンジンの記録から別に作る。
 // ONLY="1366x768 390x844" で、その窓だけを調べる。TOUCH=1 で、指で使う機械として開く。
 // 道具そのものを確かめるには、BREAK に、並びを崩す CSS を書く（例: BREAK='[data-part=outcome]{visibility:hidden}'）
 import { existsSync } from 'node:fs';
@@ -16,8 +16,26 @@ if (process.env.ONLY) { const only = process.env.ONLY.split(' '); SIZES.splice(0
 const [part = 0, parts = 1, percent = 100] = process.argv.slice(2).map(Number), url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/', M = 10_000;
 if (!(Number.isInteger(part) && part >= 0 && part < parts)) throw new Error(`何組目は、0 から ${parts - 1} まで`);
 
-const LOOKS = [['gap', 'tables'], ['flow', 'history'], ['gap', 'limit']];
-// 場面: 条件（標準と違う値）、進む先（月と取引の種類。'end' は終わり）、戻る数、範囲。番号では書かない。無ければ止まる
+const LOOKS = [['gap', 'tables'], ['flow', 'history'], ['gap', 'limit']], COMPARED = [['gap', 'versus'], ['flow', 'versus']];
+// 「比べる」の求める値。製品の「場所」と分かれ目を使わず、月と取引の順（要件の BIZ-01）だけで求める
+const ORDER = ['order', 'advance', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay'];
+const orderOf = ({ records }, i) => { const { month, kind, shortage } = records[i]; return kind === 'start' ? 0 : month * 100 + 10 * ORDER.indexOf(shortage ? shortage.payment : kind === 'top-up' ? records[i - 1].shortage.payment : kind) - (shortage ? 2 : kind === 'top-up' ? 1 : 0); };
+const profitOf = ({ sales, costOfSales }) => sales - costOfSales, signed = (yen) => (yen > 0 ? '+' : '') + man(yen);
+function versusOf(theirs, mine, position, reached, shown, ahead) {
+  const [run, before] = [createRun(mine), createRun(theirs)], next = (i) => (i + 1 < run.records.length ? orderOf(run, i + 1) : Infinity), stop = before.firstShortage, stopAt = stop === null ? Infinity : orderOf(before, stop);
+  const matched = before.records.filter((_, i) => orderOf(before, i) < Math.min(next(position), stopAt)).at(-1), a = matched.state.balances, b = run.records[position].state.balances;
+  const splits = [profitOf, (x) => x.cash].map((valueOf) => { const end = Math.min(stopAt, run.firstShortage === null ? Infinity : orderOf(run, run.firstShortage)), at = (r, key) => r.records.filter((_, i) => orderOf(r, i) <= key).at(-1); return [...new Set([run, before].flatMap((r) => r.records.map((_, i) => orderOf(r, i))))].sort((x, y) => x - y).find((key) => key < end && valueOf(at(run, key).state.balances) !== valueOf(at(before, key).state.balances)); });
+  const loanOf = (l) => (l ? `${man(l.amount)}（${l.borrowMonth} か月目に借り、${l.repayMonth} か月目に返す）` : '無し'), lags = ['当月末', '翌月末', '翌々月末'], written = { growth: man, capital: man, costRate: (x) => `${x}%`, advanceRate: (x) => `${x}%`, receiptLag: (x) => lags[x], paymentLag: (x) => lags[x], loan: loanOf };
+  const ends = [before, run].map((r) => (r.firstShortage === null ? man(Math.min(...Array.from({ length: 36 }, (_, m) => r.records.filter((x) => x.month === m + 1).at(-1).state.balances.cash))) : `${man(r.records[r.firstShortage].shortage.short)} 足りない`));
+  return {
+    amounts: [a.cash, a.capital, profitOf(a), a.receivable, a.payable, a.advances, a.loan].map((yen) => `前 ${man(yen)}`),
+    table: [...[[a.cash, b.cash], [profitOf(a), profitOf(b)], [a.receivable, b.receivable]].map(([x, y]) => [man(x), man(y), signed(y - x)]), [...ends, '']],
+    differences: Object.keys(written).filter((k) => written[k](theirs[k]) !== written[k](mine[k])).map((k) => `${written[k](theirs[k])} → ${written[k](mine[k])}`),
+    stopped: stopAt < next(position), hasStop: stop !== null, ring: stop !== null && before.records[stop].month <= shown && (ahead || stopAt < next(reached)),
+    hasSplits: splits.map((key) => key !== undefined), drawn: splits.map((key) => key !== undefined && key < next(reached) && Math.floor(key / 100) <= shown),
+  };
+}
+// 場面: 条件（標準と違う値）、進む先（月と取引の種類。'end' は終わり）、戻る数、範囲、比べる相手（before。省くと比べない）。番号では書かない。無ければ止まる
 const G = 30 * M, loan = (amount, borrowMonth, repayMonth) => ({ amount: amount * M, borrowMonth, repayMonth });
 const SCENES = [
   ['始まり', { growth: G }, [0, 'start']], ['直前', { growth: G }, [3, 'receive']], ['不足', { growth: G }, [3, 'shortage']], ['足した', { growth: G }, [3, 'top-up']],
@@ -28,7 +46,14 @@ const SCENES = [
   ['いちばん大きい数', { capital: 1000 * M, growth: 50 * M, costRate: 95, advanceRate: 50, paymentLag: 1, loan: loan(300, 1, 36) }, [36, 'deliver'], { span: 12 }],
   ['すぐ不足', { capital: 0, costRate: 95 }, [1, 'shortage']], ['返せない', { growth: G, costRate: 87, loan: loan(300, 2, 5) }, [5, 'shortage']],
   ['足した額が多い', { capital: 163 * M, growth: 50 * M, costRate: 95 }, 'end', { span: 36 }], ['先を見せない', { growth: G }, [2, 'deliver'], { ahead: false }],
-].map(([name, more, to, { back = 0, span = 6, ahead = true } = {}]) => {
+  ['「前」が無い', {}, [2, 'deliver'], { looks: COMPARED }], ['比べていない', { growth: G }, [3, 'shortage'], { looks: COMPARED }],
+  ['比べる: 始まり', { growth: G }, [0, 'start'], { before: {} }], ['比べる: 不足', { growth: G }, [3, 'shortage'], { before: {} }], ['比べる: 足した', { growth: G }, [3, 'top-up'], { before: {} }],
+  ['比べる: 同じ条件で不足', { growth: G }, [3, 'shortage'], { before: { growth: G } }], ['比べる: 原価が 1% 違う不足', { growth: G, costRate: 81 }, [3, 'shortage'], { before: { growth: G } }],
+  ['比べる:「前」が止まった', { growth: G, receiptLag: 1 }, [4, 'deliver'], { before: { growth: G } }], ['比べる: 36 か月', { growth: G, receiptLag: 1 }, 'end', { span: 36, before: { growth: G } }],
+  ['比べる:「前」だけの分かれ目', { growth: G, paymentLag: 1 }, [1, 'deliver'], { before: { growth: G } }], ['比べる: 返した', { growth: G, loan: loan(100, 3, 12) }, [12, 'repay'], { span: 12, before: { growth: G } }],
+  ['比べる: 全部違う', { capital: 1000 * M, growth: 50 * M, costRate: 95, receiptLag: 0, advanceRate: 50, paymentLag: 1, loan: loan(300, 1, 36) }, [36, 'deliver'], { span: 12, back: 60, before: { capital: 999 * M, growth: 49 * M, costRate: 94, receiptLag: 2, loan: loan(299, 2, 35) } }],
+  ['比べる: 足した額が多い', { capital: 163 * M, growth: 50 * M, costRate: 95 }, 'end', { span: 36, before: { capital: 0, costRate: 95 } }], ['比べる: 先を見せない', { growth: G, receiptLag: 1 }, [2, 'deliver'], { ahead: false, before: { growth: G } }],
+].map(([name, more, to, { back = 0, span = 6, ahead = true, before, looks = before ? COMPARED : LOOKS } = {}]) => {
   const conditions = { ...STANDARD, ...more }, { records } = createRun(conditions), reached = to === 'end' ? records.length - 1 : records.findIndex((r) => r.month === to[0] && r.kind === to[1]);
   if (reached < 0) throw new Error(`場面が無い: ${name}`);
   const position = reached - back, now = records[position], shown = [6, 12, 24, 36].find((n) => n >= Math.max(span, now.month)), next = records.findIndex((r, i) => i >= reached && r.kind === 'shortage');
@@ -37,7 +62,8 @@ const SCENES = [
   const limit = growthLimit(conditions), written = limit.kind === 'limit' ? T.outcome.limit.limit(man(limit.growth)) : T.outcome.limit[limit.kind]();
   const { balances, topUps } = now.state, profit = balances.sales - balances.costOfSales;
   const marks = records.filter((r, i) => r.kind === 'shortage' && r.month <= shown && (i <= reached || (ahead && i === next))).length;
-  return { name, conditions, moves: records.slice(1, reached + 1).map((r) => (r.kind === 'top-up' ? 'topUp' : 'step')), back, span, ahead, marks, deals, rows: reached + 1, here: [T.month(now.month), T.kinds[now.kind], man(now.amount), man(now.state.balances.cash)], written,
+  const versus = before === undefined ? null : versusOf({ ...STANDARD, ...before }, conditions, position, reached, shown, ahead);
+  return { name, conditions, looks, before: versus && { ...STANDARD, ...before }, versus, moves: records.slice(1, reached + 1).map((r) => (r.kind === 'top-up' ? 'topUp' : 'step')), back, span, ahead, marks, deals, rows: reached + 1, here: [T.month(now.month), T.kinds[now.kind], man(now.amount), man(now.state.balances.cash)], written,
     heading: T.at(now.month, now.kind), clock: T.controls.clock(now.month), whatIf: topUps ? T.controls.whatIf(man(topUps)) : null, partsText: topUps ? T.equation.parts(man(conditions.capital), man(topUps)) : null,
     amounts: [balances.cash, balances.capital, profit, balances.receivable, balances.payable, balances.advances, balances.loan].map(man), short: now.shortage && man(now.shortage.short), hasLoan: conditions.loan !== null };
 });
@@ -51,12 +77,15 @@ const TOOLS = `window.tools = (() => {
   const set = (e, value) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, String(value)); e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
   return { T, wait, drawn, all, one, button, group, knob, press, pick, set };
 })()`;
-const setup = ({ conditions: c, moves, back, span, ahead }) => `(async () => {
+const setup = ({ conditions, before, moves, back, span, ahead }) => `(async () => {
   const { T, wait, all, one, button, group, knob, press, pick, set } = tools, t = T.conditions;
   set(one('header select'), 'flat-1'); await wait(0);
-  for (const [k, v] of ${JSON.stringify(['capital', 'growth', 'costRate', 'advanceRate'].map((k) => [k, c[k]]))}) { set(knob(k), v); await wait(0); }
-  pick(t.receiptLag, ${c.receiptLag}); await wait(0); pick(t.paymentLag, ${c.paymentLag}); await wait(0);
-  for (const [k, v] of ${JSON.stringify(Object.entries(c.loan ?? {}))}) { pick(t.loan, 1); await wait(0); set(knob(k), v); await wait(0); }
+  for (const [c, isLast] of ${JSON.stringify(before ? [[before, false], [conditions, true]] : [[conditions, true]])}) {
+    for (const k of ['capital', 'growth', 'costRate', 'advanceRate']) { set(knob(k), c[k]); await wait(0); }
+    pick(t.receiptLag, c.receiptLag); await wait(0); pick(t.paymentLag, c.paymentLag); await wait(0); pick(t.loan, c.loan ? 1 : 0); await wait(0);
+    for (const [k, v] of Object.entries(c.loan ?? {})) { set(knob(k), v); await wait(0); }
+    if (!isLast) { pick(T.values.title, 1); await wait(0); press(button(T.versus.keep), '「前」にする'); await wait(0); }
+  }
   pick(T.controls.unit, 0); await wait(0);
   for (const move of ${JSON.stringify(moves)}) { press(move === 'step' ? button(T.controls.step) : one('.story button'), move); await null; }
   await wait(0); for (let i = 0; i < ${back}; i += 1) { press(button(T.controls.stepBack), '戻る'); await null; } await wait(0);
@@ -86,7 +115,7 @@ const probe = (scene, [figure, tab]) => `(async () => {
   for (const s of all('.stage svg')) { const r = box(s), texts = all('text', s), boxes = texts.map(box), size = s.closest('.mini') ? '小さい図' : '図'; boxes.forEach((b, k) => { if (b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 2) add(size + 'の文字がはみ出す ' + texts[k].textContent); boxes.slice(k + 1).forEach((c, j) => { if (hit(b, c, 2.5)) add(size + 'の文字が重なる ' + texts[k].textContent + ' × ' + texts[k + 1 + j].textContent); }); }); for (const e of all('circle', s)) { const b = box(e); if (b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom) add(size + 'の丸がはみ出す'); } }
   // (2) 要る操作に、本当に触れるか
   const touch = (e, what) => { if (!e) return add('操作が無い ' + what); e.scrollIntoView({ block: 'nearest' }); const b = box(e); if (b.width < 8 || b.height < 8 || b.left < -1 || b.right > innerWidth + 1) return add('見えない ' + what); const on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); if (!on || !(e === on || e.contains(on))) add('触れない ' + what + '（' + (on?.className?.baseVal ?? on?.className ?? '') + '）'); if (coarse && !big && (innerWidth < 768 || innerHeight < 544) && e.type !== 'range' && (b.width < 24 || b.height < 24)) add('指の的が小さい ' + what + ' ' + Math.round(b.width) + '×' + Math.round(b.height)); };
-  const c = T.controls, k = T.conditions, main = [['実験', one('header select')], ['Run', button(c.run)], ['Step Back', button(c.stepBack)], ['Step', button(c.step)], ['単位', group(c.unit).lastChild], ['伸び', knob('growth')], ['入金', group(k.receiptLag).lastChild], ['図を選ぶ', group(T.chooseFigure).lastChild], ['値の欄を選ぶ', group(T.values.title).lastChild], ...(figure === 'gap' ? [['先も見せる', button(T.gap.ahead)], ['範囲', group(T.gap.span + '（' + T.gap.months + '）').lastChild]] : []), ...all('[data-part=row]').filter((e) => e.checkVisibility()).map((e) => ['流れの行 ' + e.getAttribute('aria-label'), e]), ...(tab === 'history' ? [['履歴のいまの行', one('.history [aria-current] button')]] : [])], more = [['速さ', group(c.speedIs).lastChild], ['Reset', button(c.reset)], ['直前へ', button(c.toShortage)], ...['history', 'capital', 'costRate', 'advanceRate', ...(want.hasLoan ? ['amount', 'borrowMonth', 'repayMonth'] : [])].map((n) => [n, knob(n)]), ['支払い', group(k.paymentLag).lastChild], ['借入', group(k.loan).lastChild]];
+  const c = T.controls, k = T.conditions, main = [['実験', one('header select')], ['Run', button(c.run)], ['Step Back', button(c.stepBack)], ['Step', button(c.step)], ['単位', group(c.unit).lastChild], ['伸び', knob('growth')], ['入金', group(k.receiptLag).lastChild], ['図を選ぶ', group(T.chooseFigure).lastChild], ['値の欄を選ぶ', group(T.values.title).lastChild], ...(figure === 'gap' ? [['先も見せる', button(T.gap.ahead)], ['範囲', group(T.gap.span + '（' + T.gap.months + '）').lastChild]] : []), ...all('[data-part=row]').filter((e) => e.checkVisibility()).map((e) => ['流れの行 ' + e.getAttribute('aria-label'), e]), ...(tab === 'history' ? [['履歴のいまの行', one('.history [aria-current] button')]] : []), ['眺める', button(T.gaze.open)], ['比べる', button(T.versus.title)], ...(tab === 'versus' ? [['「前」にする', button(T.versus.keep)], ...(want.versus ? ['profit', 'cash'].filter((_, i) => want.versus.hasSplits[i]).map((what) => [what + ' の分かれ目へ', button(T.versus.toSplit[what])]) : [])] : [])], more = [['速さ', group(c.speedIs).lastChild], ['Reset', button(c.reset)], ['直前へ', button(c.toShortage)], ...['history', 'capital', 'costRate', 'advanceRate', ...(want.hasLoan ? ['amount', 'borrowMonth', 'repayMonth'] : [])].map((n) => [n, knob(n)]), ['支払い', group(k.paymentLag).lastChild], ['借入', group(k.loan).lastChild]];
   for (const [n, e] of [...main, ...(wide ? more : [])]) touch(e, n); if (want.short) touch(one('.story button'), '元手に足す');
   if (!wide) { if (more.some(([, e]) => box(e).width > 0)) add('畳むはずの操作が出ている'); button(c.more).click(); await drawn(); for (const [n, e] of more) touch(e, '開いて ' + n); over('開くと横にはみ出す'); if (one('.controls').scrollWidth > one('.controls').clientWidth + 1) add('開くと中身がはみ出す'); button(c.more).click(); await drawn(); }
   scrollTo(0, 0); for (const e of all('.scroll-pane')) e.scrollTop = 0;
@@ -104,6 +133,16 @@ const probe = (scene, [figure, tab]) => `(async () => {
     if (tab === 'history') { const now = one('.history [aria-current]'); if (rows.length !== want.rows) add('履歴の行の数が違う ' + rows.length); if (want.here.some((v, i) => now.children[i].textContent !== v)) add('いまの行が違う ' + now.textContent); shown(where + '単位', one('.history thead th'), T.unit); } }
   // 取引の流れの、行と額
   for (const q of [figure === 'flow' ? '.figure' : wide ? '.mini' : null].filter(Boolean)) { const rows = all(q + ' [data-part=deal]'), say = q === '.mini' ? '小さい流れ' : '流れ'; if (rows.map((e) => e.dataset.deal).join() !== want.deals.map((d) => d.deal).join()) add(say + 'の行が違う'); const amounts = all(q + ' [data-part=amount]').map((e) => e.textContent).join(); if (amounts ? amounts !== want.deals.flatMap((d) => d.amounts).join() : q === '.figure' && !big && want.deals.length > 0) add(say + 'の額が違う ' + amounts); if (all(q + ' [data-part=row]').length !== want.deals.filter((d) => d.canGo).length) add(say + 'のボタンの数が違う'); if ((want.deals.length === 0) !== one(q).textContent.includes(T.flow.none)) add(say + 'の、行が無いときの文が違う'); }
+  // 比べる（UI-05、CMP-01〜06）。「前」の額・表・違う条件・分かれ目。比べていなければ、どこにも無い
+  { const v = want.versus, hints = all('.term [data-part=before]'), note = one('.figure-note'), said = one('[data-part=differences]'), kept = hints.filter((e) => want.partsText === null || !e.closest('.term').querySelector('[data-part=parts]')), marks = (q) => all(q).length;
+    if (button(T.versus.title).getAttribute('aria-pressed') !== String(v !== null)) add('「比べる」のボタンの入り切りが違う');
+    if (!v) { if (hints.length + marks('[data-part^=before], [data-part^=split], [data-part=label-stopped]') > 0 || said || /前 [0-9]|点線/.test(document.body.textContent)) add('比べていないのに、「前」がある'); if (tab === 'versus' && all('.values table').length > 0) add('比べていないのに、比べる表がある'); }
+    else { const amounts = want.partsText ? v.amounts.filter((_, i) => i !== 1) : v.amounts; if (hints.map((e) => e.textContent).join() !== amounts.join()) add('式の欄の「前」の額が違う ' + hints.map((e) => e.textContent).join()); hints.forEach((e, i) => shown('「前」の額 ' + i, e, amounts[i]));
+      const parts = said?.textContent ?? ''; if (v.differences.length === 0 ? !parts.includes(T.versus.same) : v.differences.some((each) => !parts.includes(each))) add('違う条件が違う ' + parts); if (parts.includes(T.versus.many) !== v.differences.length > 1) add('「決められない」の有無が違う'); if (parts.includes('丸の付いた') !== (figure === 'gap' && v.hasStop)) add('丸の付いた ✕ の説明の有無が違う'); if (said && Math.min(note.clientHeight, innerHeight * 0.9) < box(said).height) { if (note.scrollHeight > note.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(note).overflowY)) add('違う条件が切れる'); } else shown('違う条件', said, undefined, true); scrollTo(0, 0); note.scrollTop = 0;
+      const rows = all('.values tbody tr').map((r) => [...r.children].slice(1).map((e) => e.textContent)); v.table.forEach((r, i) => { if (r.join() !== rows[i]?.join()) add('比べる表が違う ' + rows[i]?.join()); }); shown('比べる表の単位', one('.sheet thead th'), T.unit); const pane = one('.values .scroll-pane'); if (pane.textContent.includes('不足して止まった') !== v.stopped) add('「前」が止まった知らせの有無が違う'); scrollTo(0, 0);
+      const root = figure === 'gap' ? '.figure' : '.mini'; if (wide || figure === 'gap') { const stage = box(one(root + ' .stage')), rings = all(root + ' [data-part=before-shortage] circle').map(box), others = all(root + ' :is([data-part=cross], text, [data-part=split-cash], [data-part=split-profit])').map((e) => [e, box(e)]); if (rings.length !== Number(v.ring)) add('丸付きの ✕ の数が違う ' + rings.length); for (const r of rings) { if (r.left < stage.left || r.right > stage.right || r.top < stage.top || r.bottom > stage.bottom) add('丸付きの ✕ がはみ出す'); for (const [e, b] of others) if (hit(r, b, root === '.mini' ? 4 : 2)) add('丸付きの ✕ が重なる ' + root + ' ' + (e.dataset.part ?? e.textContent)); }
+        if (!all(root + ' [data-part=before] path').every((e) => getComputedStyle(e).strokeDasharray !== 'none' && getComputedStyle(e).fill === 'none') || marks(root + ' [data-part=before]') !== 1) add('「前」の線が、点線でない'); }
+      if (figure === 'gap') { const names = ['profit', 'cash'].filter((_, i) => v.drawn[i]), buttons = all('.figure [data-part=split]'); if (names.some((n) => marks('.figure [data-part=split-' + n + ']') !== 1) || buttons.length !== names.length) add('◇ の数が違う ' + buttons.length); buttons.forEach((e) => { const b = box(e), on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); if (innerHeight > b.bottom && !(on?.dataset.part === 'split')) add('◇ に触れない'); if (b.width < 24 || b.height < 24) add('◇ の的が小さい'); }); all('.figure .stage text').map((e) => [e, box(e)]).forEach(([e, t]) => { if (all('.figure [data-part=split-cash], .figure [data-part=split-profit]').some((d) => hit(box(d), t, 3))) add('◇ に字がかかる ' + e.textContent); }); } } }
   // (4) 不足の ✕ の数と、字に隠れないか。小さい図では、数だけ
   scrollTo(0, 0); if (wide || figure === 'gap') { const root = figure === 'gap' ? '.figure' : '.mini', stage = box(one(root + ' .stage')), marks = all(root + ' [data-part=cross]').map(box), texts = all(root + ' .stage text').map(box); if (marks.length !== want.marks) add('不足の ✕ の数が違う ' + marks.length + '（' + want.marks + '）'); for (const m of marks) { if (m.left < stage.left || m.right > stage.right || m.top < stage.top || m.bottom > stage.bottom) add('不足の ✕ がはみ出す'); if (texts.some((t) => hit(m, t, 3))) add('不足の ✕ に字がかかる'); } }
   // 押せないわけが、窓の横からはみ出さない
@@ -117,11 +156,29 @@ if (process.env.BREAK) await page.run(`document.head.append(Object.assign(docume
 for (const [index, scene] of SCENES.entries()) {
   if (index % parts !== part) continue;
   await page.size(1440, 900); await page.run(setup(scene));
-  for (const look of LOOKS) { await page.run(show(look)); for (const [width, height] of SIZES) {
+  for (const look of scene.looks) { await page.run(show(look)); for (const [width, height] of SIZES) {
     await page.size(width, height); const { out, ...measured } = await page.run(probe(scene, look)); total += 1;
-    if (index === 0 && look === LOOKS[0]) sizes.set(`${width}×${height}`, measured);
+    if (index === part && look === scene.looks[0]) sizes.set(`${width}×${height}`, measured);
     for (const what of out) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${scene.name} ${look.join('・')}`]);
   } }
+}
+// 眺める（設計書 5.11）。時計を預かって、7 つの実験の、始まりと、いちばん長くとどまる所まで進める
+const GAZE = `(async () => { const { T, drawn, all, one } = tools, out = [], add = (what) => out.push('眺める: ' + what), box = (e) => e.getBoundingClientRect(), hit = (a, b, m) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
+  await drawn(); const d = one('dialog'), r = box(d), svg = one('dialog svg[width]'), stage = svg && box(svg); if (r.left !== 0 || r.top !== 0 || r.width !== innerWidth || r.height !== innerHeight) add('窓いっぱいでない'); if (!svg) { add('図が無い'); return out; }
+  for (const e of [d, one('.gaze')]) if (e.scrollWidth > e.clientWidth || (${percent === 100} && e.scrollHeight > e.clientHeight)) add('はみ出す ' + (e.scrollWidth - e.clientWidth) + '・' + (e.scrollHeight - e.clientHeight)); if (stage.height < 110) add('図が小さすぎる ' + Math.round(stage.height));
+  const parts = ['gaze-name', 'gaze-at', 'gaze-look', 'legend'].map((n) => [n, one('dialog [data-part=' + n + ']')]); for (const [n, e] of parts) { const b = box(e); if (b.height < 8 || b.left < 0 || b.right > innerWidth || b.top < 0 || (${percent === 100} && b.bottom > innerHeight) || e.scrollWidth > e.clientWidth + 1) add('文がはみ出す ' + n); } parts.forEach(([n, a], i) => { for (const [m, b] of [...parts.slice(i + 1), ['図', svg]]) if (hit(box(a), box(b), 1)) add('重なる ' + n + ' × ' + m); });
+  const texts = all('dialog svg text').map((e) => [e.textContent, box(e)]); texts.forEach(([t, a], i) => { if (a.left < stage.left - 1 || a.right > stage.right + 1 || a.top < stage.top - 1 || a.bottom > stage.bottom + 2) add('字がはみ出す ' + t); for (const [u, b] of texts.slice(i + 1)) if (hit(a, b, 2.5)) add('字が重なる ' + t + ' × ' + u); }); for (const c of all('dialog [data-part=cross]').map(box)) if (texts.some(([, t]) => hit(c, t, 3))) add('✕ に字がかかる');
+  if (!one('dialog [data-part=label-cash]')) add('現金の字が無い'); d.dispatchEvent(new PointerEvent('pointermove', { bubbles: true })); await drawn(); const back = all('dialog button').find((b) => b.textContent === T.gaze.back), b = box(back), on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); if (on !== back || b.left < 0 || b.right > innerWidth || b.height < 24) add('「戻る」に触れない');
+  return out; })()`;
+if (part === parts - 1) {
+  await page.size(1440, 900); await page.run(`(async () => { const { T, wait, button, press } = tools, real = setInterval; window.setInterval = (f, ms) => { window.beat = f; return real(() => {}, 1e8); }; press(button(T.gaze.open), '眺める'); await wait(0); })()`);
+  const seen = []; let before = null;
+  for (let count = 0; count < 120; count += 1) { // 7 つの実験の始まりと終わり
+    const now = await page.run(`(() => { const say = (n) => document.querySelector('dialog [data-part=' + n + ']').textContent; return [say('gaze-name'), say('gaze-at')]; })()`);
+    if (before === null || now[0] !== before[0] || (now.join() === before.join() && seen.at(-1) !== now.join())) { if (seen.includes(now.join())) break; seen.push(now.join()); for (const [width, height] of SIZES) { await page.size(width, height); total += 1; for (const what of await page.run(GAZE)) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${now.join('・')}`]); } }
+    before = now; await page.run(`(async () => { beat(); await tools.wait(0); })()`);
+  }
+  if (seen.length !== 14) found.set('眺める: 場面の数が違う', [seen.join(' | ')]);
 }
 if (process.env.SIZES_TOO) for (const [size, measured] of sizes) console.log(size, JSON.stringify(measured));
 for (const [what, where] of found) console.log(`${what}: ${where.length} 例 ${where.slice(0, 4).join(' | ')}`);

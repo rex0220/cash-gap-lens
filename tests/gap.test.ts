@@ -13,7 +13,7 @@ import { company, ENDS, MAN, profitOf } from './helpers';
 const GROWING = company({ growth: 30 * MAN });
 const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
 const at = (conditions: Conditions, position: number, reached = position): Session => openSession(conditions, null, { position, reached });
-const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, { ...FIRST_VIEW, ...view }, size, TEXT.gap);
+const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, null, { ...FIRST_VIEW, ...view }, size, TEXT.gap);
 const positionOf = (conditions: Conditions, month: number, kind: string): number => {
   const found = createRun(conditions).records.findIndex((record) => record.month === month && record.kind === kind);
   if (found < 0) throw new Error(`記録がない: ${month} ${kind}`);

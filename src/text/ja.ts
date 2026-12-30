@@ -43,6 +43,8 @@ export const ja = {
   kinds,
   /** いる所の言い方。解説の題、履歴の読み上げ */
   at: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目・${kinds[kind]}`),
+  /** 文の途中に書く、取引の言い方 */
+  in: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目の${kinds[kind]}`),
   /** まだ作っていない欄 */
   pending: '準備中',
 
@@ -87,6 +89,8 @@ export const ja = {
     lags: ['当月末', '翌月末', '翌々月末'] as readonly string[],
     noLoan: '無し',
     hasLoan: 'あり',
+    /** 借入の全部を、1 つに書く */
+    wholeLoan: (amount: string, borrowMonth: string, repayMonth: string): string => `${amount}（${borrowMonth}に借り、${repayMonth}に返す）`,
     money: (written: string): string => `${written} 万円`,
   },
 
@@ -118,8 +122,10 @@ export const ja = {
     cash: '現金',
     gap: 'すき間',
     short: (short: string): string => `${short} 足りない`,
+    /** 「前」が不足して止まった所 */
+    stopped: '前: ここで不足',
     /** 読み上げの名前 */
-    name: (equity: string, cash: string, gap: string, short: string | null): string => `すき間の図。元手＋利益 ${equity} 万円、現金 ${cash} 万円、すき間 ${gap} 万円${short === null ? '' : `。支払いに ${short} 万円足りない`}`,
+    name: (equity: string, cash: string, gap: string, short: string | null, isComparing: boolean): string => `すき間の図。元手＋利益 ${equity} 万円、現金 ${cash} 万円、すき間 ${gap} 万円${short === null ? '' : `。支払いに ${short} 万円足りない`}${isComparing ? '。「前」の 2 本の線を、点線で重ねている' : ''}`,
     now: (gap: string, equity: string, cash: string): string => `すき間 ${gap}（元手＋利益 ${equity} − 現金 ${cash}）。`,
     note: '0 より下は、いま買掛金などをすべて返すとしたら足りない分。実際に支払えない所には ✕ が付く。',
     /** 支払いが翌月末のとき（EXP-01）。入金が翌月末・翌々月末の条件と、当月末の条件 */
@@ -141,7 +147,7 @@ export const ja = {
 
   values: {
     title: '値の欄',
-    tabs: { tables: '3 つの表', history: '履歴', limit: '結末と上限' },
+    tabs: { tables: '3 つの表', versus: '比べる', history: '履歴', limit: '結末と上限' },
     thisMonth: 'この月',
     total: '累計',
     sum: '合計',
@@ -158,6 +164,59 @@ export const ja = {
       more: (capital: string, exact: string | null): string => `初めの元手が ${capital} あれば、36 か月、足りる${exact === null ? '' : `（ちょうどの額は ${exact}）`}。`,
       tooMuch: (capital: string, max: string, exact: string | null): string => `36 か月、足りるには、初めの元手が ${capital} 要る${exact === null ? '' : `（ちょうどの額は ${exact}）`}。この画面で選べる ${max} より多い。`,
     },
+  },
+
+  /** 比べる（UI-05、CMP-01〜06） */
+  versus: {
+    title: '比べる',
+    name: '「前」と「後」の、同じ所の額と、36 か月の結果',
+    before: '前',
+    after: '後',
+    difference: '差',
+    rows: { cash: '現金', profit: '利益の累計', receivable: '売掛金' },
+    lowest: '最少の現金',
+    limit: '伸びの上限',
+    short: (short: string): string => `${short} 足りない`,
+    limits: { 'short-at-zero': '0 でも不足する', 'none-in-range': '50 まで不足しない' },
+    toSplit: { profit: '利益の分かれ目へ', cash: '現金の分かれ目へ' },
+    splitAt: (place: string, before: string, after: string): string => `${place}（前 ${before}、後 ${after}）`,
+    noSplit: {
+      profit: (isCut: boolean): string => `利益は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
+      cash: (isCut: boolean): string => `現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
+    },
+    stoppedAt: (month: number, payment: Payment): string => `「前」は、${month} か月目の${kinds[payment]}で不足して止まった。上の「前」は、その手前の額。`,
+    topUps: (added: string): string => `「後」は、足した元手 ${added} を含む。`,
+    noBefore: '「前」がまだ無い。条件を変えると、変える前が「前」になる。',
+    off: '比べていない。「前」は残っている。',
+    turnOn: '「比べる」を入れる',
+    keep: 'いまの条件を「前」にする',
+    /** 図の下の説明 */
+    lines: (hasShortage: boolean): string => `点線は「前」${hasShortage ? '、丸の付いた ✕ は「前」の不足' : ''}。`,
+    different: '「前」と違う条件は、',
+    same: '無い（同じ条件）',
+    stop: '。',
+    many: '違いが 2 つ以上あるので、どちらの条件のせいかは、この比べだけでは決められない。',
+  },
+
+  /** 眺める（UI-11） */
+  gaze: {
+    title: '眺める',
+    open: '⛶ 眺める',
+    note: '窓いっぱいのすき間の図で、7 つの実験が順に進む。',
+    back: '戻る（Esc）',
+    within: '12 か月目までの紹介',
+    end: (month: number): string => (month === 0 ? kinds.start : `${month} か月目の終わり`),
+    short: (month: number, payment: Payment, short: string): string => `${month} か月目の${kinds[payment]}で ${short} 足りない`,
+    /** その実験で見る所 */
+    looks: {
+      'flat-1': '売上が毎月同じ。すき間は 2 か月目から広がらず、現金は増えていく。',
+      'growing-1': '売上が毎月伸びる。点線の「前」より利益は多いのに、現金が先に足りなくなる。',
+      'limit-1': '足りる中で、いちばん速い伸び。すき間は広がり続け、現金は 0 まで減ってから増える。',
+      'early-receipt-1': '同じ伸びで、代金が 1 か月早く入る。すき間が小さく、足りなくならない。',
+      'advance-1': '同じ伸びで、注文のときに代金の 30% を受け取る。その分、すき間が小さい。',
+      'late-payment-1': '同じ伸びで、支払いを 1 か月待ってもらう。小さくなったすき間の分は、取引先へ移っただけ。',
+      'loan-1': '同じ伸びで、3 か月目に借り、12 か月目に返す。借りている間だけ、すき間を借入金が埋める。',
+    } satisfies Record<ExperimentId, string>,
   },
 
   equation: {

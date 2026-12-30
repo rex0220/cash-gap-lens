@@ -89,6 +89,40 @@
   font-size: 0.72rem;
 }
 
+/* 眺める。上に、実験の名前と見る所。残りの全部が図。文字を大きくした狭い窓では、図をつぶさず、縦に送る */
+.gaze {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem;
+}
+.gaze-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 7rem;
+  flex: 1;
+}
+.gaze-look {
+  min-height: 1.5em;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+/* 低い窓では、文を詰めて、図の高さを残す */
+@media (max-height: 22rem) {
+  .gaze {
+    gap: 0.15rem;
+    padding-block: max(0.3rem, env(safe-area-inset-top)) 0.3rem;
+  }
+  .gaze-look {
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+  .gaze-note {
+    display: none;
+  }
+}
+
 /* 値の欄の表。1 行目の見出しは、欄の上に留める。中を送っても、単位が見える */
 .sheet {
   width: 100%;
@@ -179,23 +213,29 @@
     height: max(9rem, 60vw);
     flex: none;
   }
-  /* 履歴の 1 件を 2 段にする。上に月と取引、下に 3 つの数 */
-  .history,
-  .history :is(thead, tbody) {
+  /* 履歴の 1 件と、「比べる」の 1 行を、2 段にする。履歴は、上に月と取引、下に 3 つの数。「比べる」は、上に項目の名前と差、下に「前」と「後」 */
+  .is-stacked,
+  .is-stacked :is(thead, tbody) {
     display: block;
   }
-  .history thead {
+  .is-stacked thead {
     position: sticky;
     z-index: 1;
     top: 0;
   }
-  .history tr {
+  .is-stacked tr {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-bottom: 1px solid var(--color-line);
   }
-  .history :is(th, td) {
+  .is-stacked :is(th, td) {
     border-bottom: 0;
+  }
+  .versus tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .versus :is(th, td):last-child {
+    grid-area: 1 / 2;
   }
   .history :is(th, td):nth-child(2) {
     grid-column: 2 / 4;

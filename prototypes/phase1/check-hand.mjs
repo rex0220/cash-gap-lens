@@ -1,7 +1,7 @@
 // 製品の画面を、本物のマウス・指・キーボードの入力で確かめ、描き替えの時間を測る（設計書 5.4・5.14・5.15、AD-21）。並びは check-screen.mjs で調べる
-// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | time]。hand と keys は並べて動かせる。time は、ほかに何も動かさずに測る
+// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | gaze | time]。time のほかは、並べて動かせる。time は、ほかに何も動かさずに測る
 import { launch } from './chrome.mjs';
-const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'time'].includes(what)) throw new Error(`hand・keys・time のどれか: ${what}`);
+const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'gaze', 'time'].includes(what)) throw new Error(`hand・keys・gaze・time のどれか: ${what}`);
 const page = await launch(), out = {}; await page.size(1440, 900);
 // 画面なしの Chrome は、窓が選ばれていない扱いで、フォーカスの知らせが出ない。選ばれていることにする
 const inWindow = (enabled) => page.send('Emulation.setFocusEmulationEnabled', { enabled }); await inWindow(true);
@@ -16,7 +16,7 @@ const fresh = async () => { await page.open(process.env.URL_OF_PAGE ?? 'http://1
 })()`); };
 const placeOf = (k) => page.run(`(() => { const e = knob('${k}'), r = e.getBoundingClientRect(), at = (e.value - e.min) / (e.max - e.min); return { x: r.left + 8 + (r.width - 16) * at, y: r.top + r.height / 2 }; })()`);
 const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }), touch = (type, x, y) => page.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-const KEYS = { Tab: 9, ' ': 32, Enter: 13, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }, key = async (name) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: KEYS[name], ...(type === 'keyDown' && { ' ': { text: ' ' }, Enter: { text: '\r' } }[name]) }); };
+const KEYS = { Tab: 9, Escape: 27, ' ': 32, Enter: 13, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }, key = async (name) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: KEYS[name], ...(type === 'keyDown' && { ' ': { text: ' ' }, Enter: { text: '\r' } }[name]) }); };
 
 if (what === 'hand') {
 // 押さえたままのつまみ: 実験を選んだ後に、古いつまみから入力が届かない。離して押し直すと、動く
@@ -43,6 +43,10 @@ await fresh(); await page.run(`(async () => { ${toShort} })()`); out['マウス�
 // 履歴を出して進めても、送るのは欄の中だけで、ページは動かない。いまの行は、見えている
 for (const [w, h] of [[1440, 900], [390, 844]]) { await page.size(w, h); await fresh(); out[`履歴を出して 60 件進める ${w}×${h}: ページの送り（前・後）、欄の送り、いまの行が見えるか`] = await page.run(`(async () => { await open_('flat-1'); await press('履歴'); document.querySelector('.values').scrollIntoView({ block: 'center' }); await wait(); const y = scrollY; for (let i = 0; i < 60; i += 1) await press('Step ▶'); const pane = document.querySelector('.values .scroll-pane'), [a, b] = [document.querySelector('.history [aria-current]'), pane].map((e) => e.getBoundingClientRect()); return [y, scrollY, Math.round(pane.scrollTop), a.top >= b.top && a.bottom <= b.bottom + 1]; })()`); }
 await page.size(1440, 900);
+// ◇ を、本物のマウスと指で押す。止まってから移り、フォーカスは ◇ に残る
+await fresh(); await page.run(`(async () => { ${toShort} })()`); const middle = async (q) => { const r = await page.run(`(() => { const r = document.querySelector('${q}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`); return r; }, tap = async (q) => { const { x, y } = await middle(q); await touch('touchStart', x, y); await touch('touchEnd', x, y); await page.run('wait(400)'); return page.run('heading()'); };
+const D = '.figure [data-part=split]'; { const { x, y } = await middle(D); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await page.run('wait()'); } out['◇: 利益をマウスで、現金を指で押す。フォーカス'] = [await page.run('heading()'), await page.run('focused()')];
+await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); out['◇: 利益をマウスで、現金を指で押す。フォーカス'].push(await tap(D + ' ~ [data-part=split]')); await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 }
 if (what === 'keys') {
 // キーボードだけで: 不足まで進め、足して続け、つまみを動かす
@@ -57,8 +61,30 @@ await fresh(); for (const name of ['履歴']) { await until(name); await key('En
 for (const each of ['ArrowUp', 'ArrowUp', 'ArrowDown']) await key(each); seen.push(await page.run('focused()'), await page.run('heading()')); await key('Enter'); await page.run('wait()'); seen.push(await page.run('focused()'), await page.run('heading()')); await key('Home'); await key(' '); await page.run('wait()'); seen.push(await page.run('focused()'), await page.run('heading()'));
 out['履歴をキーボードで: 6 件進む、いまの行へ、上・上・下、Enter、Home とスペース'] = seen;
 
+// 比べる: 入れるボタンは消えるので、フォーカスは隣へ。分かれ目へは、押したボタンに残ったまま移れる
+await fresh(); await page.run(`(async () => { await open_('flat-1'); set(knob('growth'), 300000); await wait(); [...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); await wait(); })()`); const compared = []; await until('「比べる」を入れる'); await key('Enter'); await page.run('wait()'); compared.push(await page.run('focused()')); await page.run(`document.querySelector('[data-part=to-split-profit] button').focus()`); await key(' '); await page.run('wait()'); compared.push(await page.run('heading()'), await page.run('focused()')); await key('Tab'); compared.push(await page.run('focused()')); await key('Enter'); await page.run('wait()'); compared.push(await page.run('heading()'));
+await until('現金の分かれ目へ。2 か月目の原価の支払い（前 40、後 16）'); compared.push(await page.run('focused()')); out['比べるをキーボードで: 入れる、利益の分かれ目へ、Tab、現金の分かれ目へ、図の ◇ へ Tab で着く'] = compared;
+
 // Run: 1 秒に 2 回、1 件ずつ。止まった所と、かかった時間
 await fresh(); out['Run（1 件ずつ、1 秒に 2 回）が止まった所と秒（1 つ目はすぐ。残り 9 回で 4.5 秒のはず）'] = await page.run(`(async () => { [...document.querySelectorAll('[role=group] button')].find((b) => b.textContent === '2').click(); await wait(); const t = performance.now(); await press('▶ Run'); while (heading() !== '3 か月目・不足') await wait(10); return [heading(), Math.round(performance.now() - t) / 1000]; })()`);
+}
+if (what === 'gaze') {
+// 眺める（5.11）。本物の時計のまま、1 秒に 2 回で動かす
+const press = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await page.run('wait()'); }, isOpen = () => page.run(`document.querySelector('dialog') !== null`), at = (n) => page.run(`document.querySelector('dialog [data-part=${n}]')?.textContent ?? null`);
+const middleOf = (text) => page.run(`(() => { const r = [...document.querySelectorAll('button')].find((b) => b.textContent === '${text}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`), shownBack = () => page.run(`getComputedStyle([...document.querySelectorAll('dialog button')].at(-1)).opacity`), state = () => page.run(`[heading(), document.querySelector('[data-part=clock]').textContent, knob('growth').value, document.querySelector('.figure [aria-pressed=true]').textContent]`);
+const enter = async () => { const { x, y } = await middleOf('⛶ 眺める'); await press(x, y); };
+await fresh(); await page.run(`(async () => { [...document.querySelectorAll('[role=group] button')].find((b) => b.textContent === '2').click(); await open_('loan-1'); for (let i = 0; i < 5; i += 1) await press('Step ▶'); })()`); const before = await state();
+await enter(); out['開く: 開いた、フォーカスはダイアログ、窓いっぱい'] = [await isOpen(), await page.run(`document.activeElement.tagName`), await page.run(`(() => { const r = document.querySelector('dialog').getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; })()`)];
+const order = []; for (let i = 0; i < 4; i += 1) { await key('Tab'); order.push(await page.run(`document.activeElement.closest('dialog') ? document.activeElement.textContent.slice(0, 7) : document.activeElement === document.body ? '（ブラウザーの欄）' : '奥の ' + focused()`)); } out['Tab で着くもの（奥の操作に出ない）'] = order;
+await page.run(`document.activeElement.blur(), document.querySelector('dialog').focus()`); await page.run('wait(3500)'); out['3 秒の後の「戻る」の濃さと、月と名前'] = [await shownBack(), await at('gaze-name'), await at('gaze-at'), await page.run(`getComputedStyle(document.querySelector('dialog')).cursor`)];
+await mouse('mouseMoved', 400, 400); await page.run('wait(400)'); out['マウスを動かした後の「戻る」の濃さ'] = await shownBack();
+{ const { x, y } = await middleOf('戻る（Esc）'); await press(x, y); } out['「戻る」を押す: 閉じた、フォーカス、元のまま'] = [!(await isOpen()), await page.run('focused()'), JSON.stringify(await state()) === JSON.stringify(before)];
+await enter(); await key('Escape'); await page.run('wait(50)'); out['Esc: 閉じた、フォーカス、元のまま'] = [!(await isOpen()), await page.run('focused()'), JSON.stringify(await state()) === JSON.stringify(before)];
+// 指: 消えている間の初めの 1 回は、「戻る」を出すだけ。もう 1 回で閉じる
+await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await page.run(`(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '⛶ 眺める').click(); await wait(3500); })()`); { const { x, y } = await middleOf('戻る（Esc）'), seen = []; for (let i = 0; i < 2; i += 1) { await touch('touchStart', x, y); await touch('touchEnd', x, y); await page.run('wait(500)'); seen.push(await isOpen()); } out['指で、消えている「戻る」の所を 2 回: 開いているか'] = seen; }
+await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+// つまみを押さえたまま入り、戻る。古いつまみの入力は届かない（AD-21）
+{ const { x, y } = await placeOf('growth'); await mouse('mousePressed', x, y); await mouse('mouseMoved', x + 12, y); const held = await page.run(`knob('growth').value`); await page.run(`[...document.querySelectorAll('button')].find((b) => b.textContent === '⛶ 眺める').click()`); await page.run('wait(100)'); await key('Escape'); await page.run('wait(50)'); await mouse('mouseMoved', x + 40, y); await mouse('mouseReleased', x + 40, y); await page.run('wait()'); out['つまみを押さえたまま入って、戻って、動かす: 値が変わらないか'] = [held, await page.run(`knob('growth').value`)]; }
 }
 if (what === 'time') {
 // 描き替えの時間: 入力を 1 つ届けてから、React が画面を直し、並べ終わるまで。色を塗る時間は入らない。もう 1 つは、次に描き終わるまで
@@ -68,6 +94,8 @@ for (const span of [6, 36]) {
   out[`範囲 ${span}: 伸びを 1 つ動かす（ミリ秒。並べ終わるまでと、描き終わるまでの、中央値・95%・最大）`] = await page.run(`(async () => { ${start} return (${TIME})(100, () => {}, (i) => set(knob('growth'), ((i * 7) % 50) * 10000)); })()`);
   await fresh(); out[`範囲 ${span}: 原価の割合を 1 つ動かす（伸びの上限も計算し直す）`] = await page.run(`(async () => { ${start} return (${TIME})(45, () => {}, (i) => set(knob('costRate'), 50 + ((i * 7 + 1) % 46))); })()`);
 }
+for (const span of [6, 36]) { await fresh(); out[`比べて、範囲 ${span}、「比べる」の欄を出して: 伸びを 1 つ動かす`] = await page.run(`(async () => { await open_('early-receipt-1'); [...document.querySelectorAll('.figure [role=group] button')].find((b) => b.firstChild?.textContent === '${span}').click(); [...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); await wait(); return (${TIME})(100, () => {}, (i) => set(knob('growth'), ((i * 7) % 50) * 10000)); })()`); }
+await fresh(); out['比べて、範囲 36: 36 か月の終わりからの Step Back'] = await page.run(`(async () => { await open_('early-receipt-1'); [...document.querySelectorAll('.figure [role=group] button')].find((b) => b.firstChild?.textContent === '36').click(); [...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); while (document.querySelector('[data-part=clock]').textContent !== '36 / 36 か月目' || !heading().includes('原価の支払い')) await press('Step ▶'); const last = knob('history').max; return (${TIME})(100, async () => { set(knob('history'), last); await wait(); }, () => [...document.querySelectorAll('button')].find((b) => b.firstChild?.textContent === '◀ Step Back').click()); })()`);
 await fresh(); out['範囲 36: 36 か月の終わりからの Step Back'] = await page.run(`(async () => { await open_('flat-1'); [...document.querySelectorAll('.figure [role=group] button')].find((b) => b.firstChild?.textContent === '36').click(); while (document.querySelector('[data-part=clock]').textContent !== '36 / 36 か月目' || !heading().includes('原価の支払い')) await press('Step ▶'); const last = knob('history').max; return (${TIME})(100, async () => { set(knob('history'), last); await wait(); }, () => [...document.querySelectorAll('button')].find((b) => b.firstChild?.textContent === '◀ Step Back').click()); })()`);
 await fresh(); out['範囲 36、取引の流れと履歴を出して: 36 か月の終わりからの Step Back'] = await page.run(`(async () => { await open_('flat-1'); [...document.querySelectorAll('.figure [role=group] button')].find((b) => b.firstChild?.textContent === '36').click(); await press('取引の流れ'); await press('履歴'); while (document.querySelector('[data-part=clock]').textContent !== '36 / 36 か月目' || !heading().includes('原価の支払い')) await press('Step ▶'); const last = knob('history').max; return (${TIME})(100, async () => { set(knob('history'), last); await wait(); }, () => [...document.querySelectorAll('button')].find((b) => b.firstChild?.textContent === '◀ Step Back').click()); })()`);
 }

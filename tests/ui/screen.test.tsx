@@ -25,7 +25,7 @@ describe('開いたとき（UI-01、EXP-01）', () => {
     expect(equation()).toEqual({ 現金: '200（+200）', 元手: '200（+200）', 利益の累計: '0', 売掛金: '0', 買掛金: '0', 前受金: '0', 借入金: '0' });
     expect([...document.querySelectorAll('[data-part="unit"]')].map((each) => each.textContent)).toEqual(['万円', '単位: 万円', '単位万円']); // 図、小さい図、式の欄
     expect(table(/^損益計算書/)).toMatchObject({ 万円: 'この月 累計' });
-    expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 200 万円、現金 200 万円、すき間 0 万円');
+    expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 200 万円、現金 200 万円、すき間 0 万円。「前」の 2 本の線を、点線で重ねている');
   });
 });
 
@@ -39,7 +39,7 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     expect([whyOf(STEP), whyOf(RUN)]).toEqual([NEEDS, NEEDS]);
     fireEvent.click(button(STEP)); // 押しても、進まない
     expect(heading()).toBe('3 か月目・不足');
-    expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 278 万円、現金 116 万円、すき間 162 万円。支払いに 12 万円足りない');
+    expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 278 万円、現金 116 万円、すき間 162 万円。支払いに 12 万円足りない。「前」の 2 本の線を、点線で重ねている');
     press('12 を元手に足して続ける');
     expect([heading(), clock(), part('parts')]).toEqual(['3 か月目・足した元手', '仮の続き（12 を足した）3 / 36 か月目', '200＋足した 12']);
     expect(equation()).toMatchObject({ 現金: '128（+12）', 元手: '212（+12）', 利益の累計: '78', 売掛金: '290', 買掛金: '128' });
@@ -334,13 +334,13 @@ describe('取引の流れと、図の選び方（UI-01、設計書 5.5・5.7）'
     show();
     choose(FIGURE, '取引の流れ');
     const note = (): string => region('取引の流れ').querySelector('.figure-note')!.textContent;
-    expect(note()).toBe(ja.flow.note);
+    expect(note()).toBe('「前」と違う条件は、伸び（月） 0 → 30。' + ja.flow.note);
     openExperiment('late-payment-1');
-    expect(note()).toBe(ja.gap.moved + ja.flow.note);
+    expect(note()).toBe(ja.gap.moved + '「前」と違う条件は、支払い 当月末 → 翌月末。' + ja.flow.note);
     openExperiment('advance-1');
-    expect(note()).toBe(ja.flow.note + ja.flow.advance);
+    expect(note()).toBe('「前」と違う条件は、前金 0% → 30%。' + ja.flow.note + ja.flow.advance);
     openExperiment('loan-1');
-    expect(note()).toBe(ja.flow.note + ja.flow.loan);
+    expect(note()).toBe('「前」と違う条件は、借入 無し → 100（3 か月目に借り、12 か月目に返す）。' + ja.flow.note + ja.flow.loan);
   });
 });
 

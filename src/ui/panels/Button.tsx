@@ -2,8 +2,10 @@ import { type MouseEvent, type ReactNode, type Ref, useId } from 'react';
 
 const TONES = {
   usual: 'whitespace-nowrap border-line text-ink not-aria-disabled:hover:bg-raised',
+  /** 文が長いボタン。狭い欄では折り返す */
+  long: 'border-line text-left text-ink not-aria-disabled:hover:bg-raised',
   run: 'whitespace-nowrap border-ok text-ok not-aria-disabled:hover:bg-ok/15',
-  /** 不足で止まったときに、先へ進む操作。文が長いので、狭い欄では折り返す */
+  /** 不足で止まったときに、先へ進む操作。これも文が長い */
   fix: 'border-here text-left text-ink not-aria-disabled:hover:bg-here/15',
 } as const;
 
@@ -27,12 +29,16 @@ interface ButtonProps {
   readonly tone?: keyof typeof TONES;
   /** 入り切りのボタンなら、入っているか */
   readonly isOn?: boolean;
+  /** 押すとダイアログが開くボタンなら */
+  readonly opens?: 'dialog';
+  /** 重ねると出す、短い説明 */
+  readonly note?: string;
   readonly className?: string;
   readonly children: ReactNode;
 }
 
 /** 操作のボタン。形は、ほかの Lens にそろえる（UI-12） */
-export function Button({ ref, onClick, why, tone = 'usual', isOn, className = '', children }: ButtonProps) {
+export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, className = '', children }: ButtonProps) {
   const id = useId();
   return (
     <button
@@ -40,6 +46,8 @@ export function Button({ ref, onClick, why, tone = 'usual', isOn, className = ''
       type="button"
       onClick={why === undefined ? onClick : undefined}
       aria-pressed={isOn}
+      aria-haspopup={opens}
+      title={note}
       {...blocked(why !== undefined, id)}
       className={`rounded border px-2 py-1 text-[0.8125rem] leading-4.5 font-semibold aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:text-faint aria-pressed:bg-here/20 aria-pressed:text-here aria-pressed:underline aria-pressed:underline-offset-4 ${TONES[tone]} ${className}`}
     >

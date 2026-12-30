@@ -4,8 +4,8 @@
 export const FIGURES = ['gap', 'flow'] as const;
 export type FigureKey = (typeof FIGURES)[number];
 
-/** 値の欄（5.8）。「比べる」は、実装の 3 で足す */
-export const TABS = ['tables', 'history', 'limit'] as const;
+/** 値の欄（5.8）。`versus` は「比べる」 */
+export const TABS = ['tables', 'versus', 'history', 'limit'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** すき間の図で、一度に見る月の数（UI-02） */

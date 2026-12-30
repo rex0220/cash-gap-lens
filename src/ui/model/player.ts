@@ -10,6 +10,7 @@ import {
   openSession,
   parseConditions,
   reset as resetSession,
+  type Run,
   seek as seekSession,
   type Session,
   step as stepSession,
@@ -64,7 +65,11 @@ export function whyNotStep({ session, unit }: Player): 'at-end' | 'needs-top-up'
   return move.ok ? null : move.reason;
 }
 
-function sessionOf(id: ExperimentId): Session {
+/** 比べている相手。「前」があっても、比べていなければ `null`（CMP-01） */
+export const comparedWith = ({ session, isComparing }: Player): Run | null => (isComparing ? session.before : null);
+
+/** 実験の始まり。「前」がある実験なら、それも入れる（EXP-02・03） */
+export function sessionOf(id: ExperimentId): Session {
   const find = (each: ExperimentId): Conditions => EXPERIMENTS.find((experiment) => experiment.id === each)!.conditions;
   const { before } = EXPERIMENTS.find((experiment) => experiment.id === id)!;
   return openSession(find(id), before && find(before));
@@ -122,6 +127,9 @@ export function open(player: Player, id: ExperimentId): Player {
   const session = sessionOf(id);
   return { ...player, session, isComparing: session.before !== null, isRunning: false, editing: null, openings: player.openings + 1 };
 }
+
+/** 「眺める」に入るときと、終えるとき。止めて、押さえたままかもしれないつまみを作り直す（AD-21）。続けている変更は、区切らない */
+export const refresh = (player: Player): Player => ({ ...player, isRunning: false, openings: player.openings + 1 });
 
 /** 変え始める前の状態から、作り直す。元の値に戻れば、元の位置に戻る */
 function edited(player: Player, editing: Editing, conditions: Conditions): Player {

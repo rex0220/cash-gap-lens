@@ -35,7 +35,7 @@ export function HistoryTab({ session: { run, position, reached }, act, text }: H
     else if (row.bottom > box.bottom) pane.scrollTop += row.bottom - box.bottom;
   }, [run, position]);
   return (
-    <table aria-label={t.name} className="sheet history">
+    <table aria-label={t.name} className="sheet is-stacked history">
       <thead ref={head}>
         <tr>
           <th scope="col">{text.unit}</th>
