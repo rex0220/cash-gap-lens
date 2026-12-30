@@ -1,7 +1,7 @@
 import { fireEvent, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ja } from '../../src/text/ja';
-import { button, choose, chosen, clock, comparing, drawn, equation, focus, hasButton, heading, openExperiment, pass, press, region, show, slide, table, whyIn } from './page';
+import { button, choose, chosen, clock, comparing, drawn, equation, focus, hasButton, where, openExperiment, pass, press, region, show, slide, table, whyIn } from './page';
 
 // 「比べる」を画面で動かすテスト（UI-02・05・08、CMP-01〜06、設計書 5.6・5.8・5.9・5.14）
 
@@ -38,10 +38,10 @@ describe('4 つの状態（CMP-01・02、設計書 5.9）', () => {
     choose(TAB, '比べる');
     press('▶ Run');
     pass(8000);
-    const before = [clock(), heading(), JSON.stringify(equation())];
+    const before = [clock(), where(), JSON.stringify(equation())];
     expect(isEarlierShown()).toBe(true);
     fireEvent.click(comparing());
-    expect([isPressed(), isEarlierShown(), sentences(), [clock(), heading(), JSON.stringify(equation())], hasButton('⏸ Pause')]).toEqual(['false', false, ['比べていない。「前」は残っている。'], before, true]);
+    expect([isPressed(), isEarlierShown(), sentences(), [clock(), where(), JSON.stringify(equation())], hasButton('⏸ Pause')]).toEqual(['false', false, ['比べていない。「前」は残っている。'], before, true]);
     expect(region('式の欄').querySelectorAll('[data-part="hint"]')).toHaveLength(7); // 短い説明に替わる
     choose('大きく見る図', '取引の流れ');
     expect([isEarlierShown(), note()]).toEqual([false, ja.flow.note]);
@@ -89,15 +89,15 @@ describe('分かれ目へ移る（CMP-04、設計書 5.6・5.14）', () => {
     expect(drawn('split-cash')).toHaveLength(0);
     focus(button(TO_CASH));
     press(TO_CASH);
-    expect([heading(), document.activeElement === button(TO_CASH)]).toEqual(['2 か月目・原価の支払い', true]);
+    expect([where(), document.activeElement === button(TO_CASH)]).toEqual(['2 か月目・原価の支払い', true]);
     expect([drawn('split-cash').length, drawn('split-profit').length]).toEqual([1, 1]);
     expect(hints()[0]).toBe('前 40');
     const profit = '利益の分かれ目へ。2 か月目の納品（前 40、後 46）';
     focus(button(profit));
     press(profit);
-    expect([heading(), document.activeElement === button(profit)]).toEqual(['2 か月目・納品', true]);
+    expect([where(), document.activeElement === button(profit)]).toEqual(['2 か月目・納品', true]);
     press('現金の分かれ目へ。2 か月目の原価の支払い（前 40、後 16）'); // 戻っても残る
-    expect(heading()).toBe('2 か月目・原価の支払い');
+    expect(where()).toBe('2 か月目・原価の支払い');
     expect(within(region('すき間の図')).getAllByRole('button', { name: /分かれ目へ。/ })).toHaveLength(2);
   });
 
@@ -106,7 +106,7 @@ describe('分かれ目へ移る（CMP-04、設計書 5.6・5.14）', () => {
     choose(TAB, '比べる');
     press('▶ Run');
     press(TO_PROFIT);
-    expect([hasButton('▶ Run'), heading()]).toEqual([true, '2 か月目・納品']);
+    expect([hasButton('▶ Run'), where()]).toEqual([true, '2 か月目・納品']);
   });
 });
 
@@ -119,7 +119,7 @@ describe('「前」が不足して止まった後（CMP-05）', () => {
     press('先も見せる');
     expect(drawn('before-shortage')).toHaveLength(0);
     expect(note()).toContain('点線は「前」、丸の付いた ✕ は「前」の不足。');
-    while (heading() !== '4 か月目・納品') press(STEP);
+    while (where() !== '4 か月目・納品') press(STEP);
     expect([drawn('before-shortage').length, drawn('label-stopped').map((each) => each.textContent)]).toEqual([1, ['前: ここで不足']]);
     expect(sentences()[0]).toBe('「前」は、3 か月目の原価の支払いで不足して止まった。上の「前」は、その手前の額。');
     expect(table(NAME)).toMatchObject({ 現金: expect.stringMatching(/^116 /), 最少の現金: expect.stringMatching(/^12 足りない /) });

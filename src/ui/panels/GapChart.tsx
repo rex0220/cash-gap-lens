@@ -116,7 +116,7 @@ export function GapChart({ figure, size: { width, height, fontSize, isSmall }, t
       {earlier === null || earlier.ring === null ? null : <BeforeShortage ring={earlier.ring} />}
 
       {isSmall ? null : (
-        <text data-part="unit" x={unit.x} y={unit.y} className="fill-muted">
+        <text data-part="unit" x={unit.x} y={unit.y} fontSize={unit.fontSize} className="fill-muted">
           {text.unit}
         </text>
       )}

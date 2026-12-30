@@ -130,7 +130,7 @@ function GazeDialog({ speed, text, onClose }: GazeProps & { readonly onClose: ()
         </p>
         <div ref={measure} className="gaze-stage">
           <div role="img" aria-label={text.gap.name(man(capitalAndProfit), man(cash), man(gap), shortage && man(shortage.short), session.before !== null)} className="absolute inset-0">
-            {size === null ? null : <GapChart figure={gapFigure(session, session.before, view, size, text.gap)} size={size} text={text} />}
+            {size === null ? null : <GapChart figure={gapFigure(session, session.before, view, size, text)} size={size} text={text} />}
           </div>
         </div>
         {/* 式の欄と、図の下の説明が見えないので、塗りの見本と、0 より下の読み方を置く（UI-02） */}

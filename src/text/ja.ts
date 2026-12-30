@@ -1,7 +1,8 @@
 // 日本語の文。数は、呼ぶ側が書いた文字（format.ts）で受け取る。
-import type { Kind, Loan } from '../engine';
+import type { Account, Kind, Loan } from '../engine';
 import type { Ending } from '../explain';
 import type { ExperimentId } from '../samples';
+import { storyJa } from './story-ja';
 
 type Payment = Extract<Ending, { kind: 'short' }>['payment'];
 
@@ -30,8 +31,25 @@ const experiments: Readonly<Record<ExperimentId, string>> = {
 
 const loan: Readonly<Record<keyof Loan, string>> = { amount: '借りる額', borrowMonth: '借りる月', repayMonth: '返す月' };
 
+const accounts: Readonly<Record<Account, string>> = {
+  cash: '現金',
+  receivable: '売掛金',
+  costOfSales: '売上原価',
+  payable: '買掛金',
+  advances: '前受金',
+  loan: '借入金',
+  capital: '資本金',
+  sales: '売上',
+};
+
 export const ja = {
   title: 'Cash Gap Lens',
+  /** 言語を選ぶボタンの組の、読み上げの名前 */
+  language: '言語',
+  /** 続けて書く文と文の間。日本語では、何も入れない */
+  space: '',
+  /** 並べて書くものの間 */
+  comma: '、',
   experiment: '実験',
   experiments,
   /** 7 つの実験の、どれとも同じでない条件 */
@@ -45,8 +63,6 @@ export const ja = {
   at: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目・${kinds[kind]}`),
   /** 文の途中に書く、取引の言い方 */
   in: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目の${kinds[kind]}`),
-  /** まだ作っていない欄 */
-  pending: '準備中',
 
   controls: {
     title: '操作',
@@ -90,7 +106,7 @@ export const ja = {
     noLoan: '無し',
     hasLoan: 'あり',
     /** 借入の全部を、1 つに書く */
-    wholeLoan: (amount: string, borrowMonth: string, repayMonth: string): string => `${amount}（${borrowMonth}に借り、${repayMonth}に返す）`,
+    wholeLoan: (amount: string, borrowMonth: number, repayMonth: number): string => `${amount}（${borrowMonth} か月目に借り、${repayMonth} か月目に返す）`,
     money: (written: string): string => `${written} 万円`,
   },
 
@@ -103,11 +119,25 @@ export const ja = {
     within: '（36 か月の中で調べた結果）',
   },
 
+  /** 解説の欄。場面ごとの文は story-ja.ts */
   story: {
+    ...storyJa,
     title: '解説',
+    profit: '利益',
+    cash: '現金',
+    still: '動かない',
+    /** 動いた額の単位。日本語では、文の中に「万円」と書くので、付けない */
+    unit: null as string | null,
+    entry: '仕訳（帳簿に書くこと）',
+    noEntry: '帳簿は動かないので、仕訳は無い。',
+    debit: '借方',
+    credit: '貸方',
+    accounts,
     /** 初めて着いた不足と、足した後に戻ってきた不足 */
     topUp: (short: string): string => `${short} を元手に足して続ける`,
     goOn: (short: string): string => `${short} を足した続きへ`,
+    unpaid: 'まだ入金されていない売上',
+    toDelivery: (month: number, amount: string): string => `${month} か月目の納品（${amount}）へ`,
   },
 
   /** 図を選ぶボタンの組の、読み上げの名前 */
@@ -115,7 +145,8 @@ export const ja = {
   gap: {
     title: 'すき間の図',
     ahead: '先も見せる',
-    span: '見る範囲',
+    /** 範囲を選ぶボタンの組の、読み上げの名前。`months` は、その横に書く単位 */
+    span: '見る範囲（か月）',
     months: 'か月',
     tooNarrow: (month: number): string => `いまの ${month} か月目が、入らない。`,
     equity: '元手＋利益',
@@ -138,7 +169,7 @@ export const ja = {
     /** 読み上げの名前。数は、まだ入金されていない売上と、まだ払っていない原価 */
     name: (receivables: number, receivable: string, payables: number, payable: string): string => `取引の流れ。まだ入金されていない売上 ${receivables} 件、${receivable} 万円。まだ払っていない原価 ${payables} 件、${payable} 万円`,
     /** 行のボタンの、読み上げの名前 */
-    row: (month: string, sales: string): string => `${month}の注文 ${sales} 万円。納品の直後へ`,
+    row: (month: number, sales: string): string => `${month} か月目の注文 ${sales} 万円。納品の直後へ`,
     none: '注文が入ると、1 件が 1 行で出る。',
     note: '上の段は代金が入るまで、下の段は原価を払うまで。行を押すと、その納品の直後へ移る。薄い紫の丸が納品、右の端の丸が入金と支払いで、白抜きはまだのもの。',
     advance: '納品の前の丸は、前金。上の段の額は、前金を除いた残り。',
@@ -180,6 +211,8 @@ export const ja = {
     limits: { 'short-at-zero': '0 でも不足する', 'none-in-range': '50 まで不足しない' },
     toSplit: { profit: '利益の分かれ目へ', cash: '現金の分かれ目へ' },
     splitAt: (place: string, before: string, after: string): string => `${place}（前 ${before}、後 ${after}）`,
+    /** 図の ◇ の、読み上げの名前 */
+    splitName: (to: string, at: string): string => `${to}。${at}`,
     noSplit: {
       profit: (isCut: boolean): string => `利益は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
       cash: (isCut: boolean): string => `現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,

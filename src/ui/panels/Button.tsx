@@ -60,6 +60,9 @@ export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, c
 interface Choice<T> {
   readonly key: T;
   readonly label: string;
+  /** 読み上げの名前と、その言語。省くと、`label` のまま */
+  readonly name?: string;
+  readonly lang?: string;
   /** 選べないわけ。省くと、選べる */
   readonly why?: string | undefined;
 }
@@ -75,10 +78,12 @@ export function Segments<T extends string | number>({ label, choices, current, o
   const id = useId();
   return (
     <div role="group" aria-label={label} className="flex max-w-full flex-wrap overflow-hidden rounded border border-line">
-      {choices.map(({ key, label: text, why }) => (
+      {choices.map(({ key, label: text, name, lang, why }) => (
         <button
           key={key}
           type="button"
+          aria-label={name}
+          lang={lang}
           aria-pressed={key === current}
           onClick={why === undefined ? () => onChoose(key) : undefined}
           {...blocked(why !== undefined, `${id}${key}`)}

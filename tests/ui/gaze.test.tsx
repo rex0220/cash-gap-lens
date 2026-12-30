@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EXPERIMENTS } from '../../src/samples';
 import { ja } from '../../src/text/ja';
 import { gazeAt } from '../../src/ui/model/gaze';
-import { button, choose, chosen, clock, comparing, experiment, focus, hasButton, heading, openExperiment, part, pass, press, show, slide, slider, spoken } from './page';
+import { button, choose, chosen, clock, comparing, experiment, focus, hasButton, where, openExperiment, part, pass, press, show, slide, slider, spoken } from './page';
 
 // 眺める（UI-07・11、設計書 5.11）。奥の操作に移れないことと、消える・出る見た目は、本物のブラウザーで確かめる
 
@@ -84,7 +84,7 @@ describe('眺める（UI-07・11）', () => {
     slide('伸び（月）', 310_000);
     press('▶ Run');
     pass(2000);
-    const state = (): unknown[] => [experiment(), clock(), heading(), slider('履歴').max, spoken('伸び（月）'), chosen('値の欄'), comparing().getAttribute('aria-pressed')];
+    const state = (): unknown[] => [experiment(), clock(), where(), slider('履歴').max, spoken('伸び（月）'), chosen('値の欄'), comparing().getAttribute('aria-pressed')];
     const before = state();
     focus(button(OPEN));
     press(OPEN);
@@ -99,14 +99,14 @@ describe('眺める（UI-07・11）', () => {
   it('変え始めたつまみを、眺めた後に元の値へ戻すと、元の位置に戻る（STP-05、設計書 5.4）', () => {
     show();
     press('Step ▶', 5);
-    const before = [heading(), clock()];
+    const before = [where(), clock()];
     slide('伸び（月）', 310_000);
     const knob = slider('伸び（月）');
     press(OPEN);
     expect(knob.isConnected).toBe(false); // つまみは作り直す（AD-21）
     fireEvent.click(back());
     slide('伸び（月）', 300_000);
-    expect([heading(), clock()]).toEqual(before);
+    expect([where(), clock()]).toEqual(before);
   });
 
   it('ページが隠れると止まり、また見えたら続きから動く', () => {

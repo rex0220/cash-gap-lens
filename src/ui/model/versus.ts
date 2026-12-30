@@ -47,10 +47,10 @@ export function versusAt(session: Session, before: Run): Versus {
 }
 
 /** 違う条件を、「伸び（月） 0 → 30」のように書く */
-export function writtenDifference({ key, ...pair }: Difference, { conditions: t, month }: Text): string {
+export function writtenDifference({ key, ...pair }: Difference, { conditions: t }: Text): string {
   const written = (value: Difference['before']): string => {
     if (value === null) return t.noLoan;
-    if (typeof value === 'object') return t.wholeLoan(man(value.amount), month(value.borrowMonth), month(value.repayMonth));
+    if (typeof value === 'object') return t.wholeLoan(man(value.amount), value.borrowMonth, value.repayMonth);
     if (key === 'receiptLag' || key === 'paymentLag') return t.lags[value]!;
     return key === 'costRate' || key === 'advanceRate' ? `${value}%` : man(value);
   };

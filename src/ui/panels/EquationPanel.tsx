@@ -29,7 +29,7 @@ export function EquationPanel({ player, text }: { readonly player: Player; reado
       <dl className="equation">
         {termsAt(session).map(({ key, amount, change }, index) => (
           <div key={key} className="term min-w-0">
-            <dt className="flex gap-1 whitespace-nowrap text-muted">
+            <dt data-term={key} className="flex items-end gap-1 whitespace-nowrap text-muted">
               <span className="truncate">
                 <Swatch term={key} />
                 {t.terms[key]}

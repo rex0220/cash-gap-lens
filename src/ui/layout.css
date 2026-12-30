@@ -78,9 +78,29 @@
   pointer-events: none;
 }
 
+/* 解説。左に題（head）と本文（body）、右に、仕訳か、不足のときのボタン（entry） */
+.told {
+  display: grid;
+  column-gap: 0.9rem;
+  grid-template: 'head entry' auto 'body entry' 1fr / minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.told-head {
+  grid-area: head;
+}
+.told-body {
+  grid-area: body;
+}
+.entry {
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--color-line);
+  font-size: 0.75rem;
+  grid-area: entry;
+}
+
 /* 式の欄。列の幅は、名前と、動いた額の横並びが、切れない幅にする。上から順に置く窓では、段が増えてもよい */
 .equation {
   display: grid;
+  align-items: end;
   gap: 0.2rem 0.5rem;
   grid-template-columns: repeat(auto-fit, minmax(max(min(8rem, 100%), 23%), 1fr));
 }
@@ -120,6 +140,9 @@
   }
   .gaze-note {
     display: none;
+  }
+  .gaze-stage {
+    min-height: 6.9rem;
   }
 }
 
@@ -249,6 +272,14 @@
   }
 }
 
+/* 英語の長い言葉が、横にはみ出さないように、文字の途中でも折る */
+@media (max-width: 18rem) {
+  :is(.sheet, .entry):lang(en) th,
+  .history:lang(en) .is-text {
+    overflow-wrap: anywhere;
+  }
+}
+
 /* 横向きの小さいスマートフォン。解説と大きい図を左右に並べ、窓の高さに合わせる */
 @media (min-width: 30rem) and (max-width: 47.99rem) and (max-height: 33.99rem) {
   .lead {
@@ -351,6 +382,14 @@
 }
 
 @media (min-width: 48rem) and (max-width: 74.99rem) {
+  .told {
+    column-gap: 0.6rem;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .entry {
+    padding-left: 0.4rem;
+    font-size: 0.7rem;
+  }
   .condition > :first-child {
     max-width: 4.8rem;
     line-height: 1.1;
@@ -359,6 +398,26 @@
   .term dt {
     font-size: 0.645rem; /* 列が 6.2rem まで狭くなる。段を増やすと、図が低くなる */
     line-height: 1.05rem;
+  }
+}
+/* 英語の長い科目の名前は、2 行に分ける。動いた額が出ても消えても、高さが変わらないように、いつも分ける */
+@media (max-width: 85rem) {
+  .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) {
+    line-height: 0.8rem;
+  }
+  .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) > span {
+    display: flex; /* 色の見本だけが、1 行にならないように */
+    width: min-content;
+    white-space: normal;
+  }
+}
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  .condition > :first-child:lang(en) {
+    max-width: 4rem;
+    line-height: 1;
+  }
+  .term dt:lang(en) {
+    column-gap: 0.1rem;
   }
 }
 @media (min-width: 48rem) and (max-width: 74.99rem) and (max-height: 48rem) {
@@ -373,10 +432,18 @@
     max-height: 2.7em;
     flex-shrink: 0;
   }
+  /* 英語では、式の欄が高い。その分を、小さい図から取る */
+  .screen:lang(en) {
+    grid-template-rows: minmax(8rem, 0.8fr) minmax(5.8rem, 1fr) minmax(1.2rem, 0.5fr) max-content;
+  }
 }
 
 /* 広くて低い窓では、額の横に短い説明を置き、式の欄を 1 段低くする */
 @media (min-width: 75rem) and (max-height: 45rem) {
+  .figure-note {
+    max-height: 4.1em;
+    flex-shrink: 0;
+  }
   .term {
     display: grid;
     column-gap: 0.5rem;
@@ -390,6 +457,27 @@
   }
   .term .hint {
     font-size: 0.68rem;
+  }
+}
+@media (min-width: 75rem) and (max-width: 85rem) and (max-height: 45rem) {
+  .term .hint:lang(en) {
+    font-size: 0.62rem;
+    line-height: 1;
+    white-space: normal;
+  }
+}
+
+/* 解説の欄が狭い窓では、仕訳を本文の下に置く。不足のときのボタンは、題のすぐ下に置き、送らずに押せるようにする */
+@media (max-width: 29.99rem), (min-width: 30rem) and (max-width: 47.99rem) and (max-height: 33.99rem) {
+  .told {
+    grid-template: 'head' 'body' 'entry' / minmax(0, 1fr);
+  }
+  .told.is-short {
+    grid-template-areas: 'head' 'entry' 'body';
+  }
+  .entry {
+    padding: 0.2rem 0;
+    border: 0;
   }
 }
 

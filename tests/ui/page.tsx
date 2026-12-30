@@ -61,7 +61,9 @@ export const region = (name: string): HTMLElement => screen.getByRole('region', 
 /** 名前を付けた部分の文字 */
 export const part = (name: string): string | null => document.querySelector(`[data-part="${name}"]`)?.textContent ?? null;
 export const clock = (): string => part('clock')!;
-/** いまの記録の名前 */
+/** いまの記録の名前。履歴のつまみの、読み上げの値 */
+export const where = (): string => spoken('履歴');
+/** 解説の題 */
 export const heading = (): string => within(region('解説')).getByRole('heading', { level: 3 }).textContent;
 export const figure = (): HTMLElement => within(region('すき間の図')).getByRole('img');
 /** 図の中の、名前を付けた部分 */

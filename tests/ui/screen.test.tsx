@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EXPERIMENTS } from '../../src/samples';
 import { man } from '../../src/text';
 import { ja } from '../../src/text/ja';
-import { button, choiceIn, choose, chosen, clock, drawn, equation, experiment, figure, focus, hasButton, hasSlider, heading, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
+import { button, choiceIn, choose, chosen, clock, drawn, equation, experiment, figure, focus, hasButton, hasSlider, where, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
 
 // 画面を動かすテスト（UI-01・02・06・08〜10、STP-04〜07、設計書 5.4・5.14）。実装の 2 で作った所まで
 
@@ -20,7 +20,7 @@ const toShortage = (): void => press(STEP, 10);
 describe('開いたとき（UI-01、EXP-01）', () => {
   it('「伸びる会社」の始まり。結末と伸びの上限は、進める前から出ている', () => {
     show();
-    expect([experiment(), clock(), heading(), hasButton(RUN)]).toEqual(['伸びる会社', '0 / 36 か月目', '始まり', true]);
+    expect([experiment(), clock(), where(), hasButton(RUN)]).toEqual(['伸びる会社', '0 / 36 か月目', '始まり', true]);
     expect(part('outcome')).toBe('この条件では（単位: 万円）: 3 か月目の原価の支払いで 12 足りない ／ 伸びの上限は 20。それより上は、50 まで、どれも不足する（36 か月の中で調べた結果）');
     expect(equation()).toEqual({ 現金: '200（+200）', 元手: '200（+200）', 利益の累計: '0', 売掛金: '0', 買掛金: '0', 前受金: '0', 借入金: '0' });
     expect([...document.querySelectorAll('[data-part="unit"]')].map((each) => each.textContent)).toEqual(['万円', '単位: 万円', '単位万円']); // 図、小さい図、式の欄
@@ -33,15 +33,15 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
   it('Step で 1 件ずつ進み、不足で止まる。元手に足すと、仮の続きになる', () => {
     show();
     press(STEP);
-    expect([heading(), clock()]).toEqual(['1 か月目・受注', '1 / 36 か月目']);
+    expect([where(), clock()]).toEqual(['1 か月目・受注', '1 / 36 か月目']);
     press(STEP, 9);
-    expect(heading()).toBe('3 か月目・不足');
+    expect(where()).toBe('3 か月目・不足');
     expect([whyOf(STEP), whyOf(RUN)]).toEqual([NEEDS, NEEDS]);
     fireEvent.click(button(STEP)); // 押しても、進まない
-    expect(heading()).toBe('3 か月目・不足');
+    expect(where()).toBe('3 か月目・不足');
     expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 278 万円、現金 116 万円、すき間 162 万円。支払いに 12 万円足りない。「前」の 2 本の線を、点線で重ねている');
     press('12 を元手に足して続ける');
-    expect([heading(), clock(), part('parts')]).toEqual(['3 か月目・足した元手', '仮の続き（12 を足した）3 / 36 か月目', '200＋足した 12']);
+    expect([where(), clock(), part('parts')]).toEqual(['3 か月目・足した元手', '仮の続き（12 を足した）3 / 36 か月目', '200＋足した 12']);
     expect(equation()).toMatchObject({ 現金: '128（+12）', 元手: '212（+12）', 利益の累計: '78', 売掛金: '290', 買掛金: '128' });
     // 結末は、初めの条件のまま
     expect(part('outcome')).toContain('3 か月目の原価の支払いで 12 足りない');
@@ -52,9 +52,9 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     toShortage();
     press('12 を元手に足して続ける');
     press(BACK);
-    expect([heading(), hasButton('12 を元手に足して続ける'), hasButton('12 を足した続きへ'), isOff(STEP)]).toEqual(['3 か月目・不足', false, true, false]);
+    expect([where(), hasButton('12 を元手に足して続ける'), hasButton('12 を足した続きへ'), isOff(STEP)]).toEqual(['3 か月目・不足', false, true, false]);
     press('12 を足した続きへ');
-    expect(heading()).toBe('3 か月目・足した元手');
+    expect(where()).toBe('3 か月目・足した元手');
   });
 
   it('1 か月ずつ進める。Step Back・Reset・足りなくなる直前へは、押せないときに、わけが出る', () => {
@@ -62,11 +62,11 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     expect([whyOf(BACK), whyOf('Reset'), whyOf(TO_SHORTAGE)]).toEqual(['ここが始まり。', 'まだ 1 つも進めていない。', null]);
     choose('1 回に進むのは', '1 か月');
     press(STEP);
-    expect([heading(), chosen('1 回に進むのは')]).toEqual(['1 か月目・原価の支払い', '1 か月']);
+    expect([where(), chosen('1 回に進むのは')]).toEqual(['1 か月目・原価の支払い', '1 か月']);
     press(TO_SHORTAGE);
-    expect(heading()).toBe('3 か月目・入金');
+    expect(where()).toBe('3 か月目・入金');
     press('Reset');
-    expect([heading(), whyOf('Reset')]).toEqual(['始まり', 'まだ 1 つも進めていない。']);
+    expect([where(), whyOf('Reset')]).toEqual(['始まり', 'まだ 1 つも進めていない。']);
     openExperiment('flat-1');
     expect(whyOf(TO_SHORTAGE)).toBe('この条件では、36 か月の中で、足りなくなることは無い。');
     press(STEP, 36);
@@ -78,9 +78,9 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     toShortage();
     expect([slider('履歴').max, slider('履歴').value, spoken('履歴')]).toEqual(['10', '10', '3 か月目・不足']);
     slide('履歴', 0);
-    expect([heading(), spoken('履歴')]).toEqual(['始まり', '始まり']);
+    expect([where(), spoken('履歴')]).toEqual(['始まり', '始まり']);
     slide('履歴', 2);
-    expect([heading(), slider('履歴').max, spoken('履歴')]).toEqual(['1 か月目・納品', '10', '1 か月目・納品']);
+    expect([where(), slider('履歴').max, spoken('履歴')]).toEqual(['1 か月目・納品', '10', '1 か月目・納品']);
     expect(drawn('veil')).toHaveLength(1);
   });
 });
@@ -89,13 +89,13 @@ describe('再生（UI-10、設計書 5.4）', () => {
   it('押すとすぐ 1 つ進み、1 秒ごとに進んで、不足で止まる', () => {
     show();
     press(RUN);
-    expect([heading(), hasButton(PAUSE), hasButton(RUN)]).toEqual(['1 か月目・受注', true, false]);
+    expect([where(), hasButton(PAUSE), hasButton(RUN)]).toEqual(['1 か月目・受注', true, false]);
     pass(999);
-    expect(heading()).toBe('1 か月目・受注');
+    expect(where()).toBe('1 か月目・受注');
     pass(1);
-    expect(heading()).toBe('1 か月目・納品');
+    expect(where()).toBe('1 か月目・納品');
     pass(60_000);
-    expect([heading(), hasButton(PAUSE), whyOf(RUN)]).toEqual(['3 か月目・不足', false, NEEDS]);
+    expect([where(), hasButton(PAUSE), whyOf(RUN)]).toEqual(['3 か月目・不足', false, NEEDS]);
   });
 
   it('Pause で止まり、続きから動く', () => {
@@ -103,9 +103,9 @@ describe('再生（UI-10、設計書 5.4）', () => {
     press(RUN);
     press(PAUSE);
     pass(5000);
-    expect(heading()).toBe('1 か月目・受注');
+    expect(where()).toBe('1 か月目・受注');
     press(RUN);
-    expect(heading()).toBe('1 か月目・納品');
+    expect(where()).toBe('1 か月目・納品');
     press(PAUSE);
   });
 
@@ -114,11 +114,11 @@ describe('再生（UI-10、設計書 5.4）', () => {
     choose(SPEED, speed);
     press(RUN);
     pass(wait - 1);
-    expect(heading()).toBe('1 か月目・受注');
+    expect(where()).toBe('1 か月目・受注');
     pass(1);
-    expect(heading()).toBe('1 か月目・納品');
+    expect(where()).toBe('1 か月目・納品');
     pass(wait);
-    expect(heading()).toBe('1 か月目・原価の支払い');
+    expect(where()).toBe('1 か月目・原価の支払い');
   });
 
   it('動いている間に速さを替えると、待ちを数え直す', () => {
@@ -127,9 +127,9 @@ describe('再生（UI-10、設計書 5.4）', () => {
     pass(900);
     choose(SPEED, '½');
     pass(1999);
-    expect(heading()).toBe('1 か月目・受注');
+    expect(where()).toBe('1 か月目・受注');
     pass(1);
-    expect(heading()).toBe('1 か月目・納品');
+    expect(where()).toBe('1 か月目・納品');
   });
 
   it.each(['visibilitychange', 'pagehide'] as const)('ページが隠れると止まり、戻っても動き出さない（%s）', (by) => {
@@ -137,7 +137,7 @@ describe('再生（UI-10、設計書 5.4）', () => {
     press(RUN);
     leave(by);
     pass(5000);
-    expect([heading(), hasButton(RUN)]).toEqual(['1 か月目・受注', true]);
+    expect([where(), hasButton(RUN)]).toEqual(['1 か月目・受注', true]);
   });
 
   it('動いている間にほかの操作をすると、止まる。見え方を替えても、止まらない', () => {
@@ -147,10 +147,10 @@ describe('再生（UI-10、設計書 5.4）', () => {
     choose('見る範囲（か月）', '12');
     expect(hasButton(PAUSE)).toBe(true);
     press(STEP);
-    expect([heading(), hasButton(PAUSE)]).toEqual(['1 か月目・納品', false]);
+    expect([where(), hasButton(PAUSE)]).toEqual(['1 か月目・納品', false]);
     press(RUN);
     slide('伸び（月）', 200_000);
-    expect([heading(), hasButton(PAUSE)]).toEqual(['始まり', false]);
+    expect([where(), hasButton(PAUSE)]).toEqual(['始まり', false]);
   });
 });
 
@@ -174,13 +174,13 @@ describe('条件と実験（DEF-01、EXP-01、AD-18・19）', () => {
     show();
     press(STEP, 3);
     slide('伸び（月）', 310_000);
-    expect(heading()).toBe('始まり');
+    expect(where()).toBe('始まり');
     slide('伸び（月）', 300_000);
-    expect(heading()).toBe('1 か月目・原価の支払い');
+    expect(where()).toBe('1 か月目・原価の支払い');
     slide('伸び（月）', 310_000);
     choose('支払い', '翌月末');
     slide('伸び（月）', 300_000);
-    expect(heading()).toBe('始まり');
+    expect(where()).toBe('始まり');
   });
 
   it('入金は 3 つ、支払いは 2 つから選ぶ。支払いを待ってもらうと、取引先への影響を書く', () => {
@@ -326,7 +326,7 @@ describe('取引の流れと、図の選び方（UI-01、設計書 5.5・5.7）'
     const name = '2 か月目の注文 130 万円。納品の直後へ';
     focus(button(name));
     press(name);
-    expect([heading(), slider('履歴').max, document.activeElement]).toEqual(['2 か月目・納品', '10', button(name)]);
+    expect([where(), slider('履歴').max, document.activeElement]).toEqual(['2 か月目・納品', '10', button(name)]);
     expect(hasButton(/^3 か月目の注文/)).toBe(false); // まだ受注していない所まで戻った
   });
 
@@ -361,7 +361,7 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
     show();
     openExperiment('loan-1');
     const { amount, borrowMonth, repayMonth } = EXPERIMENTS.find(({ id }) => id === 'loan-1')!.conditions.loan!;
-    while (heading() !== `${repayMonth} か月目・借入の返済`) press('Step ▶');
+    while (where() !== `${repayMonth} か月目・借入の返済`) press('Step ▶');
     const lent = man(amount);
     expect(borrowMonth).toBeLessThan(repayMonth);
     expect(table(/^現金の動き/)).toMatchObject({ 借入: `0 ${lent}`, 返済: `−${lent} −${lent}` });
@@ -376,9 +376,9 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
     const here = (): readonly string[] => rows().filter((row) => row.getAttribute('aria-current') === 'true').map((row) => [...row.children].map((cell) => cell.textContent).join(' '));
     expect([rows().length, here()]).toEqual([11, ['3 か月目 不足 12 116 78']]);
     press('2 か月目・納品');
-    expect([heading(), rows().length, here()]).toEqual(['2 か月目・納品', 11, ['2 か月目 納品 130 120 46']]);
+    expect([where(), rows().length, here()]).toEqual(['2 か月目・納品', 11, ['2 か月目 納品 130 120 46']]);
     fireEvent.click(rows()[1]!.lastElementChild!); // 額の所
-    expect([heading(), chosen(TAB)]).toEqual(['1 か月目・受注', '履歴']);
+    expect([where(), chosen(TAB)]).toEqual(['1 か月目・受注', '履歴']);
   });
 
   it('履歴: Tab で入るのは、いまの行だけ。上下の矢印と Home・End で、行を選ぶ（UI-12）', () => {
@@ -393,7 +393,7 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
       return buttons.indexOf(document.activeElement as HTMLButtonElement);
     };
     expect([keys('ArrowUp'), keys('ArrowUp', 'ArrowDown'), keys('Home'), keys('ArrowUp'), keys('End'), keys('ArrowDown'), keys('a')]).toEqual([9, 9, 0, 0, 10, 10, 10]);
-    expect(heading()).toBe('3 か月目・不足'); // 矢印だけでは、移らない
+    expect(where()).toBe('3 か月目・不足'); // 矢印だけでは、移らない
   });
 
   it('結末と上限: 足りない額、要る初めの元手、伸びの上限。元手を足して進んでも、変わらない（DEF-03・04）', () => {

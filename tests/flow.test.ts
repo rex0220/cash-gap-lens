@@ -4,11 +4,13 @@ import { MONTH_ORDER } from '../src/engine/run';
 import { neededOf } from '../src/explain';
 import { EXPERIMENTS } from '../src/samples';
 import { FIRST_VIEW } from '../src/share/view';
-import { man, TEXT } from '../src/text';
+import { man, TEXTS } from '../src/text';
 import { type FlowFigure, flowFigure } from '../src/ui/model/flow';
 import { gapFigure } from '../src/ui/model/gap';
 import { widthOf } from '../src/ui/model/scale';
 import { company, ENDS, MAN } from './helpers';
+
+const TEXT = TEXTS.ja;
 
 // 取引の流れの形（UI-01、設計書 5.7）。棒と額を、記録から別に求めたものと比べる
 
@@ -148,7 +150,7 @@ describe('取引の流れ（UI-01、設計書 5.7）', () => {
 describe('小さいすき間の図（5.5）', () => {
   it('大きい図と同じ印と塗りを描き、字だけを省く', () => {
     const session = at(GROWING, positionOf(GROWING, 4, 'shortage'));
-    const [big, small] = [BIG, { width: 500, height: 100, fontSize: 10.5, isSmall: true }].map((size) => gapFigure(session, null, FIRST_VIEW, size, TEXT.gap)) as [ReturnType<typeof gapFigure>, ReturnType<typeof gapFigure>];
+    const [big, small] = [BIG, { width: 500, height: 100, fontSize: 10.5, isSmall: true }].map((size) => gapFigure(session, null, FIRST_VIEW, size, TEXT)) as [ReturnType<typeof gapFigure>, ReturnType<typeof gapFigure>];
     expect([small.labels, small.months, small.arrow, small.ticks.every(({ text }) => text === null)]).toEqual([[], [], null, true]);
     expect([small.shortages.length, small.topUps.length, small.fills.receivable.length]).toEqual([big.shortages.length, big.topUps.length, big.fills.receivable.length]);
   });

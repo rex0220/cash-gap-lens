@@ -108,7 +108,8 @@ export interface GapFigure {
   readonly labels: readonly Label[];
   /** すき間の高さを示す矢印。2 本の線が近ければ `null` */
   readonly arrow: { readonly x: number; readonly from: number; readonly to: number } | null;
-  readonly unit: { readonly x: number; readonly y: number };
+  /** 左下の単位。縦軸の数より幅が広ければ、字を小さくする（英語の「¥10,000」） */
+  readonly unit: { readonly x: number; readonly y: number; readonly fontSize: number };
 }
 
 /** いま描く範囲。いまの月が入らなければ、入るいちばん小さい範囲（AD-17） */
@@ -137,7 +138,7 @@ export interface FigureSize {
 const NO_LINES: Lines = { equity: [], cash: [] };
 
 /** `before` は、比べている相手。小さい図では、形だけを見せ、数・月・目盛り・◇ を書かない */
-export function gapFigure({ run, position, reached }: Session, before: Run | null, { span: chosen, isAhead }: Pick<View, 'span' | 'isAhead'>, { width, height, fontSize, isSmall }: FigureSize, words: Text['gap']): GapFigure {
+export function gapFigure({ run, position, reached }: Session, before: Run | null, { span: chosen, isAhead }: Pick<View, 'span' | 'isAhead'>, { width, height, fontSize, isSmall }: FigureSize, { gap: words, unit }: Pick<Text, 'gap' | 'unit'>): GapFigure {
   const { records } = run;
   const here = records[position]!;
   const places = placesOf(run);
@@ -159,7 +160,10 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
   if (low < 0) low -= (high - low) * 0.03;
   const values = ticksIn(low, high, tick);
 
-  const box = isSmall ? { left: 4, right: width - 4, top: 4, bottom: height - 4 } : { left: Math.max(...values.map((value) => widthOf(man(value), fontSize))) + 10, right: width - 10, top: fontSize * 0.9, bottom: height - fontSize * 1.7 };
+  // 左の余白には、縦軸の数と、その下の単位が入る。単位が月の数にぶつからないように、広いほうに合わせる
+  const tickWidth = Math.max(...values.map((value) => widthOf(man(value), fontSize)));
+  const unitSize = widthOf(unit, fontSize) > tickWidth + 6 ? fontSize * 0.85 : fontSize;
+  const box = isSmall ? { left: 4, right: width - 4, top: 4, bottom: height - 4 } : { left: Math.max(tickWidth + 10, widthOf(unit, unitSize) + 4), right: width - 10, top: fontSize * 0.9, bottom: height - fontSize * 1.7 };
   const xOf = (place: number): number => box.left + ((box.right - box.left) * Math.min(place, end)) / end;
   const yOf = (yen: number): number => box.top + ((box.bottom - box.top) * (high - yen)) / (high - low);
   /** 記録の、横の始まりと終わり。最後の取引は、36 か月目の終わりまで伸ばす */
@@ -238,7 +242,7 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
     veil: position < reached && to < box.right ? { from: to, to: box.right } : null,
     labels,
     arrow,
-    unit: { x: 2, y: height - fontSize * 0.45 },
+    unit: { x: 2, y: height - fontSize * 0.45, fontSize: unitSize },
   };
 }
 

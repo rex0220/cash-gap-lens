@@ -1,3 +1,4 @@
 // 記録から、画面の文に書く値をまとめる（docs/architecture.md 1 章・5.2）。文は持たない。
 export { type Difference, differencesOf } from './differences';
 export { type Ending, endingOf, limitOf, type Needed, neededOf } from './outcome';
+export { explain, type Moved, type Pair, type Scene, type Split, type Story } from './story';

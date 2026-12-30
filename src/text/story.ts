@@ -1,0 +1,45 @@
+// 解説の文（UI-03・04、設計書 5.10）。explain/story.ts がまとめた値から、題と段落を作る。言語ごとの文は、story-ja.ts と story-en.ts。
+import type { Kind } from '../engine';
+import type { Scene, Split, Story } from '../explain';
+import { signedMan } from './format';
+import type { Text } from './ja';
+
+/** 場面の文。`first` のすぐ次に、分かれ目の段落が入る */
+export interface Told {
+  readonly title: string;
+  readonly first: string;
+  readonly rest: readonly string[];
+}
+
+/** 言語ごとの、解説の文 */
+export interface StoryText {
+  readonly scene: (scene: Scene) => Told;
+  readonly split: (split: Split, kinds: Readonly<Record<Kind, string>>) => string;
+  /** 月を付けた題 */
+  readonly heading: (month: number, title: string) => string;
+  /** 違う条件が 2 つ以上のとき（CMP-06） */
+  readonly unsure: string;
+  readonly monthTotal: (month: number, profit: string, cash: string) => string;
+  readonly end: string;
+}
+
+export interface ToldStory {
+  readonly title: string;
+  readonly paragraphs: readonly string[];
+}
+
+export function tellStory({ month, scene, splits, hasManyDifferences, monthTotal, isEnd }: Story, { story: t, kinds, space }: Pick<Text, 'story' | 'kinds' | 'space'>): ToldStory {
+  const { title, first, rest } = t.scene(scene);
+  // 始まりで分かれるのは、初めの元手が違うときだけ。どの条件のせいかが決まるので、断りは要らない
+  const isUnsure = hasManyDifferences && scene.kind !== 'start';
+  return {
+    title: t.heading(month, title),
+    paragraphs: [
+      first,
+      ...splits.map((split, index) => t.split(split, kinds) + (isUnsure && index === splits.length - 1 ? space + t.unsure : '')),
+      ...rest,
+      ...(monthTotal === null ? [] : [t.monthTotal(month, signedMan(monthTotal.profit), signedMan(monthTotal.cash))]),
+      ...(isEnd ? [t.end] : []),
+    ],
+  };
+}

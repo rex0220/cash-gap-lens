@@ -1,18 +1,18 @@
 // 製品の画面を、本物のマウス・指・キーボードの入力で確かめ、描き替えの時間を測る（設計書 5.4・5.14・5.15、AD-21）。並びは check-screen.mjs で調べる
-// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | gaze | time]。time のほかは、並べて動かせる。time は、ほかに何も動かさずに測る
+// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | gaze | lang | time]。time のほかは、並べて動かせる。time は、ほかに何も動かさずに測る
 import { launch } from './chrome.mjs';
-const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'gaze', 'time'].includes(what)) throw new Error(`hand・keys・gaze・time のどれか: ${what}`);
+const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'gaze', 'lang', 'time'].includes(what)) throw new Error(`hand・keys・gaze・lang・time のどれか: ${what}`);
 const page = await launch(), out = {}; await page.size(1440, 900);
 // 画面なしの Chrome は、窓が選ばれていない扱いで、フォーカスの知らせが出ない。選ばれていることにする
 const inWindow = (enabled) => page.send('Emulation.setFocusEmulationEnabled', { enabled }); await inWindow(true);
-const fresh = async () => { await page.open(process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/'); await page.run(`(async () => {
+const fresh = async (language = 'JA') => { await page.open(process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/'); await page.run(`(async () => {
   const wait = window.wait = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
   window.knob = (k) => document.querySelector('[data-knob="' + k + '"]'); window.press = async (text) => { [...document.querySelectorAll('button')].find((b) => b.firstChild?.textContent === text).click(); await wait(); };
   window.set = (e, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, String(v)); e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
   window.open_ = async (id) => { set(document.querySelector('header select'), id); await wait(); };
   window.focused = () => { const e = document.activeElement; return e.dataset.knob ?? e.getAttribute('aria-label') ?? (e === document.body ? 'BODY' : e.firstChild?.textContent ?? e.tagName); };
-  window.heading = () => document.querySelector('.story h3').textContent;
-  await wait(50);
+  window.heading = () => knob('history').getAttribute('aria-valuetext'); // いる所の名前。解説の題には、起きたことを書く
+  await wait(50); ${language === null ? '' : `await press('${language}');`}
 })()`); };
 const placeOf = (k) => page.run(`(() => { const e = knob('${k}'), r = e.getBoundingClientRect(), at = (e.value - e.min) / (e.max - e.min); return { x: r.left + 8 + (r.width - 16) * at, y: r.top + r.height / 2 }; })()`);
 const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }), touch = (type, x, y) => page.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -85,6 +85,22 @@ await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchP
 await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 // つまみを押さえたまま入り、戻る。古いつまみの入力は届かない（AD-21）
 { const { x, y } = await placeOf('growth'); await mouse('mousePressed', x, y); await mouse('mouseMoved', x + 12, y); const held = await page.run(`knob('growth').value`); await page.run(`[...document.querySelectorAll('button')].find((b) => b.textContent === '⛶ 眺める').click()`); await page.run('wait(100)'); await key('Escape'); await page.run('wait(50)'); await mouse('mouseMoved', x + 40, y); await mouse('mouseReleased', x + 40, y); await page.run('wait()'); out['つまみを押さえたまま入って、戻って、動かす: 値が変わらないか'] = [held, await page.run(`knob('growth').value`)]; }
+}
+if (what === 'lang') {
+// 2 つの言語（UI-06）と、解説の欄（5.5・5.14）
+const click = async (q) => { const { x, y } = await page.run(`(() => { const r = document.querySelector('${q}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await page.run('wait()'); };
+const say = () => page.run(`[document.documentElement.lang, heading(), document.querySelector('.story h3').textContent, document.querySelector('.story [role=status]').textContent]`);
+await fresh(null); out['初めの言語（ブラウザーの言語、画面の言語、覚えているもの）'] = await page.run(`[navigator.language, document.documentElement.lang, localStorage.getItem('cash-gap-lens-language')]`);
+// 動いている間に、マウスで英語にする。止まらず、1 秒ごとに進み続け、押したボタンにフォーカスが残る
+await fresh(); await page.run(`press('▶ Run')`); await page.run('wait(300)'); await click('header [lang=en]'); const during = [await say(), await page.run('focused()')]; await page.run('wait(900)'); during.push(await say()); await page.run(`press('⏸ Pause')`); during.push(await say()); out['動いている間に英語にする: 直後、フォーカス、0.9 秒後、止めた後'] = during;
+// 読み直しても英語のまま
+await fresh(null); out['読み直した後の言語'] = await say(); await page.run(`press('JA')`);
+// つまみを矢印で動かしている途中で言語を替えても、フォーカスが残り、続けた変更が区切れない。元の値に戻すと、元の位置に戻る（STP-05）
+{ await page.run(`(async () => { for (let i = 0; i < 3; i += 1) await press('Step ▶'); knob('growth').focus(); })()`); const now = () => page.run(`[knob('growth').value / 10000, focused(), heading()]`), seen = [await now()]; for (const name of ['ArrowRight', 'ArrowRight']) await key(name); seen.push(await now()); await page.run(`press('EN')`); for (const name of ['ArrowLeft', 'ArrowLeft']) await key(name); seen.push(await now()); out['矢印で伸びを 2 つ増やし、英語にして、2 つ戻す'] = seen; }
+// 不足から、キーボードで、まだ入金されていない売上の納品へ
+await fresh(); await page.run(`(async () => { await press('足りなくなる直前へ'); await press('Step ▶'); })()`); const back = [await say()]; for (let i = 0; i < 80 && !(await page.run('focused()')).startsWith('2 か月目の納品'); i += 1) await key('Tab'); back.push(await page.run('focused()')); await key('Enter'); await page.run('wait()'); back.push(await say(), await page.run('focused()')); out['不足 → 2 か月目の納品へ、フォーカス'] = back;
+// 欄の中の送り。低い窓で、英語の長い文
+await page.size(1280, 600); await fresh('EN'); await page.run(`(async () => { await press('1 month'); await press('Step ▶'); await press('Step ▶'); })()`); out['解説の送り（1280×600）: 送れる高さ、送った所、言語を替えた後、進めた後、ページ'] = await page.run(`(async () => { const p = document.querySelector('.story .scroll-pane'), seen = [p.scrollHeight - p.clientHeight]; p.scrollTop = 20; await wait(50); seen.push(p.scrollTop); await press('JA'); await press('EN'); seen.push(p.scrollTop); await press('Step ▶'); seen.push(p.scrollTop, scrollY); return seen; })()`);
 }
 if (what === 'time') {
 // 描き替えの時間: 入力を 1 つ届けてから、React が画面を直し、並べ終わるまで。色を塗る時間は入らない。もう 1 つは、次に描き終わるまで

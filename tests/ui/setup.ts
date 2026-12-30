@@ -18,6 +18,8 @@ beforeEach(() => {
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(BOX as DOMRect);
   vi.spyOn(console, 'error');
+  localStorage.clear();
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja'); // 名前は、日本語で探す
 });
 
 afterEach(() => {

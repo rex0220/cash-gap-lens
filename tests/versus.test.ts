@@ -3,7 +3,7 @@ import { type Conditions, createRun, matchAt, openSession, placesOf, type Run, t
 import { differencesOf } from '../src/explain';
 import { EXPERIMENTS, type ExperimentId } from '../src/samples';
 import { FIRST_VIEW, type View } from '../src/share/view';
-import { TEXT } from '../src/text';
+import { TEXTS } from '../src/text';
 import { gazeAt } from '../src/ui/model/gaze';
 import { DIAMOND, type GapFigure, gapFigure, RING } from '../src/ui/model/gap';
 import { sessionOf } from '../src/ui/model/player';
@@ -12,6 +12,8 @@ import { matchedRecord, versusAt, writtenDifference, writtenDivergence } from '.
 import { company, ENDS, MAN, profitOf } from './helpers';
 import { naive } from './naive';
 
+const TEXT = TEXTS.ja;
+
 // 「比べる」の値と図、「眺める」の動き（UI-02・05・08・11、CMP-03〜06、設計書 5.6・5.9・5.11）
 
 const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
@@ -19,7 +21,7 @@ const FLAT = company();
 const GROWING = company({ growth: 30 * MAN });
 const conditionsOf = (id: ExperimentId): Conditions => EXPERIMENTS.find((each) => each.id === id)!.conditions;
 const at = (after: Conditions, before: Conditions | null, position: number, reached = position): Session => openSession(after, before, { position, reached });
-const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, session.before, { ...FIRST_VIEW, ...view }, size, TEXT.gap);
+const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, session.before, { ...FIRST_VIEW, ...view }, size, TEXT);
 const positionOf = ({ records }: Run, month: number, kind: string): number => {
   const found = records.findIndex((record) => record.month === month && record.kind === kind);
   if (found < 0) throw new Error(`記録がない: ${month} ${kind}`);
@@ -146,7 +148,7 @@ describe('「前」の線（UI-05・08、CMP-03・05）', () => {
     expect([figure.earlier!.ahead, figure.earlier!.ring]).toEqual([{ equity: [], cash: [] }, null]);
     expect(draw(at(FLAT, GROWING, 3)).earlier!.ring).not.toBeNull();
     const session = at(FLAT, GROWING, last);
-    const alone = gapFigure(session, null, FIRST_VIEW, SIZE, TEXT.gap);
+    const alone = gapFigure(session, null, FIRST_VIEW, SIZE, TEXT);
     expect([alone.earlier, alone.splits, alone.labels.some(({ key }) => key === 'stopped')]).toEqual([null, [], false]);
   });
 
@@ -155,7 +157,7 @@ describe('「前」の線（UI-05・08、CMP-03・05）', () => {
     const figure = draw(at(FLAT, rich, 0));
     const yen = yenOf(figure);
     expect(yen(figure.box.top)).toBeGreaterThan(1000 * MAN);
-    const alone = gapFigure(at(FLAT, null, 0), null, FIRST_VIEW, SIZE, TEXT.gap);
+    const alone = gapFigure(at(FLAT, null, 0), null, FIRST_VIEW, SIZE, TEXT);
     expect(yenOf(alone)(alone.box.top)).toBeLessThan(500 * MAN);
     // 範囲の外の「前」も、縦軸に入らない
     const growing = createRun(conditionsOf('limit-1'));
@@ -164,7 +166,7 @@ describe('「前」の線（UI-05・08、CMP-03・05）', () => {
     expect(yenOf(narrow)(narrow.box.top)).toBeLessThan(inside * 1.15);
     // 「前」は 3 か月目で止まるので、足し続けた後の大きな額は、縦軸に入らない
     const broke = company({ capital: 0, growth: 50 * MAN, costRate: 95 });
-    expect(draw(at(FLAT, broke, 0), { span: 36 }).ticks).toEqual(gapFigure(at(FLAT, null, 0), null, { ...FIRST_VIEW, span: 36 }, SIZE, TEXT.gap).ticks);
+    expect(draw(at(FLAT, broke, 0), { span: 36 }).ticks).toEqual(gapFigure(at(FLAT, null, 0), null, { ...FIRST_VIEW, span: 36 }, SIZE, TEXT).ticks);
     const { records } = createRun(GROWING);
     const whole = draw(at(GROWING, FLAT, records.length - 1), { span: 36 });
     for (let position = 0; position < records.length; position += 7) {
@@ -312,6 +314,13 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(loan![11]!.cash).toBe(6 * MAN); // 返した後の底も、この中に入る
     expect(looks['advance-1']).toContain(`代金の ${conditionsOf('advance-1').advanceRate}%`);
     expect(Object.values(looks).some((look) => /倒産|おすすめ|べき/.test(look))).toBe(false); // BIZ-07、GEN-04
+    // 英語の文も、同じことを書く（UI-06）
+    const english = TEXTS.en.gaze.looks;
+    expect(english['flat-1']).toContain('stops widening in month 2, and cash keeps growing');
+    expect(english['limit-1']).toContain('The gap keeps widening, and cash falls to 0 before it grows');
+    expect(english['early-receipt-1']).toContain('The gap is smaller, and cash does not run short');
+    expect(english['loan-1']).toContain('from month 3 to month 12');
+    expect(english['advance-1']).toContain(`${conditionsOf('advance-1').advanceRate}% is paid with the order`);
   });
 
   it('実験の始まりの状態と同じものを使う（EXP-02）', () => {

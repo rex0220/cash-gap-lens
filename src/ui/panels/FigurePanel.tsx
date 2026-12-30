@@ -79,7 +79,7 @@ function GapTools({ month, view, onView, text: { gap: t } }: Pick<FigurePanelPro
       <Button isOn={view.isAhead} onClick={() => onView({ isAhead: !view.isAhead })}>
         {t.ahead}
       </Button>
-      <Segments label={`${t.span}（${t.months}）`} current={spanFor(view.span, month)} choices={SPANS.map((key) => ({ key, label: String(key), why: key < month ? t.tooNarrow(month) : undefined }))} onChoose={(span) => onView({ span })} />
+      <Segments label={t.span} current={spanFor(view.span, month)} choices={SPANS.map((key) => ({ key, label: String(key), why: key < month ? t.tooNarrow(month) : undefined }))} onChoose={(span) => onView({ span })} />
       <span aria-hidden="true" className="text-xs text-muted">
         {t.months}
       </span>
@@ -97,7 +97,7 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
   const { capitalAndProfit, cash, gap } = gapOf(state);
   // 出していない図（狭い窓の、小さい図）は、大きさが 0 になる
   const size = measured === null || measured.width === 0 || measured.height === 0 ? null : { width: measured.width, height: measured.height, fontSize: chartTextOf(measured, isSmall), isSmall };
-  const gapDrawn = figure === 'gap' && size !== null ? gapFigure(session, before, view, size, text.gap) : null;
+  const gapDrawn = figure === 'gap' && size !== null ? gapFigure(session, before, view, size, text) : null;
   const flow = figure === 'flow' && size !== null ? flowFigure(session, size, text.month) : null;
   const name =
     figure === 'gap'
@@ -113,11 +113,11 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
       {flow?.rows.length === 0 ? <p className="absolute inset-x-0 top-1/3 px-3 text-center text-xs text-muted">{text.flow.none}</p> : null}
       {flow?.rows.map(({ deal, sales, top, height, delivery }) =>
         delivery === null ? null : (
-          <button key={deal} type="button" data-part="row" aria-label={text.flow.row(text.month(deal), man(sales))} onClick={() => act((p) => seek(p, delivery))} style={{ top, height }} className="absolute inset-x-0 rounded-xs hover:bg-ink/8 focus-visible:-outline-offset-2" />
+          <button key={deal} type="button" data-part="row" aria-label={text.flow.row(deal, man(sales))} onClick={() => act((p) => seek(p, delivery))} style={{ top, height }} className="absolute inset-x-0 rounded-xs hover:bg-ink/8 focus-visible:-outline-offset-2" />
         ),
       )}
       {gapDrawn?.splits.map(({ what, divergence, x, y }) => (
-        <button key={what} type="button" data-part="split" aria-label={`${text.versus.toSplit[what]}。${writtenDivergence(divergence, text)}`} onClick={() => act((p) => toDivergence(p, what))} style={{ left: x - 12, top: y - 12 }} className="absolute size-6 rounded-xs hover:bg-ink/15 focus-visible:-outline-offset-2" />
+        <button key={what} type="button" data-part="split" aria-label={text.versus.splitName(text.versus.toSplit[what], writtenDivergence(divergence, text))} onClick={() => act((p) => toDivergence(p, what))} style={{ left: x - 12, top: y - 12 }} className="absolute size-6 rounded-xs hover:bg-ink/15 focus-visible:-outline-offset-2" />
       ))}
     </div>
   );
@@ -136,9 +136,9 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
           <br />
         </>
       )}
-      {figure === 'gap' ? t.now(man(gap), man(capitalAndProfit), man(cash)) : null}
+      {figure === 'gap' ? t.now(man(gap), man(capitalAndProfit), man(cash)) + text.space : null}
       {before === null ? null : <Compared session={session} before={before} figure={figure} text={text} />}
-      {figure === 'gap' ? t.note : text.flow.note + (advanceRate === 0 ? '' : text.flow.advance) + (loan === null ? '' : text.flow.loan)}
+      {(figure === 'gap' ? [t.note] : [text.flow.note, ...(advanceRate === 0 ? [] : [text.flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
     </>
   );
 }
@@ -148,11 +148,11 @@ function Compared({ session, before, figure, text }: { readonly session: Session
   const differences = differencesOf(before.conditions, session.run.conditions).map((each) => writtenDifference(each, text));
   return (
     <span data-part="differences">
-      {figure === 'gap' ? t.lines(before.firstShortage !== null) : null}
+      {figure === 'gap' ? t.lines(before.firstShortage !== null) + text.space : null}
       {t.different}
-      <b className="font-semibold text-ink">{differences.length === 0 ? t.same : differences.join('、')}</b>
-      {t.stop}
-      {differences.length > 1 ? t.many : null}
+      <b className="font-semibold text-ink">{differences.length === 0 ? t.same : differences.join(text.comma)}</b>
+      {t.stop + text.space}
+      {differences.length > 1 ? t.many + text.space : null}
     </span>
   );
 }

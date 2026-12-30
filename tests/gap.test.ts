@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { type Conditions, createRun, openSession, type Session, type State } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
 import { FIRST_VIEW, SPANS, type View } from '../src/share/view';
-import { man, TEXT } from '../src/text';
+import { man, TEXTS } from '../src/text';
 import { termsAt } from '../src/ui/model/equation';
 import { FILLS, type GapFigure, gapFigure, spanFor } from '../src/ui/model/gap';
 import { niceStep, ticksIn, widthOf } from '../src/ui/model/scale';
 import { company, ENDS, MAN, profitOf } from './helpers';
+
+const TEXT = TEXTS.ja;
 
 // すき間の図の形（UI-02・08、ACC-02、設計書 5.6）。残高から、別に求めたものと比べる
 
 const GROWING = company({ growth: 30 * MAN });
 const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
 const at = (conditions: Conditions, position: number, reached = position): Session => openSession(conditions, null, { position, reached });
-const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, null, { ...FIRST_VIEW, ...view }, size, TEXT.gap);
+const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, null, { ...FIRST_VIEW, ...view }, size, TEXT);
 const positionOf = (conditions: Conditions, month: number, kind: string): number => {
   const found = createRun(conditions).records.findIndex((record) => record.month === month && record.kind === kind);
   if (found < 0) throw new Error(`記録がない: ${month} ${kind}`);
@@ -200,6 +202,27 @@ describe('図に書く数（UI-02・06）', () => {
           }
     }
     expect([...lost]).toEqual([]);
+  });
+
+  it('左下の単位は、どちらの言語でも、いちばん左の月の数に重ならず、図からはみ出さない。縦軸の数より広いときだけ、字を小さくする', () => {
+    const narrow = company({ capital: 20 * MAN, growth: 0 }); // 縦軸の数が 2 桁で、左の余白がいちばん狭い
+    const seen = { ja: [] as number[], en: [] as number[] };
+    for (const language of ['ja', 'en'] as const) {
+      const text = TEXTS[language];
+      for (const conditions of [narrow, company(), GROWING, company({ capital: 1000 * MAN, growth: 50 * MAN })])
+        for (const [width, height] of [[975, 769], [637, 291], [414, 236], [342, 523], [348, 187], [247, 173]] as const)
+          for (const span of SPANS) {
+            const { unit, months, box, ticks } = gapFigure(at(conditions, 5), null, { ...FIRST_VIEW, span }, { width, height, fontSize: 12, isSmall: false }, text);
+            const end = unit.x + widthOf(text.unit, unit.fontSize);
+            const first = months[0]!;
+            const where = `${language} ${width}×${height} ${span}`;
+            expect(end, where).toBeLessThanOrEqual(box.left);
+            expect(end, where).toBeLessThan(first.x - widthOf(String(first.month), 12) / 2);
+            expect(unit.fontSize < 12, where).toBe(widthOf(text.unit, 12) > Math.max(...ticks.map(({ value }) => widthOf(man(value), 12))) + 6);
+            seen[language].push(unit.fontSize);
+          }
+    }
+    expect([Math.min(...seen.ja), Math.min(...seen.en)]).toEqual([12, 12 * 0.85]);
   });
 
   it('縦軸の数は、図の下の端に近ければ書かない。0 は、いつもある', () => {
