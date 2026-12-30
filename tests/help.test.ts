@@ -171,36 +171,26 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
     for (const word of ['if all accounts payable, unearned revenue and loans were paid back now', 'includes giving back deposits', 'is not the same as bankruptcy', 'checked over 36 months']) expect(reading('en')).toContain(word);
   });
 
-  it('すき間の説明が、どの条件でも正しい: 代金が入るのが遅いほど大きく、原価を払うのが遅いほど、取引先に待ってもらう分だけ小さい（ACC-02、1H-02）', () => {
-    const words = { ja: ['代金が入るのが遅いほど、すき間は大きくなります。', '原価を払うのが遅いほど、取引先に待ってもらう分だけ、小さくなります。'], en: ['The later the customer pays, the larger the gap.', 'The later the company pays its costs, the smaller the gap, by the amount the suppliers wait for.'] };
+  it('すき間の説明が、どの条件の、どの記録でも正しい: まだ入っていない代金の分だけ大きく、まだ払っていない原価の分だけ小さい（ACC-02、1H-02、1J-01）', () => {
+    const words = { ja: '納品したのにまだ入っていない代金の分だけ、すき間は大きくなります。まだ払っていない原価の分だけ、小さくなります。', en: 'Money still owed by customers for delivered orders makes the gap larger. Costs that the company has not paid yet make it smaller.' };
     const readmes = { ja: '../README.ja.md', en: '../README.md' };
-    for (const language of BOTH) for (const text of [allOf(HELP_TEXTS[language].screen), readFileSync(new URL(readmes[language], import.meta.url), 'utf8')]) for (const word of words[language]) expect(text).toContain(word);
-
-    /** 初めの不足の前までの、月の終わりの記録 */
-    const ends = (conditions: Conditions): readonly TransactionRecord[] => {
-      const { records, firstShortage } = createRun(conditions);
-      return records.slice(0, firstShortage ?? records.length).filter(({ month }, i) => month > 0 && records[i + 1]?.month !== month);
-    };
-    const gap = ({ state }: TransactionRecord): number => gapOf(state).gap;
-    let compared = 0;
-    for (const conditions of ENDS) {
-      const { receiptLag, paymentLag } = conditions;
-      if (receiptLag < 2) {
-        const [sooner, later] = [ends(conditions), ends({ ...conditions, receiptLag: receiptLag + 1 })];
-        for (let i = 0; i < Math.min(sooner.length, later.length); i += 1) {
-          compared += 1;
-          if (gap(later[i]!) < gap(sooner[i]!)) throw new Error(`入金が遅いのに、すき間が小さい: ${JSON.stringify(conditions)}`);
-        }
-      }
-      if (paymentLag === 0) {
-        const [sooner, later] = [ends(conditions), ends({ ...conditions, paymentLag: 1 })];
-        for (let i = 0; i < Math.min(sooner.length, later.length); i += 1) {
-          compared += 1;
-          if (gap(sooner[i]!) - gap(later[i]!) !== later[i]!.state.balances.payable) throw new Error(`支払いを待つ分と、すき間の差が違う: ${JSON.stringify(conditions)}`);
-        }
-      }
+    for (const language of BOTH) for (const text of [allOf(HELP_TEXTS[language].screen), readFileSync(new URL(readmes[language], import.meta.url), 'utf8')]) {
+      expect(text).toContain(words[language]);
+      expect(text).not.toMatch(/遅いほど|The later/);
     }
-    expect(compared).toBeGreaterThan(20_000);
+
+    let seen = 0;
+    for (const conditions of ENDS) for (const { state } of createRun(conditions).records) {
+      const { gap, receivable, payable, advances, loan } = gapOf(state);
+      seen += 1;
+      // 前金と借入の分も小さくする。棒の長さの話ではないので、この文には書かない（5.7）
+      if (gap !== receivable - payable - advances - loan || receivable < 0 || payable < 0) throw new Error(`すき間が、まだ入っていない代金と、まだ払っていない原価から決まらない: ${JSON.stringify(conditions)}`);
+    }
+    expect(seen).toBeGreaterThan(100_000);
+
+    // 「遅いほど大きい」とは書けない。入金が翌月末でも翌々月末でも、1 か月目の終わりには、まだ入っていない
+    const first = (id: ExperimentId): number => gapOf(createRun(EXPERIMENTS.find((each) => each.id === id)!.conditions).records.filter(({ month }) => month === 1).at(-1)!.state).gap;
+    expect(first('early-receipt-1')).toBe(first('growing-1'));
   });
 
   it('利益を「売上」と書かない。売上と利益を取り違える言い方が無い（1H-01）', () => {

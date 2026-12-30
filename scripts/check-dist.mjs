@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
+import { parseSync } from 'vite';
 
 /** 置いてよいもの。試作・ソースマップ・実験の元のファイルなどが混ざったら気づく */
 const ALLOWED = [/^index\.html$/, /^favicon\.svg$/, /^license\.txt$/, /^third-party-licenses\.md$/, /^tailwindcss-license\.txt$/, /^assets\/[\w-]+\.(?:js|css)$/];
@@ -40,12 +41,14 @@ const USES = /** @type {const} */ ([['script', 'スクリプト'], ['stylesheet'
 const READS = /@import|\/\/|\b(?:image-set|image|src)\(|url\(\s*(?!\s*["']?#)/i;
 /** スタイルの注釈と、中に埋めたもの。埋めた SVG は、名前に `http://www.w3.org/` を書く */
 const INERT = [/\/\*[\s\S]*?\*\//g, /url\(\s*(?:"data:[^"\\]*"|'data:[^'\\]*'|data:[^\s"'()\\]*)\s*\)/gi];
-/** スクリプトが通信する命令と、後から別のファイルを読む命令 */
-const TALKS = /\b(?:fetch|importScripts|import)\s*(?:\?\.\s*)?\(|\b(?:XMLHttpRequest|WebSocket|WebTransport|EventSource|sendBeacon)\b/;
-/** スクリプトの頭などで、別のファイルを読む書き方。画面は 1 つにまとめるので、あれば、読む先は `dist/` に無い。ただの言葉の import は、よい */
-const LOADS = /(?<![\w$.])(?:import\s*(?:["'`]|[\w$*{][^;"'`()]*?\bfrom\s*["'`])|export\s*[*{][^;"'`()]*?\bfrom\s*["'`])/;
-/** スクリプトの中の URL。`https:` を省いて、`//` から書いたものも。頭の空白は、ブラウザーが無視する */
-const URLS = /\b(?:https?|wss?):\/\/[^\s"'`)]*|(?<=["'`]\s*)\/\/[\w[][^\s"'`)]*/gi;
+/** スクリプトが通信する命令の名前。後から別のファイルを読む `import(…)` は、名前でなく構文なので、別に見る */
+const TALKS = ['fetch', 'importScripts', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'sendBeacon'];
+/** スクリプトの頭などで、別のファイルを読む文。画面は 1 つにまとめるので、あれば、読む先は `dist/` に無い */
+const LOADS = ['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'];
+/** 文字列の途中に書いた URL */
+const URLS = /(?:https?|wss?):\/\/[^\s"'`)]*/gi;
+/** 文字列が、このサイトの外を指すかを決めるときの、仮の置き場所 */
+const HERE = 'https://here.invalid/';
 /** スクリプトの中に書いてよい URL の始まり。どれも、読みに行くものではない: SVG などの名前、React の間違いの説明、案内のリンク */
 const PLACES = ['http://www.w3.org/', 'https://react.dev/errors/', 'https://github.com/rex0220/cash-gap-lens/'];
 /** HTML の空白。`\s` は U+00A0 なども含むが、それで区切ったタグを、ブラウザーは別の名前のタグとして読む */
@@ -64,6 +67,42 @@ const problems = [];
 
 /** あって、空でない。 @param {string} path */
 const isFilled = (path) => existsSync(join(dir, path)) && statSync(join(dir, path)).size > 0;
+/**
+ * スクリプトの構文の部品を、すべて 1 度ずつ見る（1J-02。字の並びで探すと、ただの言葉で断り、注釈を挟んだものなどを見逃す）
+ * @param {unknown} node
+ * @param {(node: Readonly<Record<string, any>>) => void} look
+ */
+const walk = (node, look) => {
+  if (typeof node !== 'object' || node === null) return;
+  if ('type' in node) look(node);
+  for (const child of Object.values(node)) walk(child, look);
+};
+/** 文字列の中の URL。全体が外を指すか（`//` から書いたもの、頭の空白、逆スラッシュも、ブラウザーと同じに読む）と、途中に書いたもの。 @param {string} text */
+const urlsIn = (text) => {
+  const whole = URL.parse(text, HERE);
+  const isAway = whole !== null && /^(?:https?|wss?):$/.test(whole.protocol) && whole.origin !== new URL(HERE).origin;
+  return new Set([...(isAway ? [text.trim()] : []), ...(text.match(URLS) ?? [])]);
+};
+/** @param {string} url */
+const isKnown = (url) => PLACES.some((place) => URL.parse(url, HERE)?.href.startsWith(place));
+/** スクリプト 1 つの、だめな所。 @param {string} file @param {string} source */
+const wrongInScript = (file, source) => {
+  const { program, errors } = parseSync(file, source);
+  if (errors[0] !== undefined) return [`${file} を読み解けない: ${errors[0].message}`];
+  /** @type {string[]} */
+  const wrong = [];
+  /** @param {string} text */
+  const say = (text) => { for (const url of urlsIn(text)) if (!isKnown(url)) wrong.push(`${file} に、決めていない URL がある: ${url}`); };
+  walk(program, (node) => {
+    if (node.type === 'Identifier' && TALKS.includes(node.name)) wrong.push(`${file} に、通信する命令がある: ${node.name}`);
+    if (node.type === 'ImportExpression') wrong.push(`${file} に、通信する命令がある: import(…)`);
+    if (LOADS.includes(node.type) && node.source) wrong.push(`${file} が、別のファイルを読んでいる: ${node.source.value}`);
+    if (node.type === 'Literal' && typeof node.value === 'string') say(node.value);
+    // 埋め込む値は分からないので、`x` とみなしてつなぐ
+    if (node.type === 'TemplateLiteral') say(node.quasis.map((/** @type {any} */ { value }) => value.cooked ?? value.raw).join('x'));
+  });
+  return wrong;
+};
 /** @param {string} path */
 const read = (path) => (isFilled(path) ? readFileSync(join(dir, path), 'utf8') : '');
 
@@ -77,14 +116,7 @@ if (!isFilled('index.html')) {
     if (!ALLOWED.some((form) => form.test(file))) problems.push(`公開しないはずのファイルがある: ${file}`);
     // このサイトは、自分のファイルのほかに、何も読まない（GEN-03）
     if (file.endsWith('.css') && READS.test(INERT.reduce((text, form) => text.replace(form, ''), read(file)))) problems.push(`${file} が、ほかのファイルを読んでいる`);
-    if (file.endsWith('.js')) {
-      const text = read(file);
-      const talk = TALKS.exec(text)?.[0];
-      if (talk !== undefined) problems.push(`${file} に、通信する命令がある: ${talk}`);
-      const load = LOADS.exec(text)?.[0];
-      if (load !== undefined) problems.push(`${file} が、別のファイルを読んでいる: ${load}`);
-      for (const [url] of text.matchAll(URLS)) if (!PLACES.some((place) => url.startsWith(place))) problems.push(`${file} に、決めていない URL がある: ${url}`);
-    }
+    if (file.endsWith('.js')) problems.push(...wrongInScript(file, read(file)));
   }
 
   // 決めたタグを取り除いて、`<` が残れば断る。知らない書き方は、読み解こうとしない

@@ -8,9 +8,11 @@ const [part = 0, parts = 1, percent = 100] = process.argv.slice(2, 5).map(Number
 if (!(Number.isInteger(part) && part >= 0 && part < parts)) throw new Error(`何組目は、0 から ${parts - 1} まで`);
 const probe = `(async () => {
   const out = {}, add = (what, where) => { (out[what] ??= []).push(where); }, box = (e) => e.getBoundingClientRect(), shown = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  const drawn = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), rem = ${percent} * 0.16; let count = 0, most = 0;
+  const drawn = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), rem = ${percent} * 0.16; let most = 0;
+  // 押した回数ではなく、本当に替わった画面で数える（1J-03）
+  const pairs = new Set(), texts = new Set();
   for (const lang of ['ja', 'en']) {
-    document.querySelector('button[lang=' + lang + ']').click(); await drawn();
+    document.querySelector('button[lang=' + lang + ']').click(); await drawn(); if (document.documentElement.lang !== lang) add('言語が替わらない', lang);
     const mark = document.querySelector('header > :last-child > [aria-haspopup=dialog]:last-child'), right = Math.max(...[...document.querySelectorAll('header button, header select')].map((e) => box(e).right));
     if (!shown(mark) || box(mark).width < 20 || box(mark).height < 20 || box(mark).right > innerWidth || box(mark).right < right) add('? が、右の端に見えない', lang);
     mark.click(); await drawn();
@@ -19,8 +21,11 @@ const probe = `(async () => {
     if (document.activeElement?.getAttribute('role') !== 'tab') add('フォーカスがタブに無い', lang);
     const tabs = [...dialog.querySelectorAll('[role=tab]')]; if (tabs.length !== 5) add('タブの数が違う ' + tabs.length, lang);
     for (const tab of tabs) {
-      tab.click(); await drawn(); count += 1;
-      const at = lang + ' ' + tab.textContent, panel = dialog.querySelector('[role=tabpanel]');
+      tab.click(); await drawn();
+      const at = lang + ' ' + tab.textContent, panel = dialog.querySelector('[role=tabpanel]'), chosen = tabs.filter((e) => e.getAttribute('aria-selected') === 'true');
+      if (chosen.length !== 1 || chosen[0] !== tab || panel.getAttribute('aria-labelledby') !== tab.id) add('押したタブが選ばれない', at);
+      if (texts.has(panel.textContent)) add('中身が、前に見たものと同じ', at);
+      texts.add(panel.textContent); pairs.add(document.documentElement.lang + ' ' + chosen.map((e) => e.dataset.tab));
       most = Math.max(most, panel.scrollHeight / panel.clientHeight);
       if (panel.scrollTop !== 0) add('頭から出ない', at);
       if (box(panel).height < 8 * rem - 1) add('中身の欄が低い ' + Math.round(box(panel).height), at);
@@ -40,7 +45,7 @@ const probe = `(async () => {
     dialog.dispatchEvent(new Event('cancel')); await drawn();
     if (document.querySelector('dialog') !== null || document.activeElement !== mark) add('閉じて戻らない', lang);
   }
-  return { count, most: Number(most.toFixed(1)), out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, 3)]) };
+  return { count: Math.min(pairs.size, texts.size), most: Number(most.toFixed(1)), out: Object.entries(out).map(([k, v]) => [k, v.length, v.slice(0, 3)]) };
 })()`;
 const page = await launch({ text: (16 * percent) / 100, fast: true }); let total = 0, wanted = 0, bad = 0;
 try {
@@ -48,7 +53,7 @@ try {
     if (i % parts !== part) continue;
     await page.size(w, h); await page.open(url);
     if (process.env.BREAK) await page.run(`document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(process.env.BREAK)} })) && 0`);
-    const { count, most, out } = await page.run(probe); total += count; wanted += 10; // 2 つの言語の、5 つのタブ
+    const { count, most, out } = await page.run(probe); total += count; wanted += 10; // 2 つの言語の、5 つのタブ。別々のものを、10 通り見たか
     console.log(`${w}×${h} いちばん長いタブは、欄の ${most} 倍`);
     for (const [k, n, v] of out) { bad += n; console.log(`   ${k}: ${n} 例 ${v.join(' | ')}`); }
     if (shots) for (const lang of ['ja', 'en']) for (const tab of [0, 4]) {

@@ -15,7 +15,7 @@ Cash Gap Lens is a browser teaching tool about the money of a company. You step 
 - **Go from the shortage back to its cause.** If there is not enough cash, the payment is not made and the company stops there. Press the button of a sale that has not been paid for yet to go back to its delivery. You can also see what would happen next if the missing amount were added as capital.
 - **Change the conditions and compare.** Change the growth of sales, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
 - **See the limit on growth.** The screen always shows how much sales can grow every month, under the current conditions, without running short of cash.
-- **Follow each order.** In `Flow of deals`, each order is one row. The later the customer pays, the larger the gap. The later the company pays its costs, the smaller the gap, by the amount the suppliers wait for.
+- **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders makes the gap larger. Costs that the company has not paid yet make it smaller.
 - **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
 - **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the seven experiments play in turn.
 - **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.

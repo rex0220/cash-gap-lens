@@ -576,11 +576,11 @@ describe('手順（HLP-04）', () => {
     expect(outcome()).toContain(T.outcome.enough('116', [3]));
     expect(document.body.textContent).toContain(T.gap.moved);
     tells(9, x['late-payment-1']);
-    // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所で言う。どの窓でも題名の右にあることは、Chrome で見る（check-screen.mjs）
+    // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所と役目で言う。題名の右か、すぐ下にあることは、Chrome で見る（check-screen.mjs。1J-04）
     const menu = screen.getByRole('combobox', { name: T.experiment });
     expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    const MENU = { ja: ['題名の右の欄で', '題名の右の欄で', '同じ欄で', '題名の右の欄で'], en: ['the menu to the right of the title', 'the menu to the right of the title', 'the same menu', 'the menu to the right of the title'] }[language];
-    expect([1, 8, 9].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名の右の|同じ)欄で/g : /the (?:menu to the right of the title|same menu)/g) ?? [])).toEqual(MENU);
+    const MENU = { ja: ['題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '同じ欄で', '題名のそばの、実験を選ぶ欄で'], en: ['the Experiment menu next to the title', 'the Experiment menu next to the title', 'the same menu', 'the Experiment menu next to the title'] }[language];
+    expect([1, 8, 9].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名のそばの、実験を選ぶ|同じ)欄で/g : /the (?:Experiment menu next to the title|same menu)/g) ?? [])).toEqual(MENU);
 
     // 10。眺めて、戻る
     const left = background();

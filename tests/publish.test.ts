@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -159,20 +159,26 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
     'assets/index-c.css': 'x',
   };
   for (const [name, content] of Object.entries(files)) writeFileSync(join(good, name), content);
+  const argumentsFor = (dir: string, base: string): string[] => [join(root, 'scripts/check-dist.mjs'), dir, '--base', base];
   const run = (dir: string, base = '/cash-gap-lens/') => {
-    const { status, stderr } = spawnSync(process.execPath, [join(root, 'scripts/check-dist.mjs'), dir, '--base', base], { encoding: 'utf8' });
+    const { status, stderr } = spawnSync(process.execPath, argumentsFor(dir, base), { encoding: 'utf8' });
     return { status, stderr };
   };
+  /** `run` と同じ。終わりを待つ間に、ほかの例も走らせられる */
+  const runBeside = (dir: string) => new Promise<{ readonly status: unknown; readonly stderr: string }>((done) => {
+    execFile(process.execPath, argumentsFor(dir, '/cash-gap-lens/'), (error, _, stderr) => done({ status: error === null ? 0 : error.code, stderr }));
+  });
   let count = 0;
   /** そろったものを写し、1 か所だけ変える。content が null なら消す */
-  const broken = (name: string, content: string | null) => {
+  const spoiled = (name: string, content: string | null): string => {
     const dir = join(work, `broken-${(count += 1)}`);
     cpSync(good, dir, { recursive: true });
     mkdirSync(join(dir, name, '..'), { recursive: true });
     if (content === null) rmSync(join(dir, name));
     else writeFileSync(join(dir, name), content);
-    return run(dir);
+    return dir;
   };
+  const broken = (name: string, content: string | null) => run(spoiled(name, content));
 
   it('そろっていれば通る', () => {
     expect(run(good)).toEqual({ status: 0, stderr: '' });
@@ -196,7 +202,7 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
   const SPLIT = ['\u00a0', '\v', '\u3000'].flatMap((space) =>
     ['<script ', '" crossorigin src', '<div ', 'id="root">'].map((from): [string, string | null, string] => ['index.html', PAGE.replace(from, from.endsWith('>') ? `id="root"${space}>` : from.replace(' ', space)), UNKNOWN]),
   );
-  it.each([
+  it.concurrent.each([
     ['index.html', null, 'index.html が無い'],
     ['index.html', PAGE.replaceAll('/cash-gap-lens/', '/'), ELSEWHERE],
     ['index.html', PAGE.replace('/cash-gap-lens/assets/index-c.css', 'https://example.com/a.css'), ELSEWHERE],
@@ -239,14 +245,21 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
     ['assets/index-c.css', '@import "https://example.com/a.css";', 'ほかのファイルを読んでいる'],
     // `url()` のほかの読み方も
     ...['url( "a.png")', 'url(/a.png)', 'url("./a.png")', 'image-set("a.png" 1x)', '-webkit-image-set("a.png" 1x)', 'image("a.png")', 'src("a.png")', 'var(--a, "//example.com/a.png")'].map((value): [string, string, string] => ['assets/index-c.css', `a{background:${value}}`, 'ほかのファイルを読んでいる']),
-    ...['fetch("/a")', 'window.fetch("/a")', 'import("/a.js")', 'importScripts("/a.js")', 'new XMLHttpRequest', 'new WebSocket(a)', 'new EventSource(a)', 'navigator.sendBeacon(a)', 'fetch?.("/a")', 'fetch ("/a")', 'window.fetch ?. ("/a")'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '通信する命令がある']),
+    ...['fetch("/a")', 'window.fetch("/a")', 'import("/a.js")', 'importScripts("/a.js")', 'new XMLHttpRequest', 'new WebSocket(a)', 'new WebTransport(a)', 'new EventSource(a)', 'navigator.sendBeacon(a)', 'fetch?.("/a")', 'fetch ("/a")', 'window.fetch ?. ("/a")'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '通信する命令がある']),
     ...['https://example.com/a.js', 'http://example.com', 'wss://example.com', 'https://github.com/rex0220/other', 'https://www.w3.org.example.com/'].map((url): [string, string, string] => ['assets/index-a_B-1.js', `a="${url}"`, `決めていない URL がある: ${url}`]),
     // `https:` を省いた URL
     ...['"', "'", '`'].map((quote): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src=${quote}//example.org/pixel${quote}`, '決めていない URL がある: //example.org/pixel']),
     // 頭の空白は、ブラウザーが無視する
-    ...[' ', '\t', '  \n'].map((space): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src="${space}//cdn.example.org/pixel"`, '決めていない URL がある: //cdn.example.org/pixel']),
+    ...[' ', '\t', '  \\n'].map((space): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src="${space}//cdn.example.org/pixel"`, '決めていない URL がある: //cdn.example.org/pixel']),
     // 初めに、別のファイルを読む書き方
     ...['import"./b.js"', 'import "./b.js";x()', "import x from './b.js'", 'import{a as b}from"./b.js"', 'import*as a from"./b.js"', 'import a,{b}from"./b.js"', 'import {\n  a,\n  b,\n} from "./b.js"', 'export*from"./b.js"', 'export * as a from "./b.js"', 'export{a}from"./b.js"', 'x();import"./b.js"'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '別のファイルを読んでいる']),
+    // 字の並びで探すと見逃すもの（1J-02）: ASCII でない名前、引用符で囲んだ名前、間の注釈、字の番号で書いたもの
+    ...['import あ from "./b.js"', 'import { "a-b" as a } from "./b.js"', 'import/* */"./b.js"', 'export/* */{a}/* */from"./b.js"'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '別のファイルを読んでいる: ./b.js']),
+    ...['import/* */("/a.js")', 'fetch/* */("/a")', 'f=fetch;f("/a")'].map((code): [string, string, string] => ['assets/index-a_B-1.js', code, '通信する命令がある']),
+    ...[' //例え.jp/a', '//[::1]/a', '\\\\\\\\example.org/a', '\\u002f/example.org/a'].map((url): [string, string, string] => ['assets/index-a_B-1.js', `new Image().src="${url}"`, '決めていない URL がある: ']),
+    ...['`//${a}/b`', '`https://${a}/b`', '`${a}https://example.org/`', '"https://react.dev/errors/1 https://example.org/"', '"https://github.com/rex0220/cash-gap-lens/../other"'].map((code): [string, string, string] => ['assets/index-a_B-1.js', `a=${code}`, '決めていない URL がある: ']),
+    // 読み解けないスクリプトは、確かめられないので断る
+    ['assets/index-a_B-1.js', 'a="', '読み解けない'],
     // 埋めたものの後ろにあるものも、見逃さない
     ...['url("data:image/svg+xml,a"),url("//example.com/a.png")', "url('data:,\"'),url(https://example.com/a.png)", 'url(data:,a),url(b.png)'].map((value): [string, string, string] => ['assets/index-c.css', `a{background:${value}}`, 'ほかのファイルを読んでいる']),
     ['license.txt', null, 'Cash Gap Lens の表示が無い'],
@@ -268,8 +281,8 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
     ['index.html', PAGE.replace(/<link rel="icon"[^>]*>/, '$&$&'), 'アイコンを 1 つより多く読んでいる'],
     ['prototypes/viewer.html', 'x', '公開しないはずのファイルがある: prototypes/viewer.html'],
     ['assets/index-a_B-1.js.map', 'x', '公開しないはずのファイルがある: assets/index-a_B-1.js.map'],
-  ])('%s を壊すと、見つける（%#）', (name, content, message) => {
-    const { status, stderr } = broken(name, content);
+  ])('%s を壊すと、見つける（%#）', async (name, content, message) => {
+    const { status, stderr } = await runBeside(spoiled(name, content));
     expect(status).toBe(1);
     expect(stderr).toContain(message);
   });
@@ -290,10 +303,12 @@ describe('dist の確かめ（REL-01・REL-03）', () => {
 
   it('スクリプトの中の、読み込みでない import・export は通る', () => {
     expect(broken('assets/index-a_B-1.js', 'a="import data from here";b={import:"x",export:"y"};c.import="z";d="export the books";important="w";import_from="v";export{a as b};')).toEqual({ status: 0, stderr: '' });
+    // 画面の文にある、ただの言葉（1J-02）
+    expect(broken('assets/index-a_B-1.js', 'a="Click import";b="use import (a)";c="fetch (it)";d=`WebSocket ${a}`;e=/import "a"/;f=import.meta.url')).toEqual({ status: 0, stderr: '' });
   });
 
   it('スクリプトの中の、URL でない `//` は通る', () => {
-    expect(broken('assets/index-a_B-1.js', 'a="a//b";b="// x";c=/[/]/;d="//";//注釈')).toEqual({ status: 0, stderr: '' });
+    expect(broken('assets/index-a_B-1.js', 'a="a//b";b="// x";c=/[/]/;d="//";e=`${a}//b`;//注釈 https://example.com/')).toEqual({ status: 0, stderr: '' });
   });
 
   // アイコンが無くても、数を取り違えない
