@@ -10,9 +10,11 @@ import { MEASURES } from './versus';
 const MONTH = 24;
 const LAST = 36 * MONTH;
 
-/** すき間を作っている 4 つ。初めの 1 つは現金を減らし、残りは増やす */
-export const FILLS = ['receivable', 'loan', 'advances', 'payable'] as const;
+/** すき間を作っている 5 つ。初めの 2 つは現金を減らし、残りは増やす */
+export const FILLS = ['receivable', 'workInProgress', 'loan', 'advances', 'payable'] as const;
 export type FillKey = (typeof FILLS)[number];
+/** 現金を減らす側か（UI-02・14） */
+export const isReducing = (key: FillKey): boolean => key === 'receivable' || key === 'workInProgress';
 
 /** 取引 1 件ぶんの、塗りの長方形 */
 export interface Band {
@@ -115,12 +117,14 @@ export interface GapFigure {
 /** いま描く範囲。いまの月が入らなければ、入るいちばん小さい範囲（AD-17） */
 export const spanFor = (chosen: Span, month: number): Span => SPANS.find((span) => span >= chosen && span >= month) ?? 36;
 
-/** 塗りの積み方（円）。売掛金は「元手＋利益」から下へ。その底から、残りの 3 つを上へ積むと、現金の高さになる（ACC-02） */
+/** 塗りの積み方（円）。売掛金と、作りかけは「元手＋利益」から下へ。その底から、残りの 3 つを上へ積むと、現金の高さになる（ACC-02） */
 export function stackOf(gap: Gap): Readonly<Record<FillKey, { readonly lower: number; readonly upper: number }>> {
-  const floor = gap.capitalAndProfit - gap.receivable;
+  const middle = gap.capitalAndProfit - gap.receivable;
+  const floor = middle - gap.workInProgress;
   const [loan, advances] = [floor + gap.loan, floor + gap.loan + gap.advances];
   return {
-    receivable: { lower: floor, upper: gap.capitalAndProfit },
+    receivable: { lower: middle, upper: gap.capitalAndProfit },
+    workInProgress: { lower: floor, upper: middle },
     loan: { lower: floor, upper: loan },
     advances: { lower: loan, upper: advances },
     payable: { lower: advances, upper: advances + gap.payable },
@@ -152,7 +156,7 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
   const theirPlaces = before === null ? [] : placesOf(before);
 
   // 縦軸は、範囲の中の、「後」の全部の記録と「前」で決める。進めても動かない
-  const floors = gaps.map((gap) => stackOf(gap).receivable.lower);
+  const floors = gaps.map((gap) => stackOf(gap).workInProgress.lower);
   let low = Math.min(0, ...floors);
   let high = Math.max(...[...gaps, ...others.filter((_, index) => theirPlaces[index]! < end)].flatMap(({ capitalAndProfit, cash }) => [capitalAndProfit, cash]));
   const tick = niceStep(high - low, isSmall ? 3 : Math.max(2, height / 55));
@@ -235,7 +239,7 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
     monthLines: count(span / every - 1, every).map((month) => xOf(month * MONTH)),
     months: isSmall ? [] : count(Math.floor(span / labelEvery), labelEvery).map((month) => ({ month, x: xOf((month - 0.5) * MONTH), isNow: month === here.month })),
     zero: yOf(0),
-    fills: { receivable: bandsOf('receivable'), loan: bandsOf('loan'), advances: bandsOf('advances'), payable: bandsOf('payable') },
+    fills: { receivable: bandsOf('receivable'), workInProgress: bandsOf('workInProgress'), loan: bandsOf('loan'), advances: bandsOf('advances'), payable: bandsOf('payable') },
     lines: linesIn(0, Math.min(reached, lastInside)),
     ahead: isShownAhead ? linesIn(reached, next === -1 ? lastInside : next) : NO_LINES,
     shortages,

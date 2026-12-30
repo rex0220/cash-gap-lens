@@ -9,16 +9,18 @@ import { DIAMOND, type GapFigure, gapFigure, RING } from '../src/ui/model/gap';
 import { sessionOf } from '../src/ui/model/player';
 import { widthOf } from '../src/ui/model/scale';
 import { matchedRecord, versusAt, writtenDifference, writtenDivergence } from '../src/ui/model/versus';
-import { company, ENDS, MAN, profitOf } from './helpers';
+import { company, ENDS, endsWith, MAN, profitOf } from './helpers';
 import { naive } from './naive';
 
 const TEXT = TEXTS.ja;
 
-// 「比べる」の値と図、「眺める」の動き（UI-02・05・08・11、CMP-03〜06、設計書 5.6・5.9・5.11）
+// 「比べる」の値と図、「眺める」の動き（UI-02・05・08・11・14、CMP-03〜06、EXP-05、設計書 5.6・5.9・5.11・6.8）
 
 const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
 const FLAT = company();
 const GROWING = company({ growth: 30 * MAN });
+/** 「開発が長い会社」と「長い開発で前金をもらう」。画面に出すまでは、条件を直に書く */
+const [LONG, LONG_ADVANCE] = [company({ developmentMonths: 4 }), company({ developmentMonths: 4, advanceRate: 30 })];
 const conditionsOf = (id: ExperimentId): Conditions => EXPERIMENTS.find((each) => each.id === id)!.conditions;
 const at = (after: Conditions, before: Conditions | null, position: number, reached = position): Session => openSession(after, before, { position, reached });
 const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, session.before, { ...FIRST_VIEW, ...view }, size, TEXT);
@@ -45,25 +47,29 @@ describe('違う条件（CMP-06）', () => {
     }
   });
 
-  it('7 つのどれが違っても出る。順は、いつも同じ', () => {
-    const changes: Partial<Conditions> = { capital: 0, growth: 30 * MAN, costRate: 95, receiptLag: 1, paymentLag: 1, advanceRate: 30, loan: { amount: 80 * MAN, borrowMonth: 2, repayMonth: 5 } };
+  it('8 つのどれが違っても出る。順は、いつも同じ', () => {
+    const changes: Partial<Conditions> = { capital: 0, growth: 30 * MAN, costRate: 95, receiptLag: 1, paymentLag: 1, advanceRate: 30, developmentMonths: 4, loan: { amount: 80 * MAN, borrowMonth: 2, repayMonth: 5 } };
     for (const [key, value] of Object.entries(changes)) expect(differencesOf(FLAT, company({ [key]: value })).map((each) => each.key)).toEqual([key]);
     const all = differencesOf(FLAT, company(changes));
-    expect(all.map((each) => writtenDifference(each, TEXT))).toEqual(['伸び（月） 0 → 30', '初めの元手 200 → 0', '原価の割合 80% → 95%', '前金 0% → 30%', '入金 翌々月末 → 翌月末', '支払い 当月末 → 翌月末', '借入 無し → 80（2 か月目に借り、5 か月目に返す）']);
+    expect(all.map((each) => writtenDifference(each, TEXT))).toEqual(['伸び（月） 0 → 30', '初めの元手 200 → 0', '原価の割合 80% → 95%', '前金 0% → 30%', '入金 翌々月末 → 翌月末', '支払い 当月末 → 翌月末', '開発 1 か月 → 4 か月', '借入 無し → 80（2 か月目に借り、5 か月目に返す）']);
   });
 });
 
-/** 「前」と「後」の組。実験の 5 つ、範囲の端、両方が不足するもの、同じ条件 */
+/** 「前」と「後」の組。実験の 5 つ、範囲の端、両方が不足するもの、同じ条件、開発の月数が違うもの */
 const PAIRS: readonly (readonly [Conditions, Conditions])[] = [
   ...EXPERIMENTS.flatMap(({ id, before }) => (before === null ? [] : [[conditionsOf(before), conditionsOf(id)] as const])),
   ...Array.from({ length: 40 }, (_, index) => [ENDS[(index * 131) % ENDS.length]!, ENDS[(index * 59 + 17) % ENDS.length]!] as const),
   [GROWING, GROWING],
   [GROWING, FLAT],
   [GROWING, company({ growth: 30 * MAN, costRate: 81 })],
+  [FLAT, LONG],
+  [LONG, FLAT],
+  [LONG, LONG_ADVANCE],
+  ...[2, 3, 4, 5, 6].flatMap((months) => [months, months * 31].map((index) => [endsWith((months % 6) + 1)[(index * 131) % ENDS.length]!, endsWith(months)[(index * 59 + 17) % ENDS.length]!] as const)),
 ];
 
 describe('「比べる」の欄の値（UI-05、CMP-03〜05）', () => {
-  it('すべての組の、すべての記録で、同じ所の 3 つの額が、その 2 つの記録の値と合う。「前」が止まった知らせは、初めの不足の場所を過ぎてから', () => {
+  it('すべての組の、すべての記録で、同じ所の 4 つの額が、その 2 つの記録の値と合う。「前」が止まった知らせは、初めの不足の場所を過ぎてから', () => {
     for (const [before, after] of PAIRS) {
       const session = openSession(after, before);
       const [mine, theirs] = [session.run, createRun(before)];
@@ -77,6 +83,7 @@ describe('「比べる」の欄の値（UI-05、CMP-03〜05）', () => {
           cash: { before: found.state.balances.cash, after: state.balances.cash },
           profit: { before: profitOf(found.state.balances), after: profitOf(state.balances) },
           receivable: { before: found.state.balances.receivable, after: state.balances.receivable },
+          workInProgress: { before: found.state.balances.workInProgress, after: state.balances.workInProgress },
         });
         const stopped = stop < right ? theirs.records[theirs.firstShortage!]! : null;
         expect(values.stoppedAt).toEqual(stopped && { month: stopped.month, payment: stopped.shortage!.payment });
@@ -108,6 +115,48 @@ describe('「比べる」の欄の値（UI-05、CMP-03〜05）', () => {
     expect([writtenDivergence(divergences.profit!, TEXT), writtenDivergence(divergences.cash!, TEXT)]).toEqual(['2 か月目の納品（前 40、後 46）', '2 か月目の原価の支払い（前 40、後 16）']);
     const same = versusAt(openSession(GROWING, GROWING), createRun(GROWING));
     expect([same.divergences, same.isCut]).toEqual([{ profit: null, cash: null }, true]);
+  });
+});
+
+describe('月末の現金の入れ替わりの 1 行（EXP-05、設計書 6.6・6.8）', () => {
+  /** 「比べる」の欄に出す文。出さなければ `null` */
+  const said = (before: Conditions, after: Conditions, { versus: t } = TEXT): string | null => {
+    const { crossing, isCut } = versusAt(openSession(after, before), createRun(before));
+    return crossing === null ? null : crossing === 'none' ? t.noCrossing(isCut) : t.crossing(crossing.month, crossing.since, crossing.first, String(crossing.before / MAN), String(crossing.after / MAN));
+  };
+
+  it('横ばいの会社と、開発が長い会社: 初めは長いほうが多く、4 か月目に逆になる。「前」と「後」を入れ替えると、そのとおりに書く', () => {
+    expect([said(FLAT, LONG), said(LONG, FLAT)]).toEqual(['月末の現金は、初めは「後」が多く、4 か月目に逆になる（前 80、後 0）。', '月末の現金は、初めは「前」が多く、4 か月目に逆になる（前 0、後 80）。']);
+    expect(said(FLAT, LONG, TEXTS.en)).toBe('At month end, “after” has more cash at first, but it is the other way round in month 4 (before 80, after 0).');
+  });
+
+  it('1 か月目が同じ額なら、差が付いた月から書く', () => {
+    const [late, long] = [company({ paymentLag: 1 }), company({ paymentLag: 1, developmentMonths: 4 })];
+    expect(said(late, long)).toBe('月末の現金は、2 か月目からは「後」が多く、4 か月目に逆になる（前 160、後 80）。');
+    expect(said(late, long, TEXTS.en)).toBe('At month end, “after” has more cash from month 2, but it is the other way round in month 4 (before 160, after 80).');
+  });
+
+  it('ほかの条件も違えば、開発の短いほうが初めに多いこともある（2R-02）', () => {
+    expect(said(FLAT, company({ capital: 130 * MAN, developmentMonths: 4 }))).toBe('月末の現金は、初めは「前」が多く、2 か月目に逆になる（前 40、後 70）。');
+  });
+
+  it('逆にならなければ、そう書く。どちらかが不足するなら、不足するまで。どちらも足りるなら、36 か月', () => {
+    const enough = [company({ capital: 1000 * MAN, receiptLag: 0, paymentLag: 1 }), company({ capital: 1000 * MAN, receiptLag: 0, paymentLag: 1, developmentMonths: 4 })] as const; // 入金が先に来るので、短いほうが、初めから多い
+    expect(enough.map((each) => naive(each).shortages.length)).toEqual([0, 0]);
+    expect([said(...enough), said(...enough, TEXTS.en)]).toEqual(['月末の現金は、36 か月、逆にならない。', 'At month end, the one with more cash does not change in the 36 months.']);
+    const poor = [company({ capital: 0 }), company({ capital: 0, developmentMonths: 4 })] as const; // 1 か月目に、どちらも不足する
+    expect([said(...poor), said(...poor, TEXTS.en)]).toEqual(['月末の現金は、どちらかが不足するまで、逆にならない。', 'At month end, the one with more cash does not change before one of them runs short.']);
+  });
+
+  it('開発の月数が同じ 2 つでは、ほかの条件が違っても、出さない。いまの所によらず、同じ文になる', () => {
+    for (const [before, after] of PAIRS) {
+      const session = openSession(after, before);
+      const theirs = createRun(before);
+      const { crossing } = versusAt(session, theirs);
+      expect(crossing === null).toBe(before.developmentMonths === after.developmentMonths);
+      for (const position of [1, 9, session.run.records.length - 1]) expect(versusAt({ ...session, position }, theirs).crossing).toEqual(crossing);
+    }
+    expect([said(LONG, LONG_ADVANCE), said(LONG, LONG)]).toEqual([null, null]);
   });
 });
 

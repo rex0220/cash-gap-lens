@@ -44,8 +44,8 @@ const Row = ({ label, hint, amounts, isSum = false }: RowProps) => (
   </tr>
 );
 
-/** 3 つの表（ACC-03）。いまの記録の後の値 */
-export function StatementsTab({ session: { run, position }, text }: { readonly session: Session; readonly text: Text }) {
+/** 3 つの表（ACC-03）。いまの記録の後の値。`isWorkShown` は、仕掛品の行を出すか（AD-27） */
+export function StatementsTab({ session: { run, position }, isWorkShown, text }: { readonly session: Session; readonly isWorkShown: boolean; readonly text: Text }) {
   const { profitAndLoss, balanceSheet, cashFlow } = statementsAt(run, position);
   const t = text.values;
   const { profitAndLoss: pl, balanceSheet: bs, cashFlow: cf } = t;
@@ -84,6 +84,7 @@ export function StatementsTab({ session: { run, position }, text }: { readonly s
         <tbody>
           {accountRow('cash', assets.cash)}
           {accountRow('receivable', assets.receivable)}
+          {isWorkShown ? accountRow('workInProgress', assets.workInProgress) : null}
           <Row label={t.sum} amounts={[assets.total]} isSum />
         </tbody>
         <tbody>

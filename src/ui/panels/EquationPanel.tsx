@@ -1,11 +1,11 @@
 import { man, signedMan, type Text } from '../../text';
-import { termsAt, type TermKey } from '../model/equation';
+import { hasWork, shownOf, termsAt, type TermKey, TERMS } from '../model/equation';
 import { comparedWith, type Player, recordOf } from '../model/player';
 import { matchedRecord } from '../model/versus';
 import { fillOf } from './Fills';
 
 /** 式の中の、額の前に付ける記号 */
-const SIGNS: Readonly<Record<TermKey, string>> = { cash: '', capital: '＝', profit: '＋', receivable: '−', payable: '＋', advances: '＋', loan: '＋' };
+const SIGNS: Readonly<Record<TermKey, string>> = { cash: '', capital: '＝', profit: '＋', receivable: '−', workInProgress: '−', payable: '＋', advances: '＋', loan: '＋' };
 
 /** 図の線と塗りの見本。元手と利益の累計は、合わせて 1 本の線 */
 export function Swatch({ term }: { readonly term: TermKey }) {
@@ -17,17 +17,20 @@ export function Swatch({ term }: { readonly term: TermKey }) {
   );
 }
 
-/** 式の欄（ACC-02、UI-09）。いまの 7 つの額と、いまの取引で動いた額。比べていれば、同じ所の「前」の額も。8 つめの場所に、単位を書く */
+/** 式の欄（ACC-02、UI-09・14）。いまの額と、いまの取引で動いた額。比べていれば、同じ所の「前」の額も。作りかけは、開発が長い会社があるときだけ出す。終わりの場所に、単位を書く */
 export function EquationPanel({ player, text }: { readonly player: Player; readonly text: Text }) {
   const t = text.equation;
   const { session } = player;
   const before = comparedWith(player);
   const earlier = before && termsAt({ run: before, position: matchedRecord(session, before).position });
   const { topUps } = recordOf(session).state;
+  const isWorkShown = hasWork(session.run, before);
+  const shown = new Set(shownOf(TERMS, isWorkShown));
   return (
     <section aria-label={t.title} className="equation-panel rounded-md border border-line bg-panel px-2.5 py-1">
-      <dl className="equation">
+      <dl className={isWorkShown ? 'equation has-work' : 'equation'}>
         {termsAt(session).map(({ key, amount, change }, index) => {
+          if (!shown.has(key)) return null;
           const hasParts = key === 'capital' && topUps > 0;
           return (
             <div key={key} title={t.hints[key]} className="term min-w-0">

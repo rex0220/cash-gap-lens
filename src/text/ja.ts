@@ -126,9 +126,12 @@ export const ja = {
     advanceRate: '前金',
     receiptLag: '入金',
     paymentLag: '支払い',
+    developmentMonths: '開発',
     loan: '借入',
     ...loan,
     lags: ['当月末', '翌月末', '翌々月末'] as readonly string[],
+    /** 開発の月数の値 */
+    months: (months: number): string => `${months} か月`,
     noLoan: '無し',
     hasLoan: 'あり',
     /** 借入の全部を、1 つに書く */
@@ -185,7 +188,9 @@ export const ja = {
     name: (equity: string, cash: string, gap: string, short: string | null, isComparing: boolean): string => `すき間の図。元手＋利益 ${equity} 万円、現金 ${cash} 万円、すき間 ${gap} 万円${short === null ? '' : `。支払いに ${short} 万円足りない`}${isComparing ? '。「前」の 2 本の線を、点線で重ねている' : ''}`,
     now: (gap: string, equity: string, cash: string): string => `すき間 ${gap}（元手＋利益 ${equity} − 現金 ${cash}）。`,
     note: '0 より下は、いま買掛金などをすべて返すとしたら足りない分。実際に支払えない所には ✕ が付く。',
-    /** 支払いが翌月末のとき（EXP-01）。入金が翌月末・翌々月末の条件と、当月末の条件 */
+    /** 開発が 2 か月以上の会社。作りかけの塗りは、隠れることが多い（設計書の P39） */
+    covered: '現金の線より下では、売掛金と作りかけの上に、買掛金などを重ねて塗る。',
+    /** 支払いが翌月末のとき（EXP-01）。すき間があるときと、入金が当月末で開発が 1 か月の、すき間が無いとき */
     moved: '支払いを待ってもらう分だけ、すき間は小さくなる。その分が取引先へ移るだけで、取引先の入金は 1 か月遅くなる。',
     later: '支払いを待ってもらう分だけ、現金が多く残る。その分、取引先の入金は 1 か月遅くなる。',
   },
@@ -211,7 +216,7 @@ export const ja = {
     /** 損益計算書 */
     profitAndLoss: { title: '損益計算書', about: 'いくらもうけたか', sales: '売上', costOfSales: '売上原価', profit: '利益' },
     /** 貸借対照表 */
-    balanceSheet: { title: '貸借対照表', about: 'いま何を持ち、どこから来たか', has: '持っているもの', from: 'どこから来たか', cash: '現金', receivable: '売掛金', payable: '買掛金', advances: '前受金', loan: '借入金', capital: '資本金（元手）', profit: '利益の累計' },
+    balanceSheet: { title: '貸借対照表', about: 'いま何を持ち、どこから来たか', has: '持っているもの', from: 'どこから来たか', cash: '現金', receivable: '売掛金', workInProgress: '仕掛品（作りかけ）', payable: '買掛金', advances: '前受金', loan: '借入金', capital: '資本金（元手）', profit: '利益の累計' },
     /** 現金の動き */
     cashFlow: { title: '現金の動き', about: 'いくら入り、いくら出たか', opening: '始めの現金', advances: '前金', receipts: '入金', costPayments: '原価の支払い', operating: '営業の合計', capital: '元手', borrowed: '借入', repaid: '返済', financing: '財務の合計', closing: '終わりの現金' },
     history: { name: '着いたことのある取引の一覧', kind: '取引', amount: '額', cash: '現金', profit: '利益の累計' },
@@ -230,7 +235,7 @@ export const ja = {
     before: '前',
     after: '後',
     difference: '差',
-    rows: { cash: '現金', profit: '利益の累計', receivable: '売掛金' },
+    rows: { cash: '現金', profit: '利益の累計', receivable: '売掛金', workInProgress: '作りかけ' },
     lowest: '最少の現金',
     limit: '伸びの上限',
     short: (short: string): string => `${short} 足りない`,
@@ -243,6 +248,9 @@ export const ja = {
       profit: (isCut: boolean): string => `利益は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
       cash: (isCut: boolean): string => `現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
     },
+    /** 開発の月数が違う 2 つの、月末の現金の入れ替わり（EXP-05）。`since` は、初めて差が付いた月、`first` は、そのとき多かったほう */
+    crossing: (month: number, since: number, first: 'before' | 'after', before: string, after: string): string => `月末の現金は、${since === 1 ? '初めは' : `${since} か月目からは`}「${first === 'before' ? '前' : '後'}」が多く、${month} か月目に逆になる（前 ${before}、後 ${after}）。`,
+    noCrossing: (isCut: boolean): string => `月末の現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、逆にならない。`,
     stoppedAt: (month: number, payment: Payment): string => `「前」は、${month} か月目の${kinds[payment]}で不足して止まった。上の「前」は、その手前の額。`,
     topUps: (added: string): string => `「後」は、足した元手 ${added} を含む。`,
     noBefore: '「前」がまだ無い。条件を変えると、変える前が「前」になる。',
@@ -280,9 +288,9 @@ export const ja = {
 
   equation: {
     title: '式の欄',
-    terms: { cash: '現金', capital: '元手', profit: '利益の累計', receivable: '売掛金', payable: '買掛金', advances: '前受金', loan: '借入金' },
+    terms: { cash: '現金', capital: '元手', profit: '利益の累計', receivable: '売掛金', workInProgress: '作りかけ', payable: '買掛金', advances: '前受金', loan: '借入金' },
     /** 短い説明（GEN-05）。貸借対照表にも添える */
-    hints: { cash: '手元のお金', capital: '初めと足した分', profit: '売上 − 原価', receivable: '未入金の売上', payable: '未払いの代金', advances: '納品前の入金', loan: '返すお金' },
+    hints: { cash: '手元のお金', capital: '初めと足した分', profit: '売上 − 原価', receivable: '未入金の売上', workInProgress: '納品前の原価', payable: '未払いの代金', advances: '納品前の入金', loan: '返すお金' },
     parts: (first: string, added: string): string => `${first}＋足した ${added}`,
   },
 };

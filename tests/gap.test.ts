@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { type Conditions, createRun, openSession, type Session, type State } from '../src/engine';
+import { type Conditions, createRun, dealOf, openSession, type Session, type State } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
 import { FIRST_VIEW, SPANS, type View } from '../src/share/view';
 import { man, TEXTS } from '../src/text';
-import { termsAt } from '../src/ui/model/equation';
+import { hasWork, shownOf, termsAt, TERMS } from '../src/ui/model/equation';
 import { FILLS, type GapFigure, gapFigure, spanFor } from '../src/ui/model/gap';
 import { niceStep, ticksIn, widthOf } from '../src/ui/model/scale';
-import { company, ENDS, MAN, profitOf } from './helpers';
+import { company, ENDS, endsWith, MAN, profitOf } from './helpers';
 
 const TEXT = TEXTS.ja;
 
-// すき間の図の形（UI-02・08、ACC-02、設計書 5.6）。残高から、別に求めたものと比べる
+// すき間の図の形（UI-02・08・14、ACC-02、設計書 5.6・6.8）。残高から、別に求めたものと比べる
 
 const GROWING = company({ growth: 30 * MAN });
+/** 「開発が長い会社」と「長い開発で前金をもらう」。画面に出すまでは、条件を直に書く */
+const [LONG, LONG_ADVANCE] = [company({ developmentMonths: 4 }), company({ developmentMonths: 4, advanceRate: 30 })];
+/** 開発が 2〜6 か月の、範囲の端の会社。月数ごとに、違う所を選ぶ */
+const LONGS = [2, 3, 4, 5, 6].flatMap((months) => endsWith(months).filter((_, index) => index % 5 === months % 5));
 const SIZE = { width: 720, height: 560, fontSize: 12, isSmall: false };
 const at = (conditions: Conditions, position: number, reached = position): Session => openSession(conditions, null, { position, reached });
 const draw = (session: Session, view: Partial<View> = {}, size = SIZE): GapFigure => gapFigure(session, null, { ...FIRST_VIEW, ...view }, size, TEXT);
@@ -32,32 +36,71 @@ type Fill = GapFigure['fills']['loan'][number];
 const equityOf = ({ balances }: State): number => balances.capital + profitOf(balances);
 
 describe('塗りの積み方（UI-02、ACC-02）', () => {
-  it('7 つの実験と、範囲の端の組の、すべての記録で、積み終わった高さが現金、塗りの高さが残高、底が「現金 − 買掛金 − 前受金 − 借入金」になる', () => {
-    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS]) {
+  it('7 つの実験と、範囲の端の組と、開発が 2〜6 か月の会社の、すべての記録で、積み終わった高さが現金、塗りの高さが残高、底が「現金 − 買掛金 − 前受金 − 借入金」になる', () => {
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS, LONG, LONG_ADVANCE, ...LONGS]) {
       const { records } = createRun(conditions);
       const figure = draw(at(conditions, records.length - 1), { span: 36 });
       const yen = yenOf(figure);
       let largest = 0; // 1 円より小さい差は、図の計算の丸め。まとめて調べる
       const same = (y: number, expected: number): void => void (largest = Math.max(largest, Math.abs(yen(y) - expected)));
-      expect(FILLS.map((key) => figure.fills[key].length)).toEqual(Array(4).fill(records.length));
+      expect(FILLS.map((key) => figure.fills[key].length)).toEqual(Array(5).fill(records.length));
       records.forEach(({ state }, index) => {
-        const { cash, receivable, payable, advances, loan } = state.balances;
-        const [owed, borrowed, prepaid, unpaid] = FILLS.map((key) => figure.fills[key][index]!) as [Fill, Fill, Fill, Fill];
+        const { cash, receivable, workInProgress, payable, advances, loan } = state.balances;
+        const [owed, undelivered, borrowed, prepaid, unpaid] = FILLS.map((key) => figure.fills[key][index]!) as [Fill, Fill, Fill, Fill, Fill];
         const floor = cash - payable - advances - loan;
         same(owed.upper, equityOf(state));
-        same(owed.lower, floor);
+        same(owed.lower, equityOf(state) - receivable);
+        same(undelivered.upper, equityOf(state) - receivable);
+        same(undelivered.lower, floor);
+        same(undelivered.lower, equityOf(state) - receivable - workInProgress);
         same(borrowed.lower, floor);
         same(borrowed.upper, floor + loan);
         same(prepaid.lower, floor + loan);
         same(prepaid.upper, floor + loan + advances);
         same(unpaid.lower, floor + loan + advances);
         same(unpaid.upper, cash);
-        same(owed.lower, equityOf(state) - receivable);
         same(figure.lines.cash[index]!.y, cash);
         same(figure.lines.equity[index]!.y, equityOf(state));
       });
       expect(largest).toBeLessThan(1);
+      // 塗りの底も、縦軸に入る。図の下に切れない
+      expect(Math.max(...FILLS.flatMap((key) => figure.fills[key].map(({ lower }) => lower)))).toBeLessThanOrEqual(figure.box.bottom + 0.01);
     }
+  });
+
+  it('開発が 2 か月以上の会社の納品では、底が、その注文の前金の分だけ上がり、前受金の塗りが同じだけ減る。前金が無ければ、底は動かない。現金の線は、どちらでも動かない（UI-14、6.8）', () => {
+    const seen = { still: 0, up: 0 };
+    let largest = 0;
+    for (const conditions of [LONG, LONG_ADVANCE, ...LONGS]) {
+      const { records } = createRun(conditions);
+      const figure = draw(at(conditions, records.length - 1), { span: 36 });
+      const yen = yenOf(figure);
+      const heightOf = ({ upper, lower }: Fill): number => yen(upper) - yen(lower);
+      const heightsAt = (index: number) => {
+        const [receivable, work, advances] = [figure.fills.receivable[index]!, figure.fills.workInProgress[index]!, figure.fills.advances[index]!];
+        return { floor: yen(work.lower), advances: heightOf(advances), receivable: heightOf(receivable), work: heightOf(work), cash: yen(figure.lines.cash[index]!.y) };
+      };
+      for (const { position, kind, deal } of records) {
+        if (kind !== 'deliver') continue;
+        const { advance, sales, cost } = dealOf(conditions, deal!);
+        const [before, after] = [heightsAt(position - 1), heightsAt(position)];
+        const moves = [['floor', advance], ['advances', -advance], ['receivable', sales - advance], ['work', -cost], ['cash', 0]] as const;
+        for (const [key, moved] of moves) largest = Math.max(largest, Math.abs(after[key] - before[key] - moved));
+        seen[advance === 0 ? 'still' : 'up'] += 1;
+      }
+    }
+    expect(largest).toBeLessThan(1);
+    expect([seen.still > 5000, seen.up > 5000]).toEqual([true, true]);
+  });
+
+  it('「開発が長い会社」の不足の所では、「元手＋利益」240 から、売掛金 200、作りかけ 120 と下がって −80。その上に買掛金 80 で、現金 0', () => {
+    const figure = draw(at(LONG, 17));
+    const yen = yenOf(figure);
+    expect(FILLS.map((key) => [key, ...[figure.fills[key][17]!.upper, figure.fills[key][17]!.lower].map((y) => Math.round(yen(y)) / MAN + 0)])).toEqual([['receivable', 240, 40], ['workInProgress', 40, -80], ['loan', -80, -80], ['advances', -80, -80], ['payable', 0, -80]]);
+  });
+
+  it('開発が 1 か月の会社では、作りかけの塗りに、高さが無い（UI-14）', () => {
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS.filter((_, index) => index % 7 === 0)]) expect(draw(at(conditions, createRun(conditions).records.length - 1), { span: 36 }).fills.workInProgress.every(({ upper, lower }) => upper === lower)).toBe(true);
   });
 
   it('「伸びる会社」の 3 か月目は、納品の直後に −112 まで出て、入金の後は −12。0 より下に出るのは、底がマイナスのときだけ', () => {
@@ -282,15 +325,15 @@ describe('目盛り（設計書 5.6）', () => {
 });
 
 describe('式の欄（ACC-02、UI-09）', () => {
-  it('すべての記録で、7 つの額が式に合い、動いた額が、前の記録との差と同じ', () => {
-    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS.filter((_, index) => index % 5 === 0)]) {
+  it('すべての記録で、8 つの額が式に合い、動いた額が、前の記録との差と同じ', () => {
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS.filter((_, index) => index % 5 === 0), LONG, LONG_ADVANCE, ...LONGS]) {
       const session = openSession(conditions);
-      let before = [0, 0, 0, 0, 0, 0, 0];
+      let before = [0, 0, 0, 0, 0, 0, 0, 0];
       session.run.records.forEach((_, position) => {
         const terms = termsAt({ ...session, position });
-        const amounts = terms.map(({ amount }) => amount) as [number, number, number, number, number, number, number];
-        const [cash, capital, profit, receivable, payable, advances, loan] = amounts;
-        expect(cash).toBe(capital + profit - receivable + payable + advances + loan);
+        const amounts = terms.map(({ amount }) => amount) as [number, number, number, number, number, number, number, number];
+        const [cash, capital, profit, receivable, workInProgress, payable, advances, loan] = amounts;
+        expect(cash).toBe(capital + profit - receivable - workInProgress + payable + advances + loan);
         expect(terms.map(({ change }) => change)).toEqual(amounts.map((amount, index) => amount - before[index]!));
         before = amounts;
       });
@@ -298,6 +341,16 @@ describe('式の欄（ACC-02、UI-09）', () => {
   });
 
   it('「伸びる会社」の不足の所では、116 ＝ 200 ＋ 78 − 290 ＋ 128', () => {
-    expect(termsAt(at(GROWING, 10)).map(({ key, amount }) => [key, amount / MAN])).toEqual([['cash', 116], ['capital', 200], ['profit', 78], ['receivable', 290], ['payable', 128], ['advances', 0], ['loan', 0]]);
+    expect(termsAt(at(GROWING, 10)).map(({ key, amount }) => [key, amount / MAN])).toEqual([['cash', 116], ['capital', 200], ['profit', 78], ['receivable', 290], ['workInProgress', 0], ['payable', 128], ['advances', 0], ['loan', 0]]);
+  });
+
+  it('「開発が長い会社」の不足の所では、0 ＝ 200 ＋ 40 − 200 − 120 ＋ 80', () => {
+    expect(termsAt(at(LONG, 17)).map(({ key, amount }) => [key, amount / MAN])).toEqual([['cash', 0], ['capital', 200], ['profit', 40], ['receivable', 200], ['workInProgress', 120], ['payable', 80], ['advances', 0], ['loan', 0]]);
+  });
+
+  it('作りかけは、いまの会社か、比べている「前」の開発が 2 か月以上のときだけ出す（UI-14、AD-27）', () => {
+    const [flat, long] = [createRun(company()), createRun(company({ developmentMonths: 2 }))];
+    expect([hasWork(flat, null), hasWork(flat, flat), hasWork(long, null), hasWork(long, flat), hasWork(flat, long), hasWork(long, long)]).toEqual([false, false, true, true, true, true]);
+    expect([shownOf(TERMS, true), shownOf(TERMS, false), shownOf(FILLS, false)]).toEqual([TERMS, ['cash', 'capital', 'profit', 'receivable', 'payable', 'advances', 'loan'], ['receivable', 'loan', 'advances', 'payable']]);
   });
 });

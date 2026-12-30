@@ -144,7 +144,8 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
     expect(namesIn(row(d.receiptLag, moving))).toEqual(d.lags);
     expect(namesIn(row(d.paymentLag, moving))).toEqual(d.lags.slice(0, CONDITION_RANGES.paymentLag.max + 1));
     expect(namesIn(row(d.loan, moving))).toEqual([d.hasLoan, d.amount, d.borrowMonth, d.repayMonth]);
-    expect(namesIn(row(v.title, screen))).toEqual([...Object.values(v.rows), v.lowest, v.limit]);
+    const { workInProgress: _, ...rows } = v.rows; // 開発の長い会社の説明は、案内の残りと一緒に足す（設計書 6.13 の 6）
+    expect(namesIn(row(v.title, screen))).toEqual([...Object.values(rows), v.lowest, v.limit]);
     const { profitAndLoss, balanceSheet, cashFlow } = t.values;
     expect(namesIn(row(t.values.tabs.tables, screen))).toEqual([profitAndLoss.title, balanceSheet.title, cashFlow.title]);
     // 式の 7 つを、式の順に（ACC-02）

@@ -1,5 +1,5 @@
 import type { Text } from '../../text';
-import { type Band, DIAMOND, type Earlier, type FigureSize, FILLS, type GapFigure, type Label, type Level, RING, type ShortageMark, type Split } from '../model/gap';
+import { type Band, DIAMOND, type Earlier, type FigureSize, FILLS, type GapFigure, isReducing, type Label, type Level, RING, type ShortageMark, type Split } from '../model/gap';
 import { fillOf } from './Fills';
 
 const lineOf = (levels: readonly Level[]): string => levels.map(({ from, to, y }, index) => `${index === 0 ? 'M' : 'L'}${from} ${y}H${to}`).join('');
@@ -80,10 +80,10 @@ export function GapChart({ figure, size: { width, height, fontSize, isSmall }, t
         </text>
       ))}
 
-      {/* 売掛金の塗りの上に、残りの 3 つを積む。下の模様が透けないように、地の色を先に置く */}
+      {/* 売掛金と作りかけの塗りの上に、残りの 3 つを積む。下の模様が透けないように、地の色を先に置く */}
       {FILLS.map((key) => (
         <g key={key} data-part={key}>
-          {key === 'receivable' ? null : <path d={areaOf(fills[key])} className="fill-panel" />}
+          {isReducing(key) ? null : <path d={areaOf(fills[key])} className="fill-panel" />}
           <path d={areaOf(fills[key])} fill={fillOf(key)} />
         </g>
       ))}

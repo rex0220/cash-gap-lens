@@ -22,9 +22,10 @@
   --color-accent: #bd93f9; /* 操作できるもの・フォーカス */
   --color-bad: #ff6e6e; /* 不足 */
 
-  /* すき間の図。色覚の違いと、地との差の検査を通したもの（docs/architecture.md 付録 D.3）。模様でも見分けられる */
+  /* すき間の図。色覚の違いと、地との差の検査を通したもの（docs/architecture.md 付録 D.3・E.3）。模様でも見分けられる */
   --color-equity: #cdb4ff; /* 元手 ＋ 利益の累計 */
   --color-receivable: #d46a1c;
+  --color-work: #c0a800;
   --color-loan: #1fb588;
   --color-advances: #a94fbf;
   --color-payable: #4a97f0;

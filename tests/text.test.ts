@@ -7,7 +7,7 @@ import { company, ENDS, MAN } from './helpers';
 
 // 2 つの言語の文（UI-06、設計書 5.8・5.10）。解説の、場面ごとの文は story.test.ts
 
-const KINDS = ['start', 'order', 'advance', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
+const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
 const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
 
 /** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月の並び、`null` を受け取る */
@@ -17,6 +17,8 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.outcome.short': [[ONE, 'pay-cost', TWO], [ONE, 'repay', TWO]],
   '.outcome.enough': [[ONE, [TWO]], [ONE, [TWO, THREE]]],
   '.versus.stoppedAt': [[ONE, 'pay-cost'], [ONE, 'repay']],
+  '.versus.crossing': [[ONE, TWO, 'before', THREE, FOUR], [ONE, TWO, 'after', THREE, FOUR], [ONE, 1, 'before', THREE, FOUR], [ONE, 1, 'after', THREE, FOUR]],
+  '.versus.noCrossing': [[true], [false]],
   '.versus.lines': [[true], [false]],
   '.versus.noSplit.profit': [[true], [false]],
   '.versus.noSplit.cash': [[true], [false]],
@@ -78,11 +80,16 @@ describe('2 つの言語の文（UI-06）', () => {
     expect(TEXTS.en.story.accounts).toEqual({ cash: 'Cash', receivable: 'Accounts receivable', workInProgress: 'Work in progress', costOfSales: 'Cost of goods sold', payable: 'Accounts payable', advances: 'Unearned revenue', loan: 'Loans payable', capital: 'Capital (money put in)', sales: 'Sales' });
     // 3 つの表、式の欄、「比べる」でも、同じ言葉を使う
     for (const { story, equation, values, versus } of [TEXTS.ja, TEXTS.en]) {
-      const { cash, receivable, payable, advances, loan } = story.accounts;
+      const { cash, receivable, workInProgress, payable, advances, loan } = story.accounts;
       for (const terms of [equation.terms, values.balanceSheet]) expect([terms.cash, terms.receivable, terms.payable, terms.advances, terms.loan]).toEqual([cash, receivable, payable, advances, loan]);
       expect([versus.rows.cash, versus.rows.receivable, versus.rows.profit]).toEqual([cash, receivable, equation.terms.profit]);
+      expect([values.balanceSheet.workInProgress, versus.rows.workInProgress]).toEqual([workInProgress, equation.terms.workInProgress]);
       expect([values.profitAndLoss.sales, values.profitAndLoss.costOfSales]).toEqual([story.accounts.sales, story.accounts.costOfSales]);
     }
+  });
+
+  it('仕掛品は、図・式の欄・「比べる」では「作りかけ」、仕訳と貸借対照表では「仕掛品（作りかけ）」。英語は、どちらも work in progress（P27、設計書 6.8）', () => {
+    expect([TEXTS.ja, TEXTS.en].map(({ equation, values }) => [equation.terms.workInProgress, values.balanceSheet.workInProgress, equation.hints.workInProgress])).toEqual([['作りかけ', '仕掛品（作りかけ）', '納品前の原価'], ['Work in progress', 'Work in progress', 'costs before delivery']]);
   });
 
   it('いる所の名前と、解説の題は、1 つの会社の中で重ならない。同じ月に 2 回不足しても、どの支払いかで分かる（STP-06、UI-03・12、設計書 5.14）', () => {

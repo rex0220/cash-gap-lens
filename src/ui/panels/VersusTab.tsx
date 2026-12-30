@@ -3,6 +3,7 @@ import type { GrowthLimit } from '../../engine';
 import type { Ending } from '../../explain';
 import { man, signedMan, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
+import { hasWork, shownOf } from '../model/equation';
 import { compare, comparedWith, keepBefore, type Player, recordOf, toDivergence } from '../model/player';
 import { MEASURES, ROWS, versusAt, writtenDivergence } from '../model/versus';
 import { Button } from './Button';
@@ -39,12 +40,15 @@ export function VersusTab({ player, act, text }: VersusTabProps) {
 function Compared({ player, act, text }: VersusTabProps) {
   const t = text.versus;
   const { session } = player;
-  const { rows, endings, limits, divergences, isCut, stoppedAt } = versusAt(session, comparedWith(player)!);
+  const before = comparedWith(player)!;
+  const { rows, endings, limits, divergences, crossing, isCut, stoppedAt } = versusAt(session, before);
   const { topUps } = recordOf(session).state;
   const lowest = (ending: Ending): string => (ending.kind === 'short' ? t.short(man(ending.short)) : man(ending.lowest));
   const limit = (each: GrowthLimit): string => (each.kind === 'limit' ? man(each.growth) : t.limits[each.kind]);
   return (
     <>
+      {/* 表の下では、低い窓で、送らないと読めない（設計書 6.8） */}
+      {crossing === null ? null : <p data-part="crossing">{crossing === 'none' ? t.noCrossing(isCut) : t.crossing(crossing.month, crossing.since, crossing.first, man(crossing.before), man(crossing.after))}</p>}
       <table aria-label={t.name} className="sheet is-stacked versus">
         <thead>
           <tr>
@@ -55,7 +59,7 @@ function Compared({ player, act, text }: VersusTabProps) {
           </tr>
         </thead>
         <tbody>
-          {ROWS.map((key) => (
+          {shownOf(ROWS, hasWork(session.run, before)).map((key) => (
             <tr key={key}>
               <th scope="row">{t.rows[key]}</th>
               <td>{man(rows[key].before)}</td>

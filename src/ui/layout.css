@@ -405,6 +405,28 @@
   .equation {
     grid-template-columns: repeat(7, minmax(0, 1fr)) max-content;
   }
+  /* 作りかけを出すとき（設計書 6.8） */
+  .equation.has-work {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) max-content;
+  }
+}
+
+/* 作りかけを出すとき、3 列の幅では、9 つめの場所に単位が入る。4 列の幅では、単位だけの段ができるので、1 行に縮める（設計書 6.8） */
+@media (width >= 48rem) and (width < 75rem) {
+  .equation.has-work {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (width >= 57.5rem) and (width < 75rem) {
+  .equation.has-work {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .has-work > [data-part='unit'] {
+    display: flex;
+    column-gap: 0.4rem;
+    grid-column: 1 / -1;
+    line-height: 1;
+  }
 }
 
 /* 約束する高さより低い窓 */
@@ -440,6 +462,17 @@
   }
   .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) > span {
     display: flex; /* 色の見本だけが、1 行にならないように */
+    width: min-content;
+    white-space: normal;
+  }
+}
+/* 作りかけを出すと、列が 1 つ増えて狭くなるので、もっと広い窓でも分ける */
+@media (width <= 100rem) {
+  .has-work .term dt:is([data-term='receivable'], [data-term='workInProgress'], [data-term='payable'], [data-term='advances']):lang(en) {
+    line-height: 0.8rem;
+  }
+  .has-work .term dt:is([data-term='receivable'], [data-term='workInProgress'], [data-term='payable'], [data-term='advances']):lang(en) > span {
+    display: flex;
     width: min-content;
     white-space: normal;
   }

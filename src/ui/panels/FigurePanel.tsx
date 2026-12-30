@@ -124,7 +124,7 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
 }
 /** 図の見かたと、単純にした点 */
 function Note({ session, before, figure, text }: { readonly session: Session; readonly before: Run | null; readonly figure: FigureKey; readonly text: Text }) {
-  const { paymentLag, receiptLag, advanceRate, loan } = session.run.conditions;
+  const { paymentLag, receiptLag, advanceRate, developmentMonths, loan } = session.run.conditions;
   const { capitalAndProfit, cash, gap } = gapOf(recordOf(session).state);
   const t = text.gap;
   return (
@@ -132,13 +132,13 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
       {/* 取引先への影響は、どちらの図でも、いつも先頭に書く（EXP-01） */}
       {paymentLag === 0 ? null : (
         <>
-          <b className="font-semibold text-ink">{receiptLag === 0 ? t.later : t.moved}</b>
+          <b className="font-semibold text-ink">{receiptLag === 0 && developmentMonths === 1 ? t.later : t.moved}</b>
           <br />
         </>
       )}
       {figure === 'gap' ? t.now(man(gap), man(capitalAndProfit), man(cash)) + text.space : null}
       {before === null ? null : <Compared session={session} before={before} figure={figure} text={text} />}
-      {(figure === 'gap' ? [t.note] : [text.flow.note, ...(advanceRate === 0 ? [] : [text.flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
+      {(figure === 'gap' ? [t.note, ...(developmentMonths === 1 ? [] : [t.covered])] : [text.flow.note, ...(advanceRate === 0 ? [] : [text.flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
     </>
   );
 }
@@ -146,12 +146,13 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
 function Compared({ session, before, figure, text }: { readonly session: Session; readonly before: Run; readonly figure: FigureKey; readonly text: Text }) {
   const t = text.versus;
   const differences = differencesOf(before.conditions, session.run.conditions).map((each) => writtenDifference(each, text));
+  const written = differences.length === 0 ? t.same : differences.join(text.comma);
   return (
     <span data-part="differences">
       {figure === 'gap' ? t.lines(before.firstShortage !== null) + text.space : null}
       {t.different}
-      <b className="font-semibold text-ink">{differences.length === 0 ? t.same : differences.join(text.comma)}</b>
-      {t.stop + text.space}
+      <b className="font-semibold text-ink">{written}</b>
+      {(written.endsWith(t.stop) ? '' : t.stop) + text.space}
       {differences.length > 1 ? t.many + text.space : null}
     </span>
   );

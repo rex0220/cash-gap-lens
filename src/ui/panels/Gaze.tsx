@@ -7,6 +7,7 @@ import { useAwake } from '../hooks/use-awake';
 import { useGaze } from '../hooks/use-gaze';
 import type { Act } from '../hooks/use-player';
 import { gazeTextOf, useSize } from '../hooks/use-size';
+import { hasWork, shownOf } from '../model/equation';
 import { FILLS, gapFigure } from '../model/gap';
 import { recordOf, refresh, type Speed } from '../model/player';
 import { Button } from './Button';
@@ -137,14 +138,14 @@ function GazeDialog({ speed, text, onClose }: GazeProps & { readonly onClose: ()
         </div>
         {/* 式の欄と、図の下の説明が見えないので、塗りの見本と、0 より下の読み方を置く（UI-02） */}
         <p data-part="legend" className="flex flex-wrap gap-x-4 text-xs text-muted">
-          {FILLS.map((key) => (
+          {shownOf(FILLS, hasWork(session.run, session.before)).map((key) => (
             <span key={key} className="whitespace-nowrap">
               <Swatch term={key} />
               {text.equation.terms[key]}
             </span>
           ))}
           {session.before === null ? null : <span>{text.versus.lines(session.before.firstShortage !== null)}</span>}
-          <span className="gaze-note">{text.gap.note}</span>
+          <span className="gaze-note">{text.gap.note + (session.run.conditions.developmentMonths === 1 ? '' : text.space + text.gap.covered)}</span>
         </p>
       </div>
     </dialog>
