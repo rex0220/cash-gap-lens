@@ -27,31 +27,36 @@ export function EquationPanel({ player, text }: { readonly player: Player; reado
   return (
     <section aria-label={t.title} className="equation-panel rounded-md border border-line bg-panel px-2.5 py-1">
       <dl className="equation">
-        {termsAt(session).map(({ key, amount, change }, index) => (
-          <div key={key} className="term min-w-0">
-            <dt data-term={key} className="flex items-end gap-1 whitespace-nowrap text-muted">
-              <span className="truncate">
-                <Swatch term={key} />
-                {t.terms[key]}
-              </span>
-              {change === 0 ? null : <b data-part="change" className="font-mono font-semibold text-here">{signedMan(change)}</b>}
-            </dt>
-            <dd className="h-5 font-mono text-[0.95rem] leading-5 font-semibold whitespace-nowrap tabular-nums">
-              {SIGNS[key] === '' ? null : <span className="mr-1 text-muted">{SIGNS[key]}</span>}
-              {man(amount)}
-            </dd>
-            {/* 足した元手の内訳は、「前」の額や、短い説明より優先する（5.8） */}
-            {key === 'capital' && topUps > 0 ? (
-              <dd data-part="parts" className="text-[0.72rem] leading-[1.15] text-here">
-                {t.parts(man(session.run.conditions.capital), man(topUps))}
+        {termsAt(session).map(({ key, amount, change }, index) => {
+          const hasParts = key === 'capital' && topUps > 0;
+          return (
+            <div key={key} title={t.hints[key]} className="term min-w-0">
+              <dt data-term={key} className="flex items-end gap-1 whitespace-nowrap text-muted">
+                <span className="truncate">
+                  <Swatch term={key} />
+                  {t.terms[key]}
+                </span>
+                {change === 0 ? null : <b data-part="change" className="font-mono font-semibold text-here">{signedMan(change)}</b>}
+              </dt>
+              <dd className="h-5 font-mono text-[0.95rem] leading-5 font-semibold whitespace-nowrap tabular-nums">
+                {SIGNS[key] === '' ? null : <span className="mr-1 text-muted">{SIGNS[key]}</span>}
+                {man(amount)}
               </dd>
-            ) : (
-              <dd data-part={earlier === null ? 'hint' : 'before'} className="hint min-h-[1.05rem] truncate text-muted">
-                {earlier === null ? t.hints[key] : `${text.versus.before} ${man(earlier[index]!.amount)}`}
-              </dd>
-            )}
-          </div>
-        ))}
+              {/* 短い説明の代わりに、内訳か「前」の額を出すときも、読み上げには残す（GEN-05） */}
+              {earlier === null && !hasParts ? null : <dd className="sr-only">{t.hints[key]}</dd>}
+              {/* 足した元手の内訳は、「前」の額や、短い説明より優先する（5.8） */}
+              {hasParts ? (
+                <dd data-part="parts" className="text-[0.72rem] leading-[1.15] text-here">
+                  {t.parts(man(session.run.conditions.capital), man(topUps))}
+                </dd>
+              ) : (
+                <dd data-part={earlier === null ? 'hint' : 'before'} className="hint min-h-[1.05rem] truncate text-muted">
+                  {earlier === null ? t.hints[key] : `${text.versus.before} ${man(earlier[index]!.amount)}`}
+                </dd>
+              )}
+            </div>
+          );
+        })}
         <div data-part="unit" className="self-center text-[0.72rem] text-muted">
           <dt>{text.unitIs}</dt>
           <dd>{text.unit}</dd>

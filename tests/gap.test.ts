@@ -204,6 +204,47 @@ describe('図に書く数（UI-02・06）', () => {
     expect([...lost]).toEqual([]);
   });
 
+  it('文字を大きくし、額が大きいときも、数の字は図からはみ出さず、現金をいつも書く。入らない字は、数だけにするか、省く（5.6）', () => {
+    const rich = [company({ capital: 1000 * MAN, growth: 49 * MAN, costRate: 51, advanceRate: 30 }), company({ capital: 1000 * MAN, growth: 50 * MAN, costRate: 95 }), GROWING];
+    const [seen, over] = [{ inside: 0, brief: 0, briefShort: 0, noArrow: 0 }, [] as string[]];
+    for (const language of ['ja', 'en'] as const)
+      for (const fontSize of [12, 16.8]) // 図の字の、いちばん小さい大きさと大きい大きさ（use-size.ts）
+        for (const width of [247, 342]) // スマートフォンの窓の図の幅。247 は、幅 320 で文字 200% のとき
+          for (const span of [6, 36] as const)
+            for (const conditions of rich) {
+              const { records } = createRun(conditions);
+              for (let position = 0; position < records.length; position += 1) {
+                const figure = gapFigure(at(conditions, position), null, { ...FIRST_VIEW, span }, { width, height: 300, fontSize, isSmall: false }, TEXTS[language]);
+                const where = `${language} ${fontSize} ${width} ${span} ${position}`;
+                const { state: { balances }, shortage } = records[position]!;
+              const { cash, capital } = balances;
+              const words = TEXTS[language].gap;
+              const { box, now } = figure;
+                const written = figure.labels.find(({ key }) => key === 'cash');
+                if (written?.text !== `${words.cash} ${man(cash)}`) over.push(`現金が無い ${where}`);
+              const isLeft = written?.anchor === 'end';
+              const room = isLeft ? now.at - box.left : box.right - now.to; // 字を書く側の空き。左は、縦の線から測る
+              const isWide = widthOf(`${words.gap} ${man(capital + profitOf(balances) - cash)}`, fontSize) + 24 > room; // 帯との間の 8、矢印の 12、外の 4
+              if (isWide && figure.arrow !== null) over.push(`すき間の数が入らないのに、矢印がある ${where}`);
+              if (isWide) seen.noArrow += 1;
+                for (const { key, x, anchor, text } of figure.labels) {
+                  const [left, right] = anchor === 'end' ? [x - widthOf(text, fontSize), x] : [x, x + widthOf(text, fontSize)];
+                  if (left < box.left - 0.01 || right > box.right + 0.01) over.push(`${key} ${where}`);
+                  if (key === 'gap' && (isLeft ? right > now.at - 19.99 : left < now.to + 19.99)) over.push(`すき間の数が、矢印に掛かる ${where}`);
+                  if (key === 'cash' && (anchor === 'end' ? x > figure.now.at - 8 : x < figure.now.to + 8)) seen.inside += 1;
+                  // 書く側に入る字は、全部書く。入らないときだけ、数にする
+                  const full = key === 'equity' ? `${words.equity} ` : key === 'short' ? `✕ ${words.short(man(shortage!.short))}` : null;
+                  if (full === null) continue;
+                  const whole = key === 'equity' ? `${full}${text.split(' ').at(-1)}` : full;
+                  if ((text === whole) !== widthOf(whole, fontSize) + 12 <= room) over.push(`${key} の書き方 ${where}`);
+                  if (text !== whole) seen[key === 'equity' ? 'brief' : 'briefShort'] += 1;
+                }
+              }
+            }
+    expect(over).toEqual([]);
+    expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]); // 寄せる所、数だけにする所、すき間の数を省く所も、調べている
+  });
+
   it('左下の単位は、どちらの言語でも、いちばん左の月の数に重ならず、図からはみ出さない。縦軸の数より広いときだけ、字を小さくする', () => {
     const narrow = company({ capital: 20 * MAN, growth: 0 }); // 縦軸の数が 2 桁で、左の余白がいちばん狭い
     const seen = { ja: [] as number[], en: [] as number[] };

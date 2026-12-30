@@ -101,12 +101,12 @@ export interface GapFigure {
   readonly earlier: Earlier | null;
   /** 着いたことのある分かれ目。現金が後（上に描く） */
   readonly splits: readonly Split[];
-  /** いまの取引の帯 */
-  readonly now: { readonly from: number; readonly to: number };
+  /** いまの取引の帯と、取引の場所の縦の線（`at`）。`to` は比べる所で、いつも、次の取引の場所 */
+  readonly now: { readonly at: number; readonly from: number; readonly to: number };
   /** 着いたことのある所のうち、いまより先。薄くする。無ければ `null` */
   readonly veil: { readonly from: number; readonly to: number } | null;
   readonly labels: readonly Label[];
-  /** すき間の高さを示す矢印。2 本の線が近ければ `null` */
+  /** すき間の高さを示す矢印。2 本の線が近いか、横に場所が無ければ `null` */
   readonly arrow: { readonly x: number; readonly from: number; readonly to: number } | null;
   /** 左下の単位。縦軸の数より幅が広ければ、字を小さくする（英語の「¥10,000」） */
   readonly unit: { readonly x: number; readonly y: number; readonly fontSize: number };
@@ -175,6 +175,8 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
 
   // 「前」の線は、「後」の着いた所の、次の取引の手前まで（CMP-03）。その先は、初めの不足か 36 か月の終わりまで
   const edge = places[reached + 1] ?? LAST;
+  /** 先の線の初めに、着いた所の終わりの高さを置く。境でちょうど値が変わっても、縦の線でつながる */
+  const joined = (known: readonly Level[], ahead: readonly Level[]): readonly Level[] => (known.length === 0 || ahead.length === 0 ? ahead : [{ ...known.at(-1)!, from: known.at(-1)!.to }, ...ahead]);
   const theirLines = (start: number, stop: number): Lines => {
     const parts = others.flatMap((gap, index) => {
       const [from, to] = [Math.max(start, theirPlaces[index]!), Math.min(stop, theirPlaces[index + 1] ?? LAST)];
@@ -183,6 +185,8 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
     const levels = (of: (gap: Gap) => number): readonly Level[] => parts.map(({ gap, from, to }) => ({ from, to, y: yOf(of(gap)) }));
     return { equity: levels((gap) => gap.capitalAndProfit), cash: levels((gap) => gap.cash) };
   };
+
+  const theirs = { known: theirLines(0, edge), ahead: isAhead ? theirLines(edge, LAST) : NO_LINES };
 
   const known = gaps.slice(0, reached + 1);
   const stacks = known.map(stackOf);
@@ -236,9 +240,9 @@ export function gapFigure({ run, position, reached }: Session, before: Run | nul
     ahead: isShownAhead ? linesIn(reached, next === -1 ? lastInside : next) : NO_LINES,
     shortages,
     topUps,
-    earlier: before === null ? null : { lines: theirLines(0, edge), ahead: isAhead ? theirLines(edge, LAST) : NO_LINES, ring },
+    earlier: before === null ? null : { lines: theirs.known, ahead: { equity: joined(theirs.known.equity, theirs.ahead.equity), cash: joined(theirs.known.cash, theirs.ahead.cash) }, ring },
     splits,
-    now: { from, to: Math.max(to, from + 2) },
+    now: { at: from, from: Math.min(from, to - 2), to }, // 細ければ、左へ広げる
     veil: position < reached && to < box.right ? { from: to, to: box.right } : null,
     labels,
     arrow,
@@ -278,14 +282,15 @@ export const DIAMOND = 7;
 
 /**
  * いまの取引の横に書く数と、「前」の不足の印の、置き場所。
- * 数は、帯の右に場所が無ければ、左に書く。高さは、指す線の横を元にして、不足の ✕・◇ と、先に置いた字に重ならない所まで、上下にずらす。
+ * 数は、帯の右に入らなければ、左右の広いほうに書く。どちらにも入らない字は、図の中へ寄せる。高さは、指す線の横を元にして、不足の ✕・◇ と、先に置いた字に重ならない所まで、上下にずらす。
  * 置く順は、残す順（5.6）と同じ。「前」の印は、数の後に、空いた所へ置く
  */
 function placed({ gap, short, from, to, box, shortages, splits, target, isSmall, width: whole, height, yOf, fontSize, words }: Placing): Pick<GapFigure, 'labels' | 'arrow'> & { readonly ring: Ring | null } {
-  const equity = `${words.equity} ${man(gap.capitalAndProfit)}`;
-  const needed = widthOf(equity, fontSize) + 12;
-  const isLeft = to + needed > box.right && from - box.left > box.right - to;
-  const room = Math.max(box.right - to, from - box.left);
+  const [equity, cash] = [`${words.equity} ${man(gap.capitalAndProfit)}`, `${words.cash} ${man(gap.cash)}`];
+  /** 字の幅と、帯との間の空き */
+  const needed = (text: string): number => widthOf(text, fontSize) + 12;
+  const isLeft = to + Math.max(needed(equity), needed(cash)) > box.right && from - box.left > box.right - to;
+  const room = isLeft ? from - box.left : box.right - to;
   const side = isLeft ? -1 : 1;
   const x = isLeft ? from - 8 : to + 8;
 
@@ -299,8 +304,9 @@ function placed({ gap, short, from, to, box, shortages, splits, target, isSmall,
   };
   const bounds = { top: box.top + fontSize * 0.6, bottom: box.bottom - 3 };
   /** 字を 1 つ置く。`y` は初めに試す高さ、`first` は先にずらす向き。`limits` の中に空いた所が無ければ、置かない */
-  const put = (key: Label['key'], text: string, y: number, first: 1 | -1, { at = x, limits = bounds } = {}): boolean => {
+  const put = (key: Label['key'], text: string, y: number, first: 1 | -1, { at: wanted = x, limits = bounds } = {}): boolean => {
     const anchor = isLeft ? 'end' : 'start';
+    const at = isLeft ? Math.max(wanted, box.left + widthOf(text, fontSize)) : Math.min(wanted, box.right - widthOf(text, fontSize)); // 入らなければ、図の中へ寄せる
     const isFree = (each: number): boolean => each >= limits.top && each <= limits.bottom && labels.every((other) => other.key === 'stopped' || Math.abs(other.y - each) >= fontSize * 1.35) && !taken.some((area) => isHit(area, areaOf(text, at, each, anchor)));
     const start = Math.max(limits.top, Math.min(limits.bottom, y));
     for (let shift = 0; shift <= box.bottom - box.top; shift += fontSize / 4)
@@ -317,9 +323,12 @@ function placed({ gap, short, from, to, box, shortages, splits, target, isSmall,
   const up = gap.capitalAndProfit >= gap.cash ? -1 : 1; // 「元手＋利益」を、現金の上に書くか、下に書くか
   const push = Math.max(0, (fontSize * 1.5 - distance) / 2);
   if (!isSmall) {
-    put('cash', `${words.cash} ${man(gap.cash)}`, cashY - up * push + fontSize * 0.35, up === 1 ? -1 : 1);
-    if (short !== null) put('short', `✕ ${needed * 0.75 > room ? man(short) : words.short(man(short))}`, Math.max(yOf(-short) + fontSize * 1.1, cashY + fontSize * 1.8), 1);
-    put('equity', needed > room ? man(gap.capitalAndProfit) : equity, equityY + up * push + fontSize * 0.35, up);
+    put('cash', cash, cashY - up * push + fontSize * 0.35, up === 1 ? -1 : 1);
+    if (short !== null) {
+      const said = `✕ ${words.short(man(short))}`;
+      put('short', needed(said) > room ? `✕ ${man(short)}` : said, Math.max(yOf(-short) + fontSize * 1.1, cashY + fontSize * 1.8), 1);
+    }
+    put('equity', needed(equity) > room ? man(gap.capitalAndProfit) : equity, equityY + up * push + fontSize * 0.35, up);
   }
 
   // 「前」の不足。元の高さ、上の端、下の端の順に試す。どこも空いていなければ、上から順に探す
@@ -346,8 +355,9 @@ function placed({ gap, short, from, to, box, shortages, splits, target, isSmall,
   }
 
   // すき間は、2 本の線が離れていて、間に場所があるときだけ書く。書かなくても、図の下で読める
-  if (isSmall || distance <= fontSize * 4.6) return { labels, arrow: null, ring };
+  const written = `${words.gap} ${man(gap.gap)}`;
+  if (isSmall || distance <= fontSize * 4.6 || needed(written) + 12 > room) return { labels, arrow: null, ring };
   const between = { top: Math.min(equityY, cashY) + fontSize, bottom: Math.max(equityY, cashY) - fontSize };
-  const isWritten = put('gap', `${words.gap} ${man(gap.gap)}`, (between.top + between.bottom) / 2 + fontSize * 0.35, 1, { at: x + side * 12, limits: between });
+  const isWritten = put('gap', written, (between.top + between.bottom) / 2 + fontSize * 0.35, 1, { at: x + side * 12, limits: between });
   return { labels, arrow: isWritten ? { x: x + side * 5, from: between.top, to: between.bottom } : null, ring };
 }

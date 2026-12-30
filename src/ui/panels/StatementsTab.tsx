@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { type CashFlow, type ProfitAndLoss, type Session, statementsAt } from '../../engine';
 import { man, type Text } from '../../text';
+import type { TermKey } from '../model/equation';
 
 interface SheetProps {
   readonly title: string;
@@ -12,17 +13,31 @@ interface SheetProps {
 const Sheet = ({ title, about, className = '', children }: SheetProps) => (
   <table className={`sheet ${className}`}>
     <caption className="text-left text-[0.78rem] font-semibold">
-      {title}
-      <span className="ml-2 text-[0.72rem] font-normal text-muted">{about}</span>
+      {title} <span className="ml-1 text-[0.72rem] font-normal text-muted">{about}</span>
     </caption>
     {children}
   </table>
 );
 
+interface RowProps {
+  readonly label: string;
+  /** 科目の、短い説明（GEN-05） */
+  readonly hint?: string;
+  readonly amounts: readonly number[];
+  readonly isSum?: boolean;
+}
 /** 見出しと額の 1 行。`isSum` は合計 */
-const Row = ({ label, amounts, isSum = false }: { readonly label: string; readonly amounts: readonly number[]; readonly isSum?: boolean }) => (
+const Row = ({ label, hint, amounts, isSum = false }: RowProps) => (
   <tr className={isSum ? 'font-semibold' : ''}>
-    <th scope="row">{label}</th>
+    <th scope="row">
+      {label}
+      {hint === undefined ? null : (
+        <>
+          {' '}
+          <span className="ml-0.5 text-[0.9em] text-muted">{hint}</span>
+        </>
+      )}
+    </th>
     {amounts.map((amount, index) => (
       <td key={index}>{man(amount)}</td>
     ))}
@@ -37,6 +52,8 @@ export function StatementsTab({ session: { run, position }, text }: { readonly s
   const { assets, liabilities, equity } = balanceSheet;
   /** この月と、累計の 2 列 */
   const profitRow = (key: keyof ProfitAndLoss, isSum = false) => <Row label={pl[key]} amounts={[profitAndLoss.month[key], profitAndLoss.total[key]]} isSum={isSum} />;
+  /** 貸借対照表の科目。説明は、式の欄と同じ。初めの画面では、式の欄に「前」の額が出て、説明が見えないので、ここに、いつも書く（5.8） */
+  const accountRow = (key: TermKey, amount: number) => <Row label={bs[key]} hint={text.equation.hints[key]} amounts={[amount]} />;
   const cashRow = (label: string, of: (flow: CashFlow) => number, isSum = false) => <Row label={label} amounts={[of(cashFlow.month), of(cashFlow.total)]} isSum={isSum} />;
   const periods = (
     <thead>
@@ -65,8 +82,8 @@ export function StatementsTab({ session: { run, position }, text }: { readonly s
           </tr>
         </thead>
         <tbody>
-          <Row label={bs.cash} amounts={[assets.cash]} />
-          <Row label={bs.receivable} amounts={[assets.receivable]} />
+          {accountRow('cash', assets.cash)}
+          {accountRow('receivable', assets.receivable)}
           <Row label={t.sum} amounts={[assets.total]} isSum />
         </tbody>
         <tbody>
@@ -75,11 +92,11 @@ export function StatementsTab({ session: { run, position }, text }: { readonly s
               {bs.from}
             </th>
           </tr>
-          <Row label={bs.payable} amounts={[liabilities.payable]} />
-          <Row label={bs.advances} amounts={[liabilities.advances]} />
-          <Row label={bs.loan} amounts={[liabilities.loan]} />
-          <Row label={bs.capital} amounts={[equity.capital]} />
-          <Row label={bs.profit} amounts={[equity.profit]} />
+          {accountRow('payable', liabilities.payable)}
+          {accountRow('advances', liabilities.advances)}
+          {accountRow('loan', liabilities.loan)}
+          {accountRow('capital', equity.capital)}
+          {accountRow('profit', equity.profit)}
           <Row label={t.sum} amounts={[liabilities.total + equity.total]} isSum />
         </tbody>
       </Sheet>

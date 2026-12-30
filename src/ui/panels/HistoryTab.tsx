@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import type { Session } from '../../engine';
+import { paymentAt } from '../../explain';
 import { man, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
 import { seek } from '../model/player';
@@ -55,7 +56,7 @@ export function HistoryTab({ session: { run, position, reached }, act, text }: H
             <tr key={index} ref={isHere ? here : undefined} aria-current={isHere ? 'true' : undefined} onClick={() => act((p) => seek(p, index))} className={`cursor-pointer hover:bg-raised ${isHere ? 'font-semibold text-here' : ''}`}>
               <td className="is-text whitespace-nowrap">{text.month(month)}</td>
               <td className="is-text">
-                <button type="button" tabIndex={isHere ? 0 : -1} aria-label={text.at(month, kind)} className="w-full text-left focus-visible:-outline-offset-2">
+                <button type="button" tabIndex={isHere ? 0 : -1} aria-label={text.at(month, kind, paymentAt(run, index))} className="w-full text-left focus-visible:-outline-offset-2">
                   {text.kinds[kind]}
                 </button>
               </td>

@@ -2,6 +2,7 @@
  * 画面の並び（docs/architecture.md 5.5）。寸法は、見本（prototypes/phase1/layout.html）で測って決めた値（付録 D.4）。
  *
  * 上から順に置くのを基本とし、幅 768 ピクセル（48rem）から、左に大きい図、右にほかの欄を並べ、窓の高さに収める。
+ * 窓の境は、`(width < 48rem)` と `(width >= 48rem)` の対で書く。窓の幅は、拡大すると小数になるので、`max-width: 47.99rem` では、すき間ができる。
  * 欄の名前: story は解説、figure は大きい図、mini は小さい図、values は値の欄、equation は式の欄。
  */
 .page {
@@ -129,7 +130,7 @@
   line-height: 1.5;
 }
 /* 低い窓では、文を詰めて、図の高さを残す */
-@media (max-height: 22rem) {
+@media (height <= 22rem) {
   .gaze {
     gap: 0.15rem;
     padding-block: max(0.3rem, env(safe-area-inset-top)) 0.3rem;
@@ -180,7 +181,7 @@
 }
 
 /* 狭い窓。解説と大きい図をひとまとまりにして、窓の高さに収める。小さい図は出さない */
-@media (max-width: 47.99rem) {
+@media (width < 48rem) {
   .page {
     padding: 0.375rem 0.5rem;
   }
@@ -215,8 +216,15 @@
   }
 }
 
+/* いちばん狭いスマートフォン。英語の「履歴」で、「15,383.6」のような長い数が 2 つ並んでも、横にはみ出さない大きさにする */
+@media (width <= 21rem) {
+  .values .history td:nth-child(n + 3) {
+    font-size: 0.68rem;
+  }
+}
+
 /* 文字を大きくした狭い窓（1 行に入る字が、とても少ない） */
-@media (max-width: 17rem) {
+@media (width <= 17rem) {
   .lead {
     max-height: none;
   }
@@ -260,8 +268,24 @@
   .versus :is(th, td):last-child {
     grid-area: 1 / 2;
   }
+  /* 上の段は「10 か月目」と取引、下の段は「1,167.6」「10,447.78」「16,890.35」のような 3 つの数が、隣にかからない幅にする */
+  .history tr {
+    grid-template-columns: repeat(48, minmax(0, 1fr));
+  }
+  .history :is(th, td):nth-child(1) {
+    grid-column: span 20;
+  }
   .history :is(th, td):nth-child(2) {
-    grid-column: 2 / 4;
+    grid-column: span 28;
+  }
+  .history :is(th, td):nth-child(3) {
+    grid-column: span 13;
+  }
+  .history :is(th, td):nth-child(4) {
+    grid-column: span 17;
+  }
+  .history :is(th, td):nth-child(5) {
+    grid-column: span 18;
   }
   .sheet tbody th {
     line-break: anywhere;
@@ -270,10 +294,13 @@
     padding: 0 0.06rem;
     font-size: 0.7rem;
   }
+  .values .history td:nth-child(n + 3) {
+    font-size: 0.55rem;
+  }
 }
 
 /* 英語の長い言葉が、横にはみ出さないように、文字の途中でも折る */
-@media (max-width: 18rem) {
+@media (width <= 18rem) {
   :is(.sheet, .entry):lang(en) th,
   .history:lang(en) .is-text {
     overflow-wrap: anywhere;
@@ -281,7 +308,7 @@
 }
 
 /* 横向きの小さいスマートフォン。解説と大きい図を左右に並べ、窓の高さに合わせる */
-@media (min-width: 30rem) and (max-width: 47.99rem) and (max-height: 33.99rem) {
+@media (width >= 30rem) and (width < 48rem) and (height < 34rem) {
   .lead {
     height: calc(100svh - 0.75rem);
     min-height: 17rem;
@@ -303,7 +330,7 @@
 }
 
 /* 幅 768 ピクセルから。高さ 680 ピクセルから、すべての欄がページを送らずに見える */
-@media (min-width: 48rem) {
+@media (width >= 48rem) {
   .page {
     height: 100svh;
     min-height: 42.5rem;
@@ -343,7 +370,7 @@
 }
 
 /* 幅 1200 ピクセルからの横長。式の欄をいちばん下の 1 行にして、高さ 600 ピクセルから収める */
-@media (min-width: 75rem) and (orientation: landscape) {
+@media (width >= 75rem) and (orientation: landscape) {
   .page {
     min-height: 37.5rem;
   }
@@ -375,13 +402,13 @@
 }
 
 /* 約束する高さより低い窓 */
-@media (min-width: 48rem) and (max-width: 74.99rem) and (max-height: 42.49rem), (min-width: 75rem) and (max-height: 37.49rem) {
+@media (width >= 48rem) and (width < 75rem) and (height < 42.5rem), (width >= 75rem) and (height < 37.5rem) {
   .figure {
     max-height: max(17rem, calc(100svh - 1rem));
   }
 }
 
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (width >= 48rem) and (width < 75rem) {
   .told {
     column-gap: 0.6rem;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -401,7 +428,7 @@
   }
 }
 /* 英語の長い科目の名前は、2 行に分ける。動いた額が出ても消えても、高さが変わらないように、いつも分ける */
-@media (max-width: 85rem) {
+@media (width <= 85rem) {
   .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) {
     line-height: 0.8rem;
   }
@@ -411,7 +438,15 @@
     white-space: normal;
   }
 }
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (width >= 48rem) and (width < 75rem) {
+  /* 英語の長い題と、「利益 ±／現金 ±」を、欄を送らずに見せる（5.5） */
+  .told-head:lang(en) h3 {
+    font-size: 0.8rem;
+    line-height: 1.1rem;
+  }
+  .told-head:lang(en) [data-part='moved'] {
+    column-gap: 0.5rem;
+  }
   .condition > :first-child:lang(en) {
     max-width: 4rem;
     line-height: 1;
@@ -420,7 +455,7 @@
     column-gap: 0.1rem;
   }
 }
-@media (min-width: 48rem) and (max-width: 74.99rem) and (max-height: 48rem) {
+@media (width >= 48rem) and (width < 75rem) and (height <= 48rem) {
   .page {
     gap: 0.3rem;
     padding: 0.3rem 0.6rem;
@@ -439,7 +474,7 @@
 }
 
 /* 広くて低い窓では、額の横に短い説明を置き、式の欄を 1 段低くする */
-@media (min-width: 75rem) and (max-height: 45rem) {
+@media (width >= 75rem) and (height <= 45rem) {
   .figure-note {
     max-height: 4.1em;
     flex-shrink: 0;
@@ -459,7 +494,7 @@
     font-size: 0.68rem;
   }
 }
-@media (min-width: 75rem) and (max-width: 85rem) and (max-height: 45rem) {
+@media (width >= 75rem) and (width <= 85rem) and (height <= 45rem) {
   .term .hint:lang(en) {
     font-size: 0.62rem;
     line-height: 1;
@@ -468,7 +503,7 @@
 }
 
 /* 解説の欄が狭い窓では、仕訳を本文の下に置く。不足のときのボタンは、題のすぐ下に置き、送らずに押せるようにする */
-@media (max-width: 29.99rem), (min-width: 30rem) and (max-width: 47.99rem) and (max-height: 33.99rem) {
+@media (width < 30rem), (width >= 30rem) and (width < 48rem) and (height < 34rem) {
   .told {
     grid-template: 'head' 'body' 'entry' / minmax(0, 1fr);
   }
@@ -481,7 +516,7 @@
   }
 }
 
-@media (max-width: 30rem) {
+@media (width <= 30rem) {
   .sheet :is(th, td) {
     padding: 0 0.12rem;
     font-size: 0.75rem;
@@ -489,7 +524,7 @@
 }
 
 /* 指で使う機械の、狭い窓と低い窓（スマートフォンの縦と横）。触れる所を、縦横とも 24 ピクセル以上にする（UI-13、5.14） */
-@media (pointer: coarse) and (max-width: 47.99rem), (pointer: coarse) and (max-height: 33.99rem) {
+@media (pointer: coarse) and (width < 48rem), (pointer: coarse) and (height < 34rem) {
   .condition {
     min-height: 1.75rem;
   }

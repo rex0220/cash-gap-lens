@@ -82,8 +82,7 @@ function Journal({ entry, text: { story: t } }: { readonly entry: Entry | null; 
         {rows.map(({ side, account, amount }) => (
           <tr key={account}>
             <th scope="row" className="text-left font-normal">
-              <span className="mr-1.5 text-muted">{t[side]}</span>
-              {t.accounts[account]}
+              <span className="mr-0.5 whitespace-nowrap text-muted">{t[side]}</span> {t.accounts[account]}
             </th>
             <td className="text-right align-bottom font-mono tabular-nums">{man(amount)}</td>
           </tr>

@@ -111,7 +111,7 @@ export function GapChart({ figure, size: { width, height, fontSize, isSmall }, t
 
       {veil === null ? null : <rect data-part="veil" x={veil.from} y="0" width={veil.to - veil.from} height={box.bottom} opacity="0.62" className="fill-panel" />}
       <rect data-part="now" x={now.from} y={box.top} width={now.to - now.from} height={box.bottom - box.top} opacity="0.16" className="fill-here" />
-      <path d={`M${now.from} ${box.top}V${box.bottom}`} strokeWidth="1.2" className="stroke-here" />
+      <path d={`M${now.at} ${box.top}V${box.bottom}`} strokeWidth="1.2" className="stroke-here" />
       {shortages.map((mark) => (mark.when === 'now' ? <Shortage key={mark.position} mark={mark} /> : null))}
       {earlier === null || earlier.ring === null ? null : <BeforeShortage ring={earlier.ring} />}
 

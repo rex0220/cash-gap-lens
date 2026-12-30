@@ -59,18 +59,20 @@ function scene(s: Scene): Told {
       return { title: '借りたお金を返した。現金だけが減った', first: `${man(s.amount)} 万円を返した。返しても、利益は減らない。`, rest: [] };
     case 'shortage':
       return {
-        title: `現金が ${man(s.short)} 足りず、支払えない`,
+        title: `現金が ${man(s.short)} 足りず、${s.payment === 'repay' ? '借りたお金を返せない' : '支払えない'}`,
         first: `${s.payment === 'repay' ? '貸し手に返す' : '仕入れ先に払う'} ${man(s.due)} 万円に対し、現金は ${man(s.cash)}。`,
         rest: [`ここまでの利益の累計は ${man(s.profit)} で、黒字のまま。支払っていないので、帳簿は動かない。`],
       };
     case 'top-up':
-      return { title: '元手を足した。現金だけが増えた', first: `足りない ${man(s.amount)} 万円を、元手に足した。足りていたらどうなったかを見るための、仮の続き。足した元手は利益ではなく、返さない。`, rest: [] };
+      return { title: `${s.payment === 'repay' ? '返済' : '原価の支払い'}のために、元手を足した。現金だけが増えた`, first: `足りない ${man(s.amount)} 万円を、元手に足した。足りていたらどうなったかを見るための、仮の続き。足した元手は利益ではなく、返さない。`, rest: [] };
   }
 }
 
+const SAME = { always: '利益は、ずっと同じ。', 'so-far': '利益は、ここまで同じ。', now: 'いまの利益の累計は、同じ。' } as const;
+
 /** 分かれ目で、実際に起きたことだけを書く。利益が多いから現金が減った、とは書かない（付録 D.1） */
 function split({ what, kind, who, moved, profit, ...values }: Split, kinds: Readonly<Record<Kind, string>>): string {
-  const same = profit === 'always' ? '利益は、ずっと同じ。' : profit === 'so-far' ? '利益は、ここまで同じ。' : '';
+  const same = typeof profit === 'string' ? SAME[profit] : '';
   if (kind === 'start') return `初めの元手が「前」と違う${pair(values)}。${same}`;
   const happened = moved === null ? `「${who === 'after' ? '後' : '前'}」だけに、${kinds[kind]}があった。` : `${kinds[kind]}で${what === 'cash' ? '動いた額' : '増えた利益'}が違う${pair(moved)}。`;
   const more = typeof profit === 'object' && profit !== null ? `利益は多い${pair(profit)}のに、払う額も多いので、現金は少ない。` : '';

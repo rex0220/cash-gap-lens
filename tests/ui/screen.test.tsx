@@ -1,9 +1,9 @@
-import { fireEvent, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { EXPERIMENTS } from '../../src/samples';
-import { man } from '../../src/text';
+import { man, TEXTS } from '../../src/text';
 import { ja } from '../../src/text/ja';
-import { button, choiceIn, choose, chosen, clock, drawn, equation, experiment, figure, focus, hasButton, hasSlider, where, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
+import { button, choiceIn, choose, chosen, clock, comparing, drawn, equation, experiment, figure, focus, hasButton, hasSlider, hintsIn, where, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
 
 // 画面を動かすテスト（UI-01・02・06・08〜10、STP-04〜07、設計書 5.4・5.14）。実装の 2 で作った所まで
 
@@ -35,13 +35,13 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     press(STEP);
     expect([where(), clock()]).toEqual(['1 か月目・受注', '1 / 36 か月目']);
     press(STEP, 9);
-    expect(where()).toBe('3 か月目・不足');
+    expect(where()).toBe('3 か月目・原価の支払いで不足');
     expect([whyOf(STEP), whyOf(RUN)]).toEqual([NEEDS, NEEDS]);
     fireEvent.click(button(STEP)); // 押しても、進まない
-    expect(where()).toBe('3 か月目・不足');
+    expect(where()).toBe('3 か月目・原価の支払いで不足');
     expect(figure().getAttribute('aria-label')).toBe('すき間の図。元手＋利益 278 万円、現金 116 万円、すき間 162 万円。支払いに 12 万円足りない。「前」の 2 本の線を、点線で重ねている');
     press('12 を元手に足して続ける');
-    expect([where(), clock(), part('parts')]).toEqual(['3 か月目・足した元手', '仮の続き（12 を足した）3 / 36 か月目', '200＋足した 12']);
+    expect([where(), clock(), part('parts')]).toEqual(['3 か月目・足した元手（原価の支払い）', '仮の続き（12 を足した）3 / 36 か月目', '200＋足した 12']);
     expect(equation()).toMatchObject({ 現金: '128（+12）', 元手: '212（+12）', 利益の累計: '78', 売掛金: '290', 買掛金: '128' });
     // 結末は、初めの条件のまま
     expect(part('outcome')).toContain('3 か月目の原価の支払いで 12 足りない');
@@ -52,9 +52,9 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     toShortage();
     press('12 を元手に足して続ける');
     press(BACK);
-    expect([where(), hasButton('12 を元手に足して続ける'), hasButton('12 を足した続きへ'), isOff(STEP)]).toEqual(['3 か月目・不足', false, true, false]);
+    expect([where(), hasButton('12 を元手に足して続ける'), hasButton('12 を足した続きへ'), isOff(STEP)]).toEqual(['3 か月目・原価の支払いで不足', false, true, false]);
     press('12 を足した続きへ');
-    expect(where()).toBe('3 か月目・足した元手');
+    expect(where()).toBe('3 か月目・足した元手（原価の支払い）');
   });
 
   it('1 か月ずつ進める。Step Back・Reset・足りなくなる直前へは、押せないときに、わけが出る', () => {
@@ -76,7 +76,7 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
   it('履歴のつまみは、着いたことのある所だけを行き来する', () => {
     show();
     toShortage();
-    expect([slider('履歴').max, slider('履歴').value, spoken('履歴')]).toEqual(['10', '10', '3 か月目・不足']);
+    expect([slider('履歴').max, slider('履歴').value, spoken('履歴')]).toEqual(['10', '10', '3 か月目・原価の支払いで不足']);
     slide('履歴', 0);
     expect([where(), spoken('履歴')]).toEqual(['始まり', '始まり']);
     slide('履歴', 2);
@@ -95,7 +95,7 @@ describe('再生（UI-10、設計書 5.4）', () => {
     pass(1);
     expect(where()).toBe('1 か月目・納品');
     pass(60_000);
-    expect([where(), hasButton(PAUSE), whyOf(RUN)]).toEqual(['3 か月目・不足', false, NEEDS]);
+    expect([where(), hasButton(PAUSE), whyOf(RUN)]).toEqual(['3 か月目・原価の支払いで不足', false, NEEDS]);
   });
 
   it('Pause で止まり、続きから動く', () => {
@@ -107,6 +107,23 @@ describe('再生（UI-10、設計書 5.4）', () => {
     press(RUN);
     expect(where()).toBe('1 か月目・納品');
     press(PAUSE);
+  });
+
+  it('足した後の不足で時計が止めるのと、Pause が重なっても、動き出さない（5.4）', () => {
+    show();
+    toShortage();
+    press('12 を元手に足して続ける');
+    slide('履歴', 8);
+    press(RUN);
+    expect(where()).toBe('3 か月目・入金');
+    // 時計が先に進んで止まり、まだ描き直していない間に、出ている Pause を押す
+    act(() => {
+      vi.advanceTimersByTime(1000);
+      button(PAUSE).click();
+    });
+    expect([where(), hasButton(RUN)]).toEqual(['3 か月目・原価の支払いで不足', true]);
+    pass(5000);
+    expect(where()).toBe('3 か月目・原価の支払いで不足');
   });
 
   it.each([['½', 2000], ['1', 1000], ['2', 500]] as const)('1 秒に %s 回なら、%d ミリ秒ごとに進む', (speed, wait) => {
@@ -250,6 +267,30 @@ describe('つまみの作り直し（AD-21、設計書 5.14）', () => {
     expect(document.activeElement).toBe(button(STEP));
   });
 
+  it('フォーカスを移さない押し方で借入を「無し」にしても、「無し」へ移す。その後は、フォーカスを取らない', () => {
+    show();
+    for (const name of ['借りる額', '借りる月', '返す月']) {
+      openExperiment('loan-1');
+      focus(slider(name));
+      choose('借入', '無し');
+      expect(document.activeElement, name).toBe(choiceIn('借入', '無し'));
+      act(() => (document.activeElement as HTMLElement).blur());
+      openExperiment('flat-1');
+      expect(document.activeElement, name).toBe(document.body);
+    }
+    // ほかの所へ移っていれば、そのまま
+    openExperiment('loan-1');
+    focus(slider('返す月'));
+    focus(button(STEP));
+    choose('借入', '無し');
+    expect(document.activeElement).toBe(button(STEP));
+    // 消えないつまみは、借入を入り切りしても、そのまま
+    focus(slider('伸び（月）'));
+    choose('借入', 'あり');
+    choose('借入', '無し');
+    expect(document.activeElement).toBe(slider('伸び（月）'));
+  });
+
   it('「足して続ける」を押すとボタンが消えるので、フォーカスを Step へ移す。フォーカスが無ければ、動かさない', () => {
     show();
     toShortage();
@@ -294,6 +335,17 @@ describe('すき間の図（UI-02・08）', () => {
     expect([drawn('label-short').map((each) => each.textContent), drawn('top-up').length, linesAhead()]).toEqual([['✕ 12 足りない'], 0, 0]);
     press('12 を元手に足して続ける');
     expect([drawn('label-short').length, drawn('top-up').length, linesAhead()]).toEqual([0, 1, 2]);
+  });
+
+  it('36 か月で、いまの取引の帯が細くなると、左へ広げて 2 ピクセルにする。縦の線は、取引の場所のまま（5.6）', () => {
+    show();
+    toShortage();
+    choose('見る範囲（か月）', '36');
+    const [band] = drawn('now');
+    const [left, width] = [Number(band!.getAttribute('x')), Number(band!.getAttribute('width'))];
+    const line = Number(/^M([\d.]+) /.exec(band!.nextElementSibling!.getAttribute('d')!)![1]);
+    expect(width).toBeCloseTo(2);
+    expect([line > left + 0.1, line < left + width]).toEqual([true, true]);
   });
 });
 
@@ -368,6 +420,27 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
     expect(table(/^貸借対照表/)).toMatchObject({ 借入金: '0' });
   });
 
+  it('履歴: 同じ月に、原価の支払いと返済の両方で不足しても、読み上げの名前で分かる（STP-06、5.14）', () => {
+    show();
+    slide('初めの元手', 0);
+    choose('借入', 'あり');
+    slide('借りる額', 800_000);
+    slide('借りる月', 1);
+    slide('返す月', 2);
+    press(STEP, 7);
+    const names = ['2 か月目・原価の支払いで不足', '2 か月目・足した元手（原価の支払い）', '2 か月目・原価の支払い', '2 か月目・返済で不足', '2 か月目・足した元手（返済）', '2 か月目・借入の返済'];
+    slide('原価の割合', 80); // 同じ値。何も変わらない
+    const seen = [where()];
+    while (seen.length < names.length) {
+      const goOn = within(region('解説')).queryAllByRole('button').find((each) => each.textContent.includes('元手に足して続ける'));
+      fireEvent.click(goOn ?? button(STEP));
+      seen.push(where());
+    }
+    expect(seen).toEqual(names);
+    choose(TAB, '履歴');
+    for (const name of names) expect(hasButton(name), name).toBe(true);
+  });
+
   it('履歴: 着いたことのある取引だけを並べ、いまの行を示す。行のどこを押しても移る（STP-06）', () => {
     show();
     toShortage();
@@ -393,7 +466,7 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
       return buttons.indexOf(document.activeElement as HTMLButtonElement);
     };
     expect([keys('ArrowUp'), keys('ArrowUp', 'ArrowDown'), keys('Home'), keys('ArrowUp'), keys('End'), keys('ArrowDown'), keys('a')]).toEqual([9, 9, 0, 0, 10, 10, 10]);
-    expect(where()).toBe('3 か月目・不足'); // 矢印だけでは、移らない
+    expect(where()).toBe('3 か月目・原価の支払いで不足'); // 矢印だけでは、移らない
   });
 
   it('結末と上限: 足りない額、要る初めの元手、伸びの上限。元手を足して進んでも、変わらない（DEF-03・04）', () => {
@@ -424,6 +497,39 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
     openExperiment('loan-1');
     press(STEP);
     expect(chosen(TAB)).toBe('履歴');
+  });
+});
+
+describe('専門の言葉の説明（GEN-05、設計書 5.8・5.10）', () => {
+  // 比べていると、式の欄の説明は「前」の額に替わる。途中を飛ばして読むこともある
+  it.each((['ja', 'en'] as const).flatMap((language) => [false, true].map((isJumped) => ({ language, isJumped }))))('開いたときと、足りなくなる直前へ移ったときに、表と仕訳と式の言葉の説明がある: $language、移った後 $isJumped', ({ language, isJumped }) => {
+    show();
+    const t = TEXTS[language];
+    if (language === 'en') press('English');
+    if (isJumped) press(t.controls.toShortage);
+    const { balanceSheet: bs } = t.values;
+    const hints = { ja: ['手元のお金', '未入金の売上', '未払いの代金', '納品前の入金', '返すお金', '初めと足した分', '売上 − 原価'], en: ['money on hand', 'unpaid sales', 'unpaid costs', 'paid in advance', 'to be repaid', 'starting + added', 'sales − costs'] }[language];
+    const keys = ['cash', 'receivable', 'payable', 'advances', 'loan', 'capital', 'profit'] as const;
+    expect(hintsIn(new RegExp(`^${bs.title}`))).toEqual(Object.fromEntries(keys.map((key, index) => [bs[key], hints[index]])));
+    // 式の欄。「前」の額を出していても、重ねた字と、読み上げに残る
+    for (const [index, key] of keys.entries()) {
+      const term = document.querySelector(`[data-term="${key}"]`)!.parentElement!;
+      expect([term.title, term.querySelector('.sr-only')!.textContent, term.querySelector('[data-part="hint"]')]).toEqual([hints[index], hints[index], null]);
+    }
+    const journal = document.querySelector('.entry')!.textContent;
+    const words = { ja: isJumped ? ['借方（左）', '貸方（右）'] : ['借方（左）', '貸方（右）', '資本金（元手）'], en: isJumped ? ['Debit (left)', 'Credit (right)'] : ['Debit (left)', 'Credit (right)', 'Capital (money put in)'] }[language];
+    for (const word of words) expect(journal).toContain(word);
+  });
+
+  it('比べていなければ、式の欄に説明が見えて、読み上げに 2 度は出ない。足した元手の内訳を出すときは、読み上げに残す', () => {
+    show();
+    openExperiment('growing-1');
+    fireEvent.click(comparing());
+    const said = (): readonly (readonly [string | undefined, string | undefined])[] => [...document.querySelectorAll('.term')].map((term) => [term.querySelector('[data-part="hint"]')?.textContent, term.querySelector('.sr-only')?.textContent] as const);
+    expect(said().every(([seen, spokenOnly]) => seen !== undefined && spokenOnly === undefined)).toBe(true);
+    toShortage();
+    press('12 を元手に足して続ける');
+    expect(said()[1]).toEqual([undefined, '初めと足した分']);
   });
 });
 

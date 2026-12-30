@@ -22,13 +22,13 @@ const paragraphs = (id: ExperimentId, position: number, isComparing: boolean): r
 describe('解説の欄（UI-03）', () => {
   it('進めると、題、動いた額、本文、仕訳が替わる。戻すと元に戻る', () => {
     show();
-    expect([heading(), parts('moved'), journal()]).toEqual(['始まり・会社を始めた', ['利益 動かない現金 +200'], ['借方現金 200', '貸方資本金 200']]);
+    expect([heading(), parts('moved'), journal()]).toEqual(['始まり・会社を始めた', ['利益 動かない現金 +200'], ['借方（左） 現金 200', '貸方（右） 資本金（元手） 200']]);
     press(STEP);
     expect([heading(), parts('moved'), journal(), story().textContent.includes('帳簿は動かないので、仕訳は無い。')]).toEqual(['1 か月目・注文を受けた', ['利益 動かない現金 動かない'], [], true]);
     press(STEP);
-    expect([heading(), parts('moved'), journal()]).toEqual(['1 か月目・納品した。利益だけが増えた', ['利益 +20現金 動かない'], ['借方売掛金 100', '借方売上原価 80', '貸方売上 100', '貸方買掛金 80']]);
+    expect([heading(), parts('moved'), journal()]).toEqual(['1 か月目・納品した。利益だけが増えた', ['利益 +20現金 動かない'], ['借方（左） 売掛金 100', '借方（左） 売上原価 80', '貸方（右） 売上 100', '貸方（右） 買掛金 80']]);
     press(STEP);
-    expect([heading(), parts('moved'), journal()]).toEqual(['1 か月目・原価を払った。現金だけが減った', ['利益 動かない現金 −80'], ['借方買掛金 80', '貸方現金 80']]);
+    expect([heading(), parts('moved'), journal()]).toEqual(['1 か月目・原価を払った。現金だけが減った', ['利益 動かない現金 −80'], ['借方（左） 買掛金 80', '貸方（右） 現金 80']]);
     press('◀ Step Back', 3);
     expect(heading()).toBe('始まり・会社を始めた');
     expect(parts('paragraph')).toEqual(paragraphs('growing-1', 0, true));
@@ -64,7 +64,7 @@ describe('不足のとき（UI-04、STP-04、BIZ-06）', () => {
     expect([where(), hasButton('12 を元手に足して続ける')]).toEqual(['2 か月目・納品', false]);
     expect(story().querySelector('.told')!.classList.contains('is-short')).toBe(false);
     slide('履歴', Number(slider('履歴').max)); // 選び直さずに、不足へ戻る
-    expect([where(), hasButton('12 を元手に足して続ける')]).toEqual(['3 か月目・不足', true]);
+    expect([where(), hasButton('12 を元手に足して続ける')]).toEqual(['3 か月目・原価の支払いで不足', true]);
   });
 
   it.each(['12 を元手に足して続ける', '2 か月目の納品（130）へ'])('「%s」は、押すと消えるので、フォーカスを Step へ移す（5.14）', (name) => {

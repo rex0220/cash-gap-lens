@@ -3,6 +3,15 @@
 import { deliveryOf, type Divergence, divergenceOf, type Entry, type Kind, type Lot, type Measure, placesOf, type Run, type Shortage, statementsAt } from '../engine';
 import { differencesOf } from './differences';
 
+/** どの支払いか */
+export type Payment = Shortage['payment'];
+
+/** その記録が、どの支払いの不足か。足した元手なら、その手前の不足のもの。ほかの取引は `null` */
+export function paymentAt({ records }: Run, position: number): Payment | null {
+  const { kind, shortage } = records[position]!;
+  return (kind === 'top-up' ? records[position - 1]!.shortage : shortage)?.payment ?? null;
+}
+
 /** 1 つの項目の、「前」と「後」 */
 export interface Pair {
   readonly before: number;
@@ -31,7 +40,7 @@ export type Scene =
   | { readonly kind: 'repay'; readonly amount: number }
   /** `profit` は、ここまでの利益の累計 */
   | ({ readonly kind: 'shortage'; readonly profit: number } & Shortage)
-  | { readonly kind: 'top-up'; readonly amount: number };
+  | { readonly kind: 'top-up'; readonly amount: number; readonly payment: Payment };
 
 /** いまの取引が、「前」との分かれ目なら（CMP-04） */
 export interface Split extends Pair {
@@ -43,9 +52,10 @@ export interface Split extends Pair {
   readonly moved: Pair | null;
   /**
    * 現金の分かれ目に添える、利益の比べ方。どれにも当てはまらなければ `null`。
-   * always: 36 か月、ずっと同じ。so-far: この取引の後まで同じ。more: 「後」は利益が多いのに、払う額も多いので、現金は少ない
+   * always: 36 か月、ずっと同じ。so-far: この取引の後まで、どこでも同じ。now: 前に分かれて、いまちょうど同じ。
+   * more: 「後」は利益が多いのに、払う額も多いので、現金は少ない
    */
-  readonly profit: 'always' | 'so-far' | ({ readonly kind: 'more' } & Pair) | null;
+  readonly profit: 'always' | 'so-far' | 'now' | ({ readonly kind: 'more' } & Pair) | null;
 }
 
 /** 利益と現金の、動いた額 */
@@ -126,8 +136,9 @@ function sceneAt(run: Run, position: number): Scene {
         waiting: paymentLag === 0 ? null : { amount: state.balances.payable, hasGap: receiptLag > 0 },
       };
     case 'repay':
-    case 'top-up':
       return { kind, amount };
+    case 'top-up':
+      return { kind, amount, payment: paymentAt(run, position)! };
     case 'shortage':
       return { kind, ...shortage!, profit: amountsAt(run, position).profit };
   }
@@ -149,7 +160,7 @@ function splitAt(run: Run, position: number, before: Run, what: Measure): Split 
   if (what === 'cash') {
     if (isAlwaysSame) profit = 'always';
     else if (kind === 'start') profit = null; // まだ何も売っていないので、「ここまで同じ」とは書かない
-    else if (profits.before === profits.after) profit = 'so-far';
+    else if (profits.before === profits.after) profit = (divergenceOf(run, before, 'profit')?.place ?? Infinity) < place ? 'now' : 'so-far';
     else if (kind === 'pay-cost' && moved !== null && moved.after > moved.before && profits.after > profits.before) profit = { kind: 'more', ...profits };
   }
   return { what, kind, who, before: theirs, after: mine, moved, profit };

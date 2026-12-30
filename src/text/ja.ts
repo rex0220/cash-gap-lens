@@ -1,10 +1,8 @@
 // 日本語の文。数は、呼ぶ側が書いた文字（format.ts）で受け取る。
 import type { Account, Kind, Loan } from '../engine';
-import type { Ending } from '../explain';
+import type { Payment } from '../explain';
 import type { ExperimentId } from '../samples';
 import { storyJa } from './story-ja';
-
-type Payment = Extract<Ending, { kind: 'short' }>['payment'];
 
 const kinds: Readonly<Record<Kind, string>> = {
   start: '始まり',
@@ -18,6 +16,9 @@ const kinds: Readonly<Record<Kind, string>> = {
   shortage: '不足',
   'top-up': '足した元手',
 };
+
+/** 不足と、足した元手の名前に添える、どの支払いか */
+const payments: Readonly<Record<Payment, string>> = { 'pay-cost': '原価の支払い', repay: '返済' };
 
 const experiments: Readonly<Record<ExperimentId, string>> = {
   'flat-1': '横ばいの会社',
@@ -38,7 +39,7 @@ const accounts: Readonly<Record<Account, string>> = {
   payable: '買掛金',
   advances: '前受金',
   loan: '借入金',
-  capital: '資本金',
+  capital: '資本金（元手）',
   sales: '売上',
 };
 
@@ -59,8 +60,11 @@ export const ja = {
   unitIs: '単位',
   month: (month: number): string => (month === 0 ? '始まり' : `${month} か月目`),
   kinds,
-  /** いる所の言い方。解説の題、履歴の読み上げ */
-  at: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目・${kinds[kind]}`),
+  /** いる所の名前（履歴の読み上げ）。不足と足した元手には、どの支払いかも書く。同じ月に 2 回あっても、同じ名前にならない（5.14） */
+  at: (month: number, kind: Kind, payment: Payment | null): string => {
+    if (month === 0) return kinds.start;
+    return `${month} か月目・${payment === null ? kinds[kind] : kind === 'shortage' ? `${payments[payment]}で不足` : `${kinds[kind]}（${payments[payment]}）`}`;
+  },
   /** 文の途中に書く、取引の言い方 */
   in: (month: number, kind: Kind): string => (month === 0 ? kinds.start : `${month} か月目の${kinds[kind]}`),
 
@@ -130,8 +134,8 @@ export const ja = {
     unit: null as string | null,
     entry: '仕訳（帳簿に書くこと）',
     noEntry: '帳簿は動かないので、仕訳は無い。',
-    debit: '借方',
-    credit: '貸方',
+    debit: '借方（左）',
+    credit: '貸方（右）',
     accounts,
     /** 初めて着いた不足と、足した後に戻ってきた不足 */
     topUp: (short: string): string => `${short} を元手に足して続ける`,
@@ -171,7 +175,7 @@ export const ja = {
     /** 行のボタンの、読み上げの名前 */
     row: (month: number, sales: string): string => `${month} か月目の注文 ${sales} 万円。納品の直後へ`,
     none: '注文が入ると、1 件が 1 行で出る。',
-    note: '上の段は代金が入るまで、下の段は原価を払うまで。行を押すと、その納品の直後へ移る。薄い紫の丸が納品、右の端の丸が入金と支払いで、白抜きはまだのもの。',
+    note: '上の段は代金が入るまで、下の段は原価を払うまで。納品まで進んだ行を押すと、その納品の直後へ移る。薄い紫の丸が納品、右の端の丸が入金と支払いで、白抜きはまだのもの。',
     advance: '納品の前の丸は、前金。上の段の額は、前金を除いた残り。',
     loan: '借入と返済は、注文につながらないので、ここには出ない。',
   },
@@ -242,7 +246,7 @@ export const ja = {
     short: (month: number, payment: Payment, short: string): string => `${month} か月目の${kinds[payment]}で ${short} 足りない`,
     /** その実験で見る所 */
     looks: {
-      'flat-1': '売上が毎月同じ。すき間は 2 か月目から広がらず、現金は増えていく。',
+      'flat-1': '売上が毎月同じ。すき間が広がるのは 2 か月目までで、その後は、現金が増えていく。',
       'growing-1': '売上が毎月伸びる。点線の「前」より利益は多いのに、現金が先に足りなくなる。',
       'limit-1': '足りる中で、いちばん速い伸び。すき間は広がり続け、現金は 0 まで減ってから増える。',
       'early-receipt-1': '同じ伸びで、代金が 1 か月早く入る。すき間が小さく、足りなくならない。',
@@ -255,6 +259,7 @@ export const ja = {
   equation: {
     title: '式の欄',
     terms: { cash: '現金', capital: '元手', profit: '利益の累計', receivable: '売掛金', payable: '買掛金', advances: '前受金', loan: '借入金' },
+    /** 短い説明（GEN-05）。貸借対照表にも添える */
     hints: { cash: '手元のお金', capital: '初めと足した分', profit: '売上 − 原価', receivable: '未入金の売上', payable: '未払いの代金', advances: '納品前の入金', loan: '返すお金' },
     parts: (first: string, added: string): string => `${first}＋足した ${added}`,
   },

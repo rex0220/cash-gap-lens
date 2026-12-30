@@ -71,11 +71,11 @@ describe('場面ごとの文（UI-03・04、設計書 5.10）', () => {
   it('月末の入金。利益は、納品した月に、もう数えている', () => {
     expect(both(at(FLAT, 3, 'receive'))).toEqual([
       ['3 か月目・1 か月目の代金が入った。現金だけが増えた', '100 万円が入金された。利益が増えないのは、1 か月目に納品したときに、もう数えたため。'],
-      ['Month 3: Paid for month 1. Only cash went up', 'The customer paid 100. Profit did not change, because it was counted at the delivery in month 1.'],
+      ['Month 3: Received payment for month 1. Only cash went up', 'The customer paid 100. Profit did not change, because it was counted at the delivery in month 1.'],
     ]);
     expect(both(at(company({ receiptLag: 0, advanceRate: 10 }), 3, 'receive'))).toEqual([
       ['3 か月目・この月の代金の残りが入った。現金だけが増えた', '90 万円が入金された。利益が増えないのは、この月に納品したときに、もう数えたため。'],
-      ['Month 3: Paid the rest for this month. Only cash went up', 'The customer paid 90. Profit did not change, because it was counted at the delivery this month.'],
+      ['Month 3: Received the rest for this month. Only cash went up', 'The customer paid 90. Profit did not change, because it was counted at the delivery this month.'],
     ]);
   });
 
@@ -112,8 +112,8 @@ describe('場面ごとの文（UI-03・04、設計書 5.10）', () => {
       ['Month 3: 12 short. The company cannot pay', 'It has to pay the suppliers 128, but has only 116 in cash.', 'Its total profit so far is 78, so it is still profitable. Nothing was paid, so the books do not change.'],
     ]);
     expect(both(at(GROWING, 3, 'top-up'))).toEqual([
-      ['3 か月目・元手を足した。現金だけが増えた', '足りない 12 万円を、元手に足した。足りていたらどうなったかを見るための、仮の続き。足した元手は利益ではなく、返さない。'],
-      ['Month 3: Added capital. Only cash went up', 'The missing 12 was added as capital, to see what would have happened with enough cash. Added capital is not profit, and it is not paid back.'],
+      ['3 か月目・原価の支払いのために、元手を足した。現金だけが増えた', '足りない 12 万円を、元手に足した。足りていたらどうなったかを見るための、仮の続き。足した元手は利益ではなく、返さない。'],
+      ['Month 3: Added capital for the cost payment. Only cash went up', 'The missing 12 was added as capital, to see what would have happened with enough cash. Added capital is not profit, and it is not paid back.'],
     ]);
     const lender = createRun(company({ capital: 0, receiptLag: 1, loan: { amount: 100 * MAN, borrowMonth: 1, repayMonth: 2 } })); // 2 か月目の返済で足りない
     const found = lender.records.findIndex(({ shortage }) => shortage?.payment === 'repay');
@@ -257,11 +257,23 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
     expect([ja, en]).toEqual([expect.stringMatching(/利益は、ここまで同じ。どの条件のせいかは、ここでは決められない。$/), expect.stringMatching(/Profit is the same so far\. This alone cannot tell which condition is the cause\.$/)]);
   });
 
+  it('利益が前に分かれて、いまちょうど同じなら、「ここまで同じ」と書かない。前後を逆にしても同じ（CMP-04）', () => {
+    const pair = [company({ costRate: 78, paymentLag: 1 }), company({ growth: 20 * MAN, paymentLag: 1 })] as const;
+    for (const [before, after] of [pair, [pair[1], pair[0]] as const]) {
+      const [run, other] = [createRun(after), createRun(before)];
+      expect((['profit', 'cash'] as const).map((what) => divergenceOf(run, other, what)).map((each) => [each!.month, each!.kind])).toEqual([[1, 'deliver'], [2, 'pay-cost']]);
+      expect([run, other].map(({ records }) => records.filter(({ month, kind }) => month <= 2 && kind === 'deliver').map(({ state }) => profitOf(state.balances) / MAN)).map(String).sort()).toEqual(['20,44', '22,44']);
+      const [ja, en] = splitAt(after, before, 'cash');
+      expect([ja, en]).toEqual([expect.stringMatching(/。いまの利益の累計は、同じ。どの条件のせいかは、ここでは決められない。$/), expect.stringMatching(/ Total profit is the same now\. This alone cannot tell/)]);
+      expect(ja + en!).not.toMatch(/ここまで同じ|so far/);
+    }
+  });
+
   /** 分かれ目が、いろいろな形で出る組 */
-  const COMPARED = [FLAT, GROWING, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[{ costRate: 95 }, { costRate: 50, growth: 50 * MAN }, { capital: 70 * MAN }, { capital: 70 * MAN, growth: 30 * MAN, advanceRate: 10 }, { receiptLag: 0, paymentLag: 1 }, { receiptLag: 1, advanceRate: 50, costRate: 60 }, { loan: LOAN }, { loan: { ...LOAN, amount: 50 * MAN }, costRate: 81 }, { capital: 1000 * MAN, growth: 5 * MAN, paymentLag: 1 }].map(company)];
+  const COMPARED = [FLAT, GROWING, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[{ costRate: 95 }, { costRate: 50, growth: 50 * MAN }, { capital: 70 * MAN }, { capital: 70 * MAN, growth: 30 * MAN, advanceRate: 10 }, { receiptLag: 0, paymentLag: 1 }, { receiptLag: 1, advanceRate: 50, costRate: 60 }, { loan: LOAN }, { loan: { ...LOAN, amount: 50 * MAN }, costRate: 81 }, { capital: 1000 * MAN, growth: 5 * MAN, paymentLag: 1 }, { costRate: 78, paymentLag: 1 }, { growth: 20 * MAN, paymentLag: 1 }].map(company)];
 
   it('どの組でも、書いた額が、その取引の動きと合う。書くのは、起きたことだけ', () => {
-    const forms = new Set<string>();
+    const [forms, comparisons] = [new Set<string>(), new Set<string>()];
     const unsure = [TEXTS.ja.story.unsure, TEXTS.en.story.unsure];
     for (const after of COMPARED)
       for (const before of COMPARED) {
@@ -290,11 +302,17 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
           if (what === 'profit') expect(split.profit).toBeNull();
           else if (isAlwaysSame) expect(split.profit).toBe('always');
           else if (kind === 'start') expect(split.profit).toBeNull();
-          else if (split.profit === 'so-far') expect(profits.before).toBe(profits.after);
+          else if (split.profit === 'so-far' || split.profit === 'now') {
+            expect(profits.before).toBe(profits.after);
+            // 「ここまで同じ」は、それまでのどの納品の後でも、同じときだけ
+            const [mine, theirs] = monthly.map((all) => all.slice(0, earned?.month ?? 0).join());
+            expect(split.profit).toBe(mine === theirs ? 'so-far' : 'now');
+          }
           else if (split.profit !== null) {
             expect(split.profit).toEqual({ kind: 'more', ...profits });
             expect([kind, who, split.after < split.before, profits.after > profits.before]).toEqual(['pay-cost', 'both', true, true]); // 「後」が払って、現金を減らしている
           } else expect(profits.before).not.toBe(profits.after);
+          if (what === 'cash') comparisons.add(typeof split.profit === 'string' ? split.profit : split.profit === null ? 'none' : split.profit.kind);
         }
         for (const { story, language } of stories.flatMap((each) => (each.splits.length === 0 ? [] : LANGUAGES.map((name) => ({ story: each, language: name }))))) {
           const { paragraphs } = told(story, language);
@@ -305,7 +323,7 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
           expect(added.split(unsure[LANGUAGES.indexOf(language)]!).length - 1).toBe(differing > 1 && story.month > 0 ? 1 : 0); // CMP-06。2 つの分かれ目が重なっても 1 回
         }
       }
-    expect(forms).toEqual(new Set(['start', 'both', 'after', 'before']));
+    expect([forms, comparisons]).toEqual([new Set(['start', 'both', 'after', 'before']), new Set(['always', 'so-far', 'now', 'more', 'none'])]);
   });
 
   it('同じ所へ移る 2 つの分かれ目は、利益、現金の順に、続けて書く', () => {

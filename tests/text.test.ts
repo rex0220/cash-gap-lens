@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONDITION_RANGES } from '../src/engine';
-import { isLanguage, LANGUAGES, languageFor, TEXTS } from '../src/text';
+import { CONDITION_RANGES, createRun } from '../src/engine';
+import { explain, paymentAt } from '../src/explain';
+import { EXPERIMENTS } from '../src/samples';
+import { isLanguage, LANGUAGES, languageFor, tellStory, TEXTS } from '../src/text';
+import { company, ENDS, MAN } from './helpers';
 
 // 2 つの言語の文（UI-06、設計書 5.8・5.10）。解説の、場面ごとの文は story.test.ts
 
@@ -9,7 +12,7 @@ const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
 
 /** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月の並び、`null` を受け取る */
 const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
-  '.at': KINDS.map((kind) => [ONE, kind]),
+  '.at': KINDS.flatMap((kind) => (kind === 'shortage' || kind === 'top-up' ? [[ONE, kind, 'pay-cost'], [ONE, kind, 'repay']] : [[ONE, kind, null]])),
   '.in': KINDS.map((kind) => [ONE, kind]),
   '.outcome.short': [[ONE, 'pay-cost', TWO], [ONE, 'repay', TWO]],
   '.outcome.enough': [[ONE, [TWO]], [ONE, [TWO, THREE]]],
@@ -72,7 +75,7 @@ describe('2 つの言語の文（UI-06）', () => {
   });
 
   it('英語の勘定科目は、教科書で広く使われる言い方にそろえる（UI-06、設計書 5.10）', () => {
-    expect(TEXTS.en.story.accounts).toEqual({ cash: 'Cash', receivable: 'Accounts receivable', costOfSales: 'Cost of goods sold', payable: 'Accounts payable', advances: 'Unearned revenue', loan: 'Loans payable', capital: 'Capital', sales: 'Sales' });
+    expect(TEXTS.en.story.accounts).toEqual({ cash: 'Cash', receivable: 'Accounts receivable', costOfSales: 'Cost of goods sold', payable: 'Accounts payable', advances: 'Unearned revenue', loan: 'Loans payable', capital: 'Capital (money put in)', sales: 'Sales' });
     // 3 つの表、式の欄、「比べる」でも、同じ言葉を使う
     for (const { story, equation, values, versus } of [TEXTS.ja, TEXTS.en]) {
       const { cash, receivable, payable, advances, loan } = story.accounts;
@@ -80,6 +83,34 @@ describe('2 つの言語の文（UI-06）', () => {
       expect([versus.rows.cash, versus.rows.receivable, versus.rows.profit]).toEqual([cash, receivable, equation.terms.profit]);
       expect([values.profitAndLoss.sales, values.profitAndLoss.costOfSales]).toEqual([story.accounts.sales, story.accounts.costOfSales]);
     }
+  });
+
+  it('いる所の名前と、解説の題は、1 つの会社の中で重ならない。同じ月に 2 回不足しても、どの支払いかで分かる（STP-06、UI-03・12、設計書 5.14）', () => {
+    let twice = 0;
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS]) {
+      const run = createRun(conditions);
+      const months = run.records.flatMap(({ kind, month }) => (kind === 'shortage' ? [month] : []));
+      const isTwice = new Set(months).size < months.length;
+      if (isTwice) twice += 1;
+      for (const text of [TEXTS.ja, TEXTS.en]) {
+        expect(new Set(run.records.map(({ month, kind }, position) => text.at(month, kind, paymentAt(run, position)))).size).toBe(run.records.length);
+        if (isTwice) expect(new Set(run.records.map((_, position) => tellStory(explain(run, position, null), text).title)).size).toBe(run.records.length);
+      }
+    }
+    expect(twice).toBe(18);
+    const run = createRun(company({ capital: 0, loan: { amount: 80 * MAN, borrowMonth: 1, repayMonth: 2 } })); // 足りない額まで同じになる
+    const names = [7, 8, 10, 11].map((position) => [TEXTS.ja, TEXTS.en].map((text) => [text.at(2, run.records[position]!.kind, paymentAt(run, position)), tellStory(explain(run, position, null), text).title]));
+    expect(names).toEqual([
+      [['2 か月目・原価の支払いで不足', '2 か月目・現金が 80 足りず、支払えない'], ['Month 2: short at the cost payment', 'Month 2: 80 short. The company cannot pay']],
+      [['2 か月目・足した元手（原価の支払い）', '2 か月目・原価の支払いのために、元手を足した。現金だけが増えた'], ['Month 2: capital added (cost payment)', 'Month 2: Added capital for the cost payment. Only cash went up']],
+      [['2 か月目・返済で不足', '2 か月目・現金が 80 足りず、借りたお金を返せない'], ['Month 2: short at the repayment', 'Month 2: 80 short. The company cannot repay the loan']],
+      [['2 か月目・足した元手（返済）', '2 か月目・返済のために、元手を足した。現金だけが増えた'], ['Month 2: capital added (repayment)', 'Month 2: Added capital for the repayment. Only cash went up']],
+    ]);
+  });
+
+  it('仕訳と表の専門の言葉に、短い説明がある。行を押せるのは、納品まで進んだ所だけだと書く（GEN-05、UI-02、設計書 5.7・5.8・5.10）', () => {
+    expect([TEXTS.ja, TEXTS.en].map(({ story: { debit, credit, accounts } }) => [debit, credit, accounts.capital])).toEqual([['借方（左）', '貸方（右）', '資本金（元手）'], ['Debit (left)', 'Credit (right)', 'Capital (money put in)']]);
+    expect([TEXTS.ja.flow.note, TEXTS.en.flow.note]).toEqual([expect.stringContaining('納品まで進んだ行を押すと、その納品の直後へ移る'), expect.stringContaining('Select a row that has been delivered to go to just after its delivery')]);
   });
 
   it('言い切らない言葉、勧める言葉、「初めて」「唯一」が無い（BIZ-07、GEN-04、EXP-01）', () => {

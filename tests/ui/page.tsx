@@ -70,8 +70,10 @@ export const figure = (): HTMLElement => within(region('すき間の図')).getBy
 export const drawn = (name: string): Element[] => [...figure().querySelectorAll(`[data-part="${name}"]`)];
 /** 着いていない所の、2 本の線。描いていなければ、長さが無い */
 export const linesAhead = (): number => figure().querySelectorAll('[data-part="ahead"] path:not([d=""])').length;
-/** 表の中身。行の見出しと、書いてある数 */
-export const table = (name: RegExp | string): Readonly<Record<string, string>> => Object.fromEntries(within(screen.getByRole('table', { name })).getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent)).map(([first, ...rest]) => [first!, rest.join(' ')]));
+/** 表の中身。行の見出しと、書いてある数。見出しに添えた短い説明は、除く（`hintsIn` で読む） */
+export const table = (name: RegExp | string): Readonly<Record<string, string>> => Object.fromEntries(within(screen.getByRole('table', { name })).getAllByRole('row').map((row) => [...row.children].map((cell, index) => (index === 0 ? cell.firstChild! : cell).textContent!)).map(([first, ...rest]) => [first!, rest.join(' ')]));
+/** 表の見出しに添えた、短い説明 */
+export const hintsIn = (name: RegExp | string): Readonly<Record<string, string>> => Object.fromEntries(within(screen.getByRole('table', { name })).getAllByRole('rowheader').flatMap((cell) => (cell.children.length === 0 ? [] : [[cell.firstChild!.textContent!, cell.children[0]!.textContent!]])));
 
 /** 式の欄の額。動いた額があれば、後ろに付ける */
 export const equation = (): Readonly<Record<string, string>> =>

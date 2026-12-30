@@ -1,4 +1,5 @@
 import { type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { paymentAt } from '../../explain';
 import { man, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
 import { pause, type Player, recordOf, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, toFirstShortage, UNITS, whyNotStep } from '../model/player';
@@ -22,21 +23,22 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
   const [isOpen, setIsOpen] = useState(false);
   const t = text.controls;
   const { session, isRunning, speed, unit, openings } = player;
+  const hasLoan = session.run.conditions.loan !== null;
   const { position, reached } = session;
   const { month, kind, state } = recordOf(session);
   const stuck = whyNotStep(player);
   const whyStuck = stuck === null ? undefined : t.why[stuck === 'at-end' ? 'atEnd' : 'needsTopUp'];
-  const at = text.at(month, kind);
+  const at = text.at(month, kind, paymentAt(session.run, position));
 
   const place = useRef<HTMLElement>(null);
   /** フォーカスのあるつまみ。作り直すと、外れた知らせが届かないので、覚えておく */
   const focused = useRef<string | null>(null);
-  // つまみを作り直したら（AD-21）、同じつまみにフォーカスを戻す。借入のつまみが消えていれば、「無し／あり」の選んであるほうへ（5.14）
+  // つまみを作り直したら（AD-21）、同じつまみにフォーカスを戻す。借入のつまみが消えていれば、「無し／あり」の選んであるほうへ（5.14）。移ると、`onFocus` で、消えたつまみを忘れる
   useLayoutEffect(() => {
     if (focused.current === null) return;
     const find = (selector: string): HTMLElement | null => place.current?.querySelector<HTMLElement>(selector) ?? null;
     (find(`[data-knob="${focused.current}"]`) ?? find('[data-part="loan"] [aria-pressed="true"]'))?.focus();
-  }, [openings]);
+  }, [openings, hasLoan]);
 
   return (
     <section
@@ -49,8 +51,8 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
       }}
       className={`controls ${isOpen ? 'is-open' : ''} relative flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5`}
     >
-      {/* 字が替わっても、隣がずれない幅 */}
-      <Button tone="run" className="min-w-21" why={isRunning ? undefined : whyStuck} onClick={() => act((p) => (p.isRunning ? pause(p) : run(p)))}>
+      {/* 字が替わっても、隣がずれない幅。どちらをするかは、出ている字で決める。`p.isRunning` で決めると、時計が不足で止めたのと重なった Pause が、Run になる（5.4） */}
+      <Button tone="run" className="min-w-21" why={isRunning ? undefined : whyStuck} onClick={() => act(isRunning ? pause : run)}>
         {isRunning ? t.pause : t.run}
       </Button>
       <Button why={position === 0 ? t.why.atStart : undefined} onClick={() => act(stepBack)}>

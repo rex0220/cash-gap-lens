@@ -1,5 +1,6 @@
 // 英語の文。項目と、受け取る値は、日本語（ja.ts）と同じ。金額は、日本語と同じ数で書く（単位は ¥10,000。UI-06）。
 import type { Account, Kind } from '../engine';
+import type { Payment } from '../explain';
 import type { Text } from './ja';
 import { storyEn } from './story-en';
 
@@ -18,6 +19,8 @@ const kinds: Readonly<Record<Kind, string>> = {
 /** 文の途中に書くとき */
 const small = (kind: Kind): string => kinds[kind].toLowerCase();
 
+const payments: Readonly<Record<Payment, string>> = { 'pay-cost': 'cost payment', repay: 'repayment' };
+
 const accounts: Readonly<Record<Account, string>> = {
   cash: 'Cash',
   receivable: 'Accounts receivable',
@@ -25,7 +28,7 @@ const accounts: Readonly<Record<Account, string>> = {
   payable: 'Accounts payable',
   advances: 'Unearned revenue',
   loan: 'Loans payable',
-  capital: 'Capital',
+  capital: 'Capital (money put in)',
   sales: 'Sales',
 };
 
@@ -49,7 +52,10 @@ export const en: Text = {
   unitIs: 'unit',
   month: (month) => (month === 0 ? 'Start' : `Month ${month}`),
   kinds,
-  at: (month, kind) => (month === 0 ? kinds.start : `Month ${month}: ${small(kind)}`),
+  at: (month, kind, payment) => {
+    if (month === 0) return kinds.start;
+    return `Month ${month}: ${payment === null ? small(kind) : kind === 'shortage' ? `short at the ${payments[payment]}` : `${small(kind)} (${payments[payment]})`}`;
+  },
   in: (month, kind) => (month === 0 ? kinds.start : `Month ${month}, ${small(kind)}`),
 
   controls: {
@@ -115,8 +121,8 @@ export const en: Text = {
     unit: '(unit: ¥10,000)',
     entry: 'Journal entry (what is recorded)',
     noEntry: 'The books do not change, so there is no journal entry.',
-    debit: 'Debit',
-    credit: 'Credit',
+    debit: 'Debit (left)',
+    credit: 'Credit (right)',
     accounts,
     topUp: (short) => `Add ${short} as capital and go on`,
     goOn: (short) => `Go on with ${short} added`,
@@ -148,7 +154,7 @@ export const en: Text = {
     name: (receivables, receivable, payables, payable) => `Flow of deals (unit: ¥10,000). Sales not yet paid for: ${receivables}, ${receivable} in total. Costs not yet paid: ${payables}, ${payable} in total`,
     row: (month, sales) => `Order of month ${month}, ${sales}. To just after its delivery`,
     none: 'Each order appears here as one row.',
-    note: 'The upper bar runs until the customer pays, the lower bar until the cost is paid. Select a row to go to just after its delivery. The pale purple dot is the delivery. The dots at the right ends are the receipt and the payment; hollow ones are still to come.',
+    note: 'The upper bar runs until the customer pays, the lower bar until the cost is paid. Select a row that has been delivered to go to just after its delivery. The pale purple dot is the delivery. The dots at the right ends are the receipt and the payment; hollow ones are still to come.',
     advance: 'The dot before the delivery is the deposit. The upper bar shows the amount without it.',
     loan: 'The loan does not belong to any order, so it is not shown here.',
   },
@@ -210,7 +216,7 @@ export const en: Text = {
     end: (month) => (month === 0 ? kinds.start : `End of month ${month}`),
     short: (month, payment, short) => `${short} short in month ${month} (${small(payment)})`,
     looks: {
-      'flat-1': 'Sales are the same every month. The gap stops widening in month 2, and cash keeps growing.',
+      'flat-1': 'Sales are the same every month. The gap widens only until month 2. After that, cash keeps growing.',
       'growing-1': 'Sales grow every month. Profit is higher than “before” (dashed), yet cash runs short first.',
       'limit-1': 'The fastest growth that still has enough cash. The gap keeps widening, and cash falls to 0 before it grows.',
       'early-receipt-1': 'The same growth, but customers pay one month sooner. The gap is smaller, and cash does not run short.',

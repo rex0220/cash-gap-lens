@@ -111,8 +111,33 @@ describe('「比べる」の欄の値（UI-05、CMP-03〜05）', () => {
   });
 });
 
+describe('いまの取引の帯（CMP-03、AD-15、設計書 5.6）', () => {
+  it('右の端は、いつも、比べる所（次の取引の場所）。細いときは、左へ広げる。取引の場所の縦の線は動かない', () => {
+    let widened = 0;
+    for (const [before, after] of PAIRS.slice(0, 20))
+      for (const span of [6, 36] as const)
+        for (const width of [975, 414, 247]) {
+          const session = openSession(after, before);
+          const places = placesOf(session.run);
+          for (let position = 0; position < places.length; position += 1) {
+            if (places[position]! >= span * 24) break;
+            const figure = draw({ ...session, position, reached: position }, { span }, { ...SIZE, width });
+            const xOf = (place: number): number => figure.box.left + ((figure.box.right - figure.box.left) * Math.min(place, span * 24)) / (span * 24);
+            if (figure.months.at(-1)!.month > span) break; // いまの月が入らず、広がった
+            const { at: line, from, to } = figure.now;
+            expect(to).toBeCloseTo(xOf(places[position + 1] ?? 36 * 24), 6);
+            expect(line).toBeCloseTo(xOf(places[position]!), 6);
+            expect(from).toBeCloseTo(Math.min(line, to - 2), 6);
+            if (from < line) widened += 1;
+          }
+        }
+    expect(widened).toBeGreaterThan(100);
+  });
+});
+
 describe('「前」の線（UI-05・08、CMP-03・05）', () => {
-  it('着いた所の、次の取引の手前まで。その先は「先も見せる」の線で、初めの不足まで続く。値と場所は、「前」の記録のとおり', () => {
+  it('着いた所の、次の取引の手前まで。その先は「先も見せる」の線で、初めの不足まで続く。値と場所は、「前」の記録のとおり。境でも切れない', () => {
+    let steps = 0;
     for (const [before, after] of PAIRS) {
       const theirs = createRun(before);
       const [places, stop] = [placesOf(theirs), theirs.firstShortage ?? theirs.records.length];
@@ -130,7 +155,16 @@ describe('「前」の線（UI-05・08、CMP-03・05）', () => {
         for (const [index, level] of all.slice(1).entries()) expect(level.from).toBeCloseTo(all[index]!.to, 6);
         expect(place(all.at(-1)!.to)).toBeCloseTo(end, 6);
         expect(place(lines.cash.at(-1)!.to)).toBeCloseTo(Math.min(edge, end), 6);
-        for (const { from, to } of ahead.cash) expect([place(from) >= edge - 1e-6, to > from]).toEqual([true, true]);
+        // 先の線は、着いた線の終わりの点から始まる。境でちょうど値が変わるときも、縦の線でつながる
+        for (const part of ['cash', 'equity'] as const) {
+          const [joint, ...rest] = ahead[part];
+          expect(joint === undefined).toBe(end <= edge);
+          if (joint === undefined) continue;
+          const last = lines[part].at(-1)!;
+          expect(joint).toEqual({ from: last.to, to: last.to, y: last.y });
+          expect(rest.every(({ from, to }) => place(from) >= edge - 1e-6 && to > from)).toBe(true);
+          if (Math.abs(rest[0]!.y - last.y) > 1) steps += 1;
+        }
         // どの記録の値も、その場所に出る
         for (const [part, value] of [['cash', ({ balances }: State) => balances.cash], ['equity', equityOf]] as const)
           for (const [index, { state }] of theirs.records.slice(0, stop).entries()) {
@@ -140,6 +174,7 @@ describe('「前」の線（UI-05・08、CMP-03・05）', () => {
           }
       }
     }
+    expect(steps).toBeGreaterThan(20); // 境でちょうど値が変わる所も、調べている
   });
 
   it('「先も見せる」を切ると、先の「前」の線と、まだ着いていない「前」の不足は出ない。比べていなければ、何も無い', () => {
@@ -246,7 +281,7 @@ describe('「前」の不足と、分かれ目の印（UI-02・05、CMP-04・05�
           expect(texts.some((text, index) => marks.some((mark) => hits(text, mark)) || texts.slice(index + 1).some((other) => hits(text, other))), `字が重なる ${where}`).toBe(false);
           expect(texts.every(({ left, right, top, bottom }) => left >= 0 && right <= width && top >= 0 && bottom <= height), `字がはみ出す ${where}`).toBe(true);
           // 「前: ここで不足」は、いまの所の縦の線にも掛からない
-          expect(texts.some((text) => text.key === 'stopped' && text.left < figure.now.from && figure.now.from < text.right), `縦の線に掛かる ${where}`).toBe(false);
+          expect(texts.some((text) => text.key === 'stopped' && text.left < figure.now.at && figure.now.at < text.right), `縦の線に掛かる ${where}`).toBe(false);
           const ring = figure.earlier!.ring;
           if (ring === null) continue;
           const own = around(ring.x, ring.y, RING);
@@ -300,8 +335,8 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     };
     const isUp = (values: readonly number[]): boolean => values.every((value, index) => index === 0 || value > values[index - 1]!);
     const [flat, limit, growing, early, advance, late, loan] = (['flat-1', 'limit-1', 'growing-1', 'early-receipt-1', 'advance-1', 'late-payment-1', 'loan-1'] as const).map(ends) as [ReturnType<typeof ends>, ...ReturnType<typeof ends>[]];
-    expect(looks['flat-1']).toContain('2 か月目から広がらず、現金は増えていく');
-    expect([new Set(flat.slice(1).map(({ gap }) => gap)).size, isUp(flat.slice(1).map(({ cash }) => cash))]).toEqual([1, true]);
+    expect(looks['flat-1']).toContain('すき間が広がるのは 2 か月目までで、その後は、現金が増えていく');
+    expect([flat[0]!.gap < flat[1]!.gap, new Set(flat.slice(1).map(({ gap }) => gap)).size, isUp(flat.slice(1).map(({ cash }) => cash)), flat[0]!.cash > flat[1]!.cash]).toEqual([true, 1, true, true]); // 2 か月目までは減る
     expect(looks['limit-1']).toContain('すき間は広がり続け、現金は 0 まで減ってから増える');
     const cashes = limit!.map(({ cash }) => cash);
     const [first, last] = [cashes.indexOf(0), cashes.lastIndexOf(0)]; // 5 か月目と 6 か月目が 0
@@ -316,7 +351,7 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(Object.values(looks).some((look) => /倒産|おすすめ|べき/.test(look))).toBe(false); // BIZ-07、GEN-04
     // 英語の文も、同じことを書く（UI-06）
     const english = TEXTS.en.gaze.looks;
-    expect(english['flat-1']).toContain('stops widening in month 2, and cash keeps growing');
+    expect(english['flat-1']).toContain('widens only until month 2. After that, cash keeps growing');
     expect(english['limit-1']).toContain('The gap keeps widening, and cash falls to 0 before it grows');
     expect(english['early-receipt-1']).toContain('The gap is smaller, and cash does not run short');
     expect(english['loan-1']).toContain('from month 3 to month 12');

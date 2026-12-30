@@ -36,7 +36,7 @@ function scene(s: Scene): Told {
     case 'receive': {
       const month = s.deal === s.month ? 'this month' : `month ${s.deal}`;
       return {
-        title: `Paid ${s.hasAdvance ? 'the rest ' : ''}for ${month}. Only cash went up`,
+        title: `Received ${s.hasAdvance ? 'the rest' : 'payment'} for ${month}. Only cash went up`,
         first: `The customer paid ${man(s.amount)}. Profit did not change, because it was counted at the delivery ${s.deal === s.month ? month : `in ${month}`}.`,
         rest: [],
       };
@@ -58,17 +58,19 @@ function scene(s: Scene): Told {
       return { title: 'Repaid the loan. Only cash went down', first: `The company repaid ${man(s.amount)}. Repaying does not reduce profit.`, rest: [] };
     case 'shortage':
       return {
-        title: `${man(s.short)} short. The company cannot pay`,
+        title: `${man(s.short)} short. The company cannot ${s.payment === 'repay' ? 'repay the loan' : 'pay'}`,
         first: `It has to pay ${s.payment === 'repay' ? 'the lender' : 'the suppliers'} ${man(s.due)}, but has only ${man(s.cash)} in cash.`,
         rest: [`Its total profit so far is ${man(s.profit)}, so it is still profitable. Nothing was paid, so the books do not change.`],
       };
     case 'top-up':
-      return { title: 'Added capital. Only cash went up', first: `The missing ${man(s.amount)} was added as capital, to see what would have happened with enough cash. Added capital is not profit, and it is not paid back.`, rest: [] };
+      return { title: `Added capital for the ${s.payment === 'repay' ? 'repayment' : 'cost payment'}. Only cash went up`, first: `The missing ${man(s.amount)} was added as capital, to see what would have happened with enough cash. Added capital is not profit, and it is not paid back.`, rest: [] };
   }
 }
 
+const SAME = { always: ' Profit is the same all the way.', 'so-far': ' Profit is the same so far.', now: ' Total profit is the same now.' } as const;
+
 function split({ what, kind, who, moved, profit, ...values }: Split, kinds: Readonly<Record<Kind, string>>): string {
-  const same = profit === 'always' ? ' Profit is the same all the way.' : profit === 'so-far' ? ' Profit is the same so far.' : '';
+  const same = typeof profit === 'string' ? SAME[profit] : '';
   if (kind === 'start') return `The starting capital differs from “before”${pair(values)}.${same}`;
   const event = kinds[kind].toLowerCase();
   const happened = moved === null ? `Only “${who}” had this: ${event}.` : `${what === 'cash' ? 'The amount moved' : 'The profit added'} at this step (${event}) differs${pair(moved)}.`;
