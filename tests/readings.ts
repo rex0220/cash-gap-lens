@@ -59,14 +59,16 @@ export type FirstReadings = Omit<Readings, 'now' | 'was' | 'at' | 'to' | 'before
 };
 
 /** 後から足した項目を、開発 1 か月・仕掛品 0 だと確かめてから外す */
-export function asFirst({ now, was, at, to, before, ...rest }: Readings): FirstReadings {
+export function asFirst({ now, was, isComparing, at, to, before, view, unit }: Readings): FirstReadings {
   const conditionsOf = ({ developmentMonths, ...conditions }: Conditions): FirstConditions => {
     if (developmentMonths !== 1) throw new Error(`開発が 1 か月でない: ${developmentMonths}`);
     return conditions;
   };
-  const placeOf = <T extends Place>({ balances: { workInProgress, ...balances }, ...place }: T) => {
+  const placeOf = <T extends Place>(place: T) => {
+    const { workInProgress, ...balances } = place.balances;
     if (workInProgress !== 0) throw new Error(`仕掛品が 0 でない: ${workInProgress}`);
     return { ...place, balances };
   };
-  return { ...rest, now: conditionsOf(now), was: was && conditionsOf(was), at: placeOf(at), to: placeOf(to), before: before && placeOf(before) };
+  // 項目の並ぶ順も、一覧と同じにする。道具で作り直したものを、文字のまま比べられる
+  return { now: conditionsOf(now), was: was && conditionsOf(was), isComparing, at: placeOf(at), to: placeOf(to), before: before && placeOf(before), view, unit };
 }

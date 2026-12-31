@@ -1,4 +1,4 @@
-// README の写真を撮る（設計書 5.13）。言語ごとに 2 枚。`short` は、案内の手順 3 の場面。
+// README の写真を撮る（設計書 5.13）。言語ごとに 3 枚。`short` は、案内の手順 3、`long` は、手順 10 の場面。
 // 撮る前に、画面の言語・図・いる所・図の印・数が、README の写真の説明と合うかを確かめ、違えば撮らずに止める。撮った後は、目でも見る。
 // 使い方: check-screen.mjs と同じように配っておき、 node --import ./prototypes/phase1/hooks.mjs prototypes/phase1/photos.mjs [写真を置く場所（無ければ docs/images）]
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -33,6 +33,9 @@ try {
     await act(`await choose('early-receipt-1'); [...document.querySelectorAll('.values button')].find((b) => b.textContent === '${tabs.versus}').click(); await press('${c.step}', 6); document.activeElement.blur(); await rest(300);`);
     await check(language, 'compare', { experiment: 'early-receipt-1', month: 6, marks: ['before', 'before-shortage'] });
     await page.shot(`${to}/compare-${language}.png`);
+    await act(`await choose('long-1'); [...document.querySelectorAll('.values button')].find((b) => b.textContent === '${tabs.tables}').click(); await press('${c.step}', 5); document.activeElement.blur(); await rest(300);`);
+    await check(language, 'long', { experiment: 'long-1', month: 5, marks: ['cross', 'before'] });
+    await page.shot(`${to}/long-${language}.png`);
   }
   if (page.errors.length > 0) throw new Error(page.errors.join('\n'));
 } finally { await page.close(); }

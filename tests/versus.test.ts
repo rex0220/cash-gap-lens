@@ -416,9 +416,9 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(english['early-receipt-1']).toContain('The gap is smaller, and cash does not run short');
     expect(english['loan-1']).toContain('from month 3 to month 12');
     expect(english['advance-1']).toContain(`${conditionsOf('advance-1').advanceRate}% is paid with the order`);
-    expect(english['long-1']).toContain(`takes ${long.developmentMonths} months to deliver. Cash is higher than “before” at first, but`);
-    expect(english['long-1']).toContain('cash runs short before the money comes in');
-    expect(english['long-advance-1']).toContain(`The same ${ahead.developmentMonths} months, but ${ahead.advanceRate}% is paid with the order. This is money received early from customers who are still waiting for the delivery`);
+    expect(english['long-1']).toContain(`takes ${long.developmentMonths} months. Cash is higher than “before” at first, then costs pile up`);
+    expect(english['long-1']).toContain('it runs short before customers pay');
+    expect(english['long-advance-1']).toContain(`The same ${ahead.developmentMonths} months, but ${ahead.advanceRate}% is paid with the order: money received early, before the delivery`);
   });
 
   it('実験の始まりの状態と同じものを使う（EXP-02）', () => {

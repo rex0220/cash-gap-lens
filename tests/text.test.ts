@@ -91,7 +91,7 @@ describe('2 つの言語の文（UI-06）', () => {
   });
 
   it('仕掛品は、図・式の欄・「比べる」では「作りかけ」、仕訳と貸借対照表では「仕掛品（作りかけ）」。英語は、どちらも work in progress（P27、設計書 6.8）', () => {
-    expect([TEXTS.ja, TEXTS.en].map(({ equation, values }) => [equation.terms.workInProgress, values.balanceSheet.workInProgress, equation.hints.workInProgress])).toEqual([['作りかけ', '仕掛品（作りかけ）', '納品前の原価'], ['Work in progress', 'Work in progress', 'costs before delivery']]);
+    expect([TEXTS.ja, TEXTS.en].map(({ equation, values }) => [equation.terms.workInProgress, values.balanceSheet.workInProgress, equation.hints.workInProgress])).toEqual([['作りかけ', '仕掛品（作りかけ）', '納品前の原価'], ['Work in progress', 'Work in progress', 'pre-delivery costs']]);
   });
 
   it('いる所の名前と、解説の題は、1 つの会社の中で重ならない。同じ月に 2 回不足しても、どの支払いかで分かる（STP-06、UI-03・12、設計書 5.14）', () => {

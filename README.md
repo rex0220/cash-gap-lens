@@ -13,9 +13,9 @@ Cash Gap Lens is a browser teaching tool about the money of a company. You step 
 - **Step forward and back.** `Step ▶` moves on by one event or by one month, and `◀ Step Back` goes back, with every amount exactly as it was. `▶ Run` keeps it moving.
 - **See the gap.** In `The gap`, the space between the line of capital plus profit and the line of cash is the gap. The colors and patterns that fill it show how much of the sales has not been paid for yet, and how much the company still has to pay.
 - **Go from the shortage back to its cause.** If there is not enough cash, the payment is not made and the company stops there. Press the button of a sale that has not been paid for yet to go back to its delivery. You can also see what would happen next if the missing amount were added as capital.
-- **Change the conditions and compare.** Change the growth of sales, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
-- **See the limit on growth.** The screen always shows how much sales can grow every month, under the current conditions, without running short of cash.
-- **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders makes the gap larger. Costs that the company has not paid yet make it smaller.
+- **Change the conditions and compare.** Change the growth of the monthly order, the length of a project, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
+- **See the limit on growth.** The screen always shows how much the monthly order can grow, under the current conditions, without running short of cash.
+- **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders, and what was spent on orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.
 - **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
 - **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the nine experiments play in turn.
 - **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.
@@ -37,14 +37,17 @@ Every company here makes a profit on every order. The standard company starts wi
 | Paying later | Sales grow by 30 every month, but there is enough cash when the company pays its costs at the end of the next month. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |
 | Borrowing | Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12, which leaves 6 of cash. If it repays in month 11, it is 20 short |
 | Long projects | Orders stay at 100 a month, and each takes 4 months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month 5, the company is 80 short for a payment of 80.** Its total profit is 40 at that point, and 120 of its costs belong to orders that are still in progress |
-| Long projects with a deposit | Each order takes the same 4 months, but there is enough cash when customers pay 30% with the order. The lowest month-end cash is 70 |
+| Long, with a deposit | Each order takes the same 4 months, but there is enough cash when customers pay 30% with the order. The lowest month-end cash is 70 |
 
 ![The screen of “Getting paid sooner”, at the end of month 6, compared with “Growing sales”. In the figure of the gap on the left, the dashed lines of “before” stop at a circled ✕ in month 3, while the cash line of “after” goes on at 160. In the table on the right, the lowest cash is “12 short” for “before” and 116 for “after”](docs/images/compare-en.png)
+
+![The screen of “Long projects”, stopped in month 5 because cash has run short. In the figure of the gap on the left, the line of capital plus profit has risen to 240, the cash line has fallen to 0, and a ✕ is marked “80 short”. The explanation on the right has buttons that go back to the deliveries of orders waiting for payment, and to where the orders in progress came in](docs/images/long-en.png)
 
 ## How this differs from a real company
 
 - All the numbers of the company are **made up** for the explanation. They do not describe a real company.
-- Fixed costs such as wages and rent, taxes, interest, inventory, capital investment, promissory notes, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
+- Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, late deliveries, payments along the way, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
+- Sales and profit are counted all at once, at the delivery. In real accounting, depending on the contract and on what is made, sales can also be counted in line with progress ([ASBJ Statement No. 29](https://www.asb-j.jp/jp/wp-content/uploads/sites/4/lease_20240913_12.pdf) in Japan, paragraphs 38, 39 and 41, and [IFRS 15](https://eur-lex.europa.eu/eli/reg/2016/1905/oj), paragraphs 35, 38 and 39).
 - At the end of each month, money is assumed to come in before it goes out. In the opposite order, even the company with flat sales runs short.
 - What follows a shortage is a “what if”: it assumes that the missing amount was added as capital. That money is never paid back.
 - Whether there is enough cash is checked over 36 months only.
@@ -85,7 +88,7 @@ const { shortage, state } = run.records[position]!;
 console.log(shortage); // due: the payment, cash: the cash on hand, short: the missing amount (yen)
 console.log(state.receivables); // sales not yet paid for. deal: the month of the order
 console.log(statementsAt(run, position).profitAndLoss.total.profit); // 780000, the total profit (yen)
-console.log(growthLimit(parsed.conditions)); // the largest growth that still has enough cash
+console.log(growthLimit(parsed.conditions)); // the limit on growth: as growth goes up, the last one before cash runs short
 ```
 
 After `npm install`, save this example as `example.ts` next to `package.json` to run it with Node.js 24. The imports inside `src/` leave out file extensions, so `hooks.mjs` is needed to fill them in.

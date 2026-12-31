@@ -119,6 +119,10 @@ describe('`?` のボタンと中身（HLP-01・02）', () => {
     look();
     press(t.story.topUp('12'));
     look();
+    // 開発が長い会社の、足りなくなった所
+    openExperiment('long-1');
+    press(t.controls.step, 5);
+    look();
     press(t.gaze.open);
     look();
     leaveGaze(language);
@@ -516,6 +520,8 @@ describe('手順（HLP-04）', () => {
     const here = (): string => where(c.history);
     const moved = (): string => part('moved')!.replaceAll('\u00a0', ' ');
     const money = (name: string): string => equation(T.equation.title)[name]!.replace(/（.*/, '');
+    /** 式の欄の、現金の「前」の額 */
+    const earlier = (): string | undefined => /[\d,]+$/.exec(document.querySelector('.equation .term [data-part=before]')?.textContent ?? '')?.[0];
     const outcome = (): string => region(c.title).textContent.replaceAll('\u00a0', ' ');
 
     // 1〜2。利益が先に増え、現金が後から減る
@@ -579,10 +585,26 @@ describe('手順（HLP-04）', () => {
     // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所と役目で言う。題名の右か、すぐ下にあることは、Chrome で見る（check-screen.mjs。1J-04）
     const menu = screen.getByRole('combobox', { name: T.experiment });
     expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    const MENU = { ja: ['題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '同じ欄で', '題名のそばの、実験を選ぶ欄で'], en: ['the Experiment menu next to the title', 'the Experiment menu next to the title', 'the same menu', 'the Experiment menu next to the title'] }[language];
-    expect([1, 8, 9].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名のそばの、実験を選ぶ|同じ)欄で/g : /the (?:Experiment menu next to the title|same menu)/g) ?? [])).toEqual(MENU);
+    const MENU = { ja: ['題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '同じ欄で', '題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で'], en: ['the Experiment menu next to the title', 'the Experiment menu next to the title', 'the same menu', 'the Experiment menu next to the title', 'the Experiment menu next to the title'] }[language];
+    expect([1, 8, 9, 10].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名のそばの、実験を選ぶ|同じ)欄で/g : /the (?:Experiment menu next to the title|same menu)/g) ?? [])).toEqual(MENU);
 
-    // 10。眺めて、戻る
+    // 10。開発が長い会社
+    pushExperiment('long-1');
+    pushChoice(c.unit, c.units.month);
+    const ends: unknown[] = [];
+    pushed.push(c.step);
+    const times = Number(/(\d+) (?:回|times)/.exec(steps[9]![0])![1]);
+    for (let i = 0; i < times; i += 1) {
+      press(c.step);
+      ends.push([here(), money(terms.cash), earlier()]);
+    }
+    expect(ends.slice(2)).toEqual([[at(3, 'pay-cost'), '80', '60'], [at(4, 'pay-cost'), '0', '80'], [at(5, 'shortage', 'pay-cost'), '0', '180']]);
+    expect([isOff(c.step), money(terms.profit)]).toEqual([true, '40']);
+    expect(region(T.values.title).textContent).toContain(v.crossing(4, 1, 'after', '80', '0'));
+    expect(region(T.story.title).textContent).toContain(T.story.works);
+    tells(10, x['long-1'], `~${c.step}`, c.units.month, c.step);
+
+    // 11。眺めて、戻る
     const left = background();
     const time = clock();
     pushButton(T.gaze.open);
@@ -590,7 +612,7 @@ describe('手順（HLP-04）', () => {
     expect(part('gaze-name')).toBe(x['flat-1']);
     leaveGaze(language);
     expect([background() === left, clock() === time]).toEqual([true, true]);
-    tells(10, T.gaze.open);
-    expect(steps[9]![1]).toContain(`[${T.gaze.back}]`);
+    tells(11, T.gaze.open);
+    expect(steps[10]![1]).toContain(`[${T.gaze.back}]`);
   });
 });

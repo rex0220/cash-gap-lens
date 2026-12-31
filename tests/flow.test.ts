@@ -274,13 +274,13 @@ describe('開発が長い会社の、取引の流れ（UI-15、設計書 6.8）'
   it('どの大きさでも、額と丸がはみ出さず、額どうし・丸どうしが重ならない。月ごとの額と、棒の中の字の書き方は、進めても変わらない', () => {
     const sizes = [[930, 760], [660, 420], [596, 277], [348, 187], [342, 420], [282, 237], [247, 173]].map(([width, height]) => ({ width: width!, height: height!, fontSize: 12, isSmall: false }));
     const small = [[640, 165], [520, 72], [360, 110]].map(([width, height]) => ({ width: width!, height: height!, fontSize: 10.5, isSmall: true }));
-    const large = { width: 282, height: 420, fontSize: 16.8, isSmall: false }; // 文字を大きくした狭い窓
+    const large = [282, 286, 246].map((width) => ({ width, height: 420, fontSize: 16.8, isSmall: false })); // 文字を大きくした狭い窓
     const seen = { parts: 0, noParts: 0, named: 0, bare: 0, none: 0 };
     for (const text of [TEXTS.ja, TEXTS.en])
       for (const developmentMonths of DEVELOPMENTS)
         for (const changes of [{}, { growth: 50 * MAN, costRate: 95, advanceRate: 40, paymentLag: 1 }, { growth: 7 * MAN, costRate: 83, receiptLag: 0 }]) {
           const session = openSession(company({ developmentMonths, ...changes }));
-          for (const size of [...sizes, ...small, large]) {
+          for (const size of [...sizes, ...small, ...large]) {
             const ways = new Map<string, Set<string>>();
             for (let position = 1; position < session.run.records.length; position += 3) {
               const { rows, box, radius, months, partSize } = flowFigure({ ...session, position, reached: position }, size, text);
@@ -315,13 +315,51 @@ describe('開発が長い会社の、取引の流れ（UI-15、設計書 6.8）'
               const width = widthOf(labels[0]!.label === 'full' ? text.month(36) : '36', size.fontSize);
               expect(labels[1]!.x - labels[0]!.x, where).toBeGreaterThan(width);
               // 初めの月の字は、行の見出しの列へ少し出てもよい。その上にある単位には、かからない
-              expect([labels[0]!.x - width / 2 > (size.isSmall ? box.left - width / 2 : 2 + widthOf(text.unit, size.fontSize)), labels.at(-1)!.x + width / 2 < size.width + 1], where).toEqual([true, true]);
+              expect([labels[0]!.x - width / 2 > (size.isSmall ? box.left - width / 2 : 2 + widthOf(text.unit, size.fontSize)), labels.at(-1)!.x + widthOf(labels[0]!.label === 'full' ? text.month(labels.at(-1)!.month) : String(labels.at(-1)!.month), size.fontSize) / 2 < size.width + 1], where).toEqual([true, true]);
             }
             expect([...ways.values()].every((each) => each.size === 1), `${size.width}×${size.height} ${developmentMonths}`).toBe(true);
           }
         }
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(100); // どの書き方も、出たことがある
   }, 30_000);
+
+  it('注文を受けた月は、小さい図の低い行では、重ならないように、いちばん新しい行から数えて、間をあけて書く。ほかでは、どの行にも書く（設計書 6.8）', () => {
+    const small = (height: number) => ({ width: 352, height, fontSize: 10.5, isSmall: true });
+    const months = (developmentMonths: number, month: number, size: Parameters<typeof flowFigure>[1]): readonly number[] => {
+      const conditions = company({ developmentMonths });
+      return draw(at(conditions, positionOf(conditions, month, 'order')), size).rows.flatMap(({ deal, hasMonth }) => (hasMonth ? [deal] : []));
+    };
+    // 768×680 の窓の、小さい図の高さは 61 ピクセル
+    expect([months(4, 9, small(61)), months(4, 1, small(61)), months(4, 2, small(61)), months(6, 9, small(61)), months(1, 9, small(61))]).toEqual([[5, 7, 9], [1], [2], [3, 5, 7, 9], [6, 7, 8, 9]]);
+    expect([months(4, 9, small(118)), months(6, 9, { width: 348, height: 172, fontSize: 12, isSmall: false })]).toEqual([[4, 5, 6, 7, 8, 9], [2, 3, 4, 5, 6, 7, 8, 9]]);
+    for (const developmentMonths of [1, ...DEVELOPMENTS])
+      for (let height = 40; height < 200; height += 7) {
+        const conditions = company({ developmentMonths });
+        const labels = draw(at(conditions, positionOf(conditions, 20, 'order')), small(height)).rows.filter(({ hasMonth }) => hasMonth);
+        for (const [index, row] of labels.slice(1).entries()) expect(row.top - labels[index]!.top, `${developmentMonths} か月 高さ ${height}`).toBeGreaterThanOrEqual(10.5 * 0.9);
+      }
+  });
+
+  it('文字を大きくした狭い窓では、右の端の月の字が、図からはみ出すなら省く。1 か月の会社では、省くことが無い（設計書 6.8）', () => {
+    const omitted = new Set<number>();
+    for (const developmentMonths of [1, ...DEVELOPMENTS]) {
+      const conditions = company({ developmentMonths });
+      const session = at(conditions, positionOf(conditions, 20, 'order'));
+      for (const isSmall of [false, true])
+        for (const fontSize of [20, 22, 24])
+          for (let width = 220; width <= 320; width += 4) {
+            const { months } = draw(session, { width, height: 400, fontSize, isSmall });
+            const written = months.flatMap(({ label }, index) => (label === null ? [] : [index]));
+            const right = (index: number): number => months[index]!.x + widthOf(months[index]!.label === 'full' ? TEXT.month(months[index]!.month) : String(months[index]!.month), fontSize) / 2;
+            for (const index of written) expect(right(index), `${developmentMonths} か月 幅 ${width} 字 ${fontSize}`).toBeLessThanOrEqual(width);
+            // 次に書くはずの所が、まだ図の中にあれば、省いている
+            const next = written.at(-1)! + (written[1]! - written[0]!);
+            if (next < months.length) omitted.add(developmentMonths);
+          }
+    }
+    expect([...omitted].sort()).toEqual(expect.arrayContaining([2, 3]));
+    expect(omitted.has(1)).toBe(false);
+  });
 });
 
 describe('小さいすき間の図（5.5）', () => {

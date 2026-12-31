@@ -5,15 +5,18 @@ import { launch } from './chrome.mjs';
 const url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/';
 /** 「伸びる会社」の不足へ、足した後に戻った所。借入のある、自分で決めた条件 */
 const BUSY = 'v=1&now=200.100.30.80.2.0.0&was=200.100.0.80.2.0.0&cmp=1&at=10&to=14&tab=history&span=12&ahead=0&unit=month', LOAN = 'v=1&now=200.100.33.80.2.0.0.100.3.20&at=5';
-const page = await launch(), WANT = 22; let bad = 0, count = 0;
+/** 「開発が長い会社」の不足。版 2（SHR-04） */
+const LONG = 'v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17&tab=versus&unit=month';
+const page = await launch(), WANT = 26; let bad = 0, count = 0;
 const same = (name, got, wanted) => { count += 1; const [a, b] = [got, wanted].map((each) => JSON.stringify(each)); if (a !== b) { bad += 1; console.log(`✗ ${name}\n   ${a}\n   ${b}`); } else console.log(`✓ ${name}`); };
 const run = (code) => page.run(`(async () => { const all = (q) => [...document.querySelectorAll(q)], named = (name) => all('button').find((b) => b.getAttribute('aria-label') === name || b.firstChild?.textContent === name), knob = (name) => document.querySelector('[data-knob=' + name + ']'), rest = (ms = 60) => new Promise((ok) => setTimeout(ok, ms)), chosen = (name) => document.querySelector('[role=group][aria-label="' + name + '"] [aria-pressed=true]').firstChild.textContent;
-  const seen = () => ({ experiment: document.querySelector('select').selectedOptions[0].textContent, where: knob('history').getAttribute('aria-valuetext'), reached: knob('history').max, growth: knob('growth').getAttribute('aria-valuetext'), loan: knob('repayMonth')?.getAttribute('aria-valuetext') ?? null, tab: chosen('値の欄'), unit: chosen('1 回に進むのは'), hash: location.hash.slice(1), notice: document.querySelector('.notice')?.textContent ?? null });
+  const seen = () => ({ experiment: document.querySelector('select').selectedOptions[0].textContent, where: knob('history').getAttribute('aria-valuetext'), reached: knob('history').max, growth: knob('growth').getAttribute('aria-valuetext'), development: knob('developmentMonths').getAttribute('aria-valuetext'), loan: knob('repayMonth')?.getAttribute('aria-valuetext') ?? null, tab: chosen('値の欄'), unit: chosen('1 回に進むのは'), hash: location.hash.slice(1), notice: document.querySelector('.notice')?.textContent ?? null });
   ${code} })()`);
 const visit = async (hash = '') => { await page.open('about:blank'); await page.open(url + hash); }, reload = async () => { await run('location.reload()'); await new Promise((ok) => setTimeout(ok, 500)); };
-const START = { experiment: '伸びる会社', where: '始まり', reached: '0', growth: '30 万円', loan: null, tab: '3 つの表', unit: '1 件', hash: '', notice: null };
-const OPENED = { experiment: '伸びる会社', where: '3 か月目・原価の支払いで不足', reached: '14', growth: '30 万円', loan: null, tab: '履歴', unit: '1 か月', hash: BUSY, notice: null };
-const LENT = { experiment: '自分で決めた条件', where: '2 か月目・納品', reached: '5', growth: '33 万円', loan: '20 か月目', tab: '3 つの表', unit: '1 件', hash: LOAN, notice: null };
+const START = { experiment: '伸びる会社', where: '始まり', reached: '0', growth: '30 万円', development: '1 か月', loan: null, tab: '3 つの表', unit: '1 件', hash: '', notice: null };
+const OPENED = { experiment: '伸びる会社', where: '3 か月目・原価の支払いで不足', reached: '14', growth: '30 万円', development: '1 か月', loan: null, tab: '履歴', unit: '1 か月', hash: BUSY, notice: null };
+const LENT = { experiment: '自分で決めた条件', where: '2 か月目・納品', reached: '5', growth: '33 万円', development: '1 か月', loan: '20 か月目', tab: '3 つの表', unit: '1 件', hash: LOAN, notice: null };
+const PROJECT = { experiment: '開発が長い会社', where: '5 か月目・原価の支払いで不足', reached: '17', growth: '0 万円', development: '4 か月', loan: null, tab: '比べる', unit: '1 か月', hash: LONG, notice: null };
 try {
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }); /* 窓にフォーカスが無いと、focus の出来事が出ない */ await page.size(1366, 768); await visit(); await run(`localStorage.setItem('cash-gap-lens-language', 'ja')`);
   await visit(`#${BUSY}`); same('URL で開く', await run('return seen()'), OPENED);
@@ -40,6 +43,10 @@ try {
   await run(`location.hash = '${LOAN}'; await rest()`); await mouse('mouseMoved', 0.9); await mouse('mouseMoved', 0.1); await mouse('mouseReleased', 0.1);
   same('その間に開くと、残りのドラッグは効かない（AD-21）', await run('await rest(); return seen()'), LENT);
   await mouse('mousePressed', 0.3); await mouse('mouseMoved', 0.5); await mouse('mouseReleased', 0.5); same('押し直せば、また動く。`#` も消える', await run(`await rest(); const { growth, hash, where } = seen(); return [growth !== '33 万円', hash, where]`), [true, '', '始まり']);
+  // 開発が長い会社（版 2）。版 1 と行き来しても、前の会社の開発の月数が残らない。コピーすると、同じ文字になる。開発を 1 か月に戻すと、版 1 で書く
+  await visit(`#${LONG}`); same('版 2 の URL で開く', await run('return seen()'), PROJECT); await reload(); same('版 2 も、読み直して同じ状態', await run('return seen()'), PROJECT);
+  same('版 2 → 版 1 → 版 2', await run(`location.hash = '${BUSY}'; await rest(); const one = seen(); location.hash = '${LONG}'; await rest(); return [one, seen()]`), [OPENED, PROJECT]);
+  same('版 2 と版 1 の書き分け', await run(`const written = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void written.push(text.split('#')[1]) } }); const copy = async () => { named('URL をコピー').click(); await rest(); }, choose = async (id) => { const s = all('select')[0]; s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); await rest(); }; await copy(); await choose('growing-1'); await copy(); await choose('long-1'); await copy(); return written`), [LONG, 'v=1&now=200.100.30.80.2.0.0&was=200.100.0.80.2.0.0&cmp=1&at=0&tab=versus&unit=month', 'v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=0&tab=versus&unit=month']);
   // コピー
   await visit(`?from=note#${BUSY}`);
   same('コピーする文字と、「コピーしました」。ボタンの幅は変わらず、3 秒で戻る', await run(`const written = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void written.push(text) } }); const b = named('URL をコピー'), width = b.getBoundingClientRect().width; b.click(); await rest(); const said = [document.querySelector('header [role=status]').textContent, b.getBoundingClientRect().width === width]; await rest(3200); return [written, ...said, document.querySelector('header [role=status]').textContent, location.href]`), [[`${url}#${BUSY}`], 'コピーしました', true, '', `${url}?from=note#${BUSY}`]);

@@ -135,12 +135,14 @@
   font-size: 0.95rem;
   line-height: 1.5;
 }
-/* 低い窓では、文を詰めて、図の高さを残す */
-@media (height <= 22rem) {
+/* 低い窓では、文を詰めて、図の高さを残す。狭い窓では、文と凡例の段が多いので、もう少し高い窓から詰める */
+@media (height <= 22rem), (width < 30rem) and (height <= 30rem) {
   .gaze {
     gap: 0.15rem;
     padding-block: max(0.3rem, env(safe-area-inset-top)) 0.3rem;
   }
+}
+@media (height <= 22rem) {
   .gaze-look {
     font-size: 0.8rem;
     line-height: 1.35;
@@ -274,7 +276,7 @@
   .versus :is(th, td):last-child {
     grid-area: 1 / 2;
   }
-  /* 上の段は「10 か月目」と取引、下の段は「1,167.6」「10,447.78」「16,890.35」のような 3 つの数が、隣にかからない幅にする */
+  /* 上の段は「10 か月目」と取引、下の段は「1,021.27」「10,447.78」「16,890.35」のような 3 つの数が、隣にかからない幅にする */
   .history tr {
     grid-template-columns: repeat(48, minmax(0, 1fr));
   }
@@ -285,23 +287,29 @@
     grid-column: span 28;
   }
   .history :is(th, td):nth-child(3) {
-    grid-column: span 13;
+    grid-column: span 15;
   }
   .history :is(th, td):nth-child(4) {
-    grid-column: span 17;
+    grid-column: span 16;
   }
   .history :is(th, td):nth-child(5) {
-    grid-column: span 18;
+    grid-column: span 17;
   }
   .sheet tbody th {
     line-break: anywhere;
   }
   .values .sheet :is(th, td) {
     padding: 0 0.06rem;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
   }
   .values .history td:nth-child(n + 3) {
-    font-size: 0.55rem;
+    font-size: 0.53rem;
+  }
+}
+/* その中でも、いちばん狭い窓。「長い開発で前金をもらう」が、選ぶ欄に入る大きさにする */
+@media (width <= 10.5rem) {
+  header select {
+    font-size: 0.68rem;
   }
 }
 
@@ -463,6 +471,7 @@
   .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) > span {
     display: flex; /* 色の見本だけが、1 行にならないように */
     width: min-content;
+    flex-shrink: 0; /* 大きい額と並んでも、名前の終わりを切らない（設計書 6.8） */
     white-space: normal;
   }
 }
@@ -474,6 +483,7 @@
   .has-work .term dt:is([data-term='receivable'], [data-term='workInProgress'], [data-term='payable'], [data-term='advances']):lang(en) > span {
     display: flex;
     width: min-content;
+    flex-shrink: 0;
     white-space: normal;
   }
 }
@@ -488,6 +498,10 @@
   }
   .term dt:lang(en) {
     column-gap: 0.1rem;
+  }
+  /* 2 行目の「payable」が短いので、間を空けなくても、「+1,757.5」のような額と離れて見える */
+  .term dt[data-term='payable']:lang(en) {
+    column-gap: 0;
   }
 }
 /* 英語の、つまみの名前は、2 行に折って、つまみの長さを残す。選ぶボタンの名前は、折らなくても入る */
@@ -523,6 +537,12 @@
   .has-work.equation:lang(en) {
     row-gap: 0;
   }
+  /* 足した元手の内訳。長い額で 2 行に折れても、短い説明の 1 行より高くしない */
+  .has-work [data-part='parts']:lang(en) {
+    min-height: 1.05rem;
+    font-size: 0.64rem;
+    line-height: 0.82;
+  }
 }
 
 /* 広くて低い窓では、額の横に短い説明を置き、式の欄を 1 段低くする */
@@ -531,23 +551,29 @@
     max-height: 4.1em;
     flex-shrink: 0;
   }
-  .term {
+  .equation:not(.has-work) > .term {
     display: grid;
     column-gap: 0.5rem;
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .term > :first-child {
+  .equation:not(.has-work) > .term > :first-child {
     grid-column: 1 / 3;
   }
-  .term > :last-child {
+  .equation:not(.has-work) > .term > :last-child {
     align-self: center;
   }
   .term .hint {
     font-size: 0.68rem;
   }
+  /* 作りかけを出すと、列が狭くなって、横に置けない。下に、小さい字で置く（設計書 6.8） */
+  .has-work > .term > :is(.hint, [data-part='parts']) {
+    min-height: 0.75rem;
+    font-size: 0.62rem;
+    line-height: 0.75rem;
+  }
 }
 @media (width >= 75rem) and (width <= 85rem) and (height <= 45rem) {
-  .term .hint:lang(en) {
+  .equation:not(.has-work) > .term > .hint:lang(en) {
     font-size: 0.62rem;
     line-height: 1;
     white-space: normal;

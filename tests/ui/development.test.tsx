@@ -202,6 +202,22 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     showAt(FLAT, 17, { figure: 'flow' });
     expect([rowsIn(FLOW.ja).length > 0, lows()]).toEqual([true, 0]);
   });
+
+  it('小さい図の行が 8 ピクセルより低い窓では、行を押せなくする。狙って押せず、隣を押しやすいため（設計書 6.8）。大きい図に替えれば、押せる', () => {
+    const measured = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const count = (height: number, developmentMonths: number, figure: View['figure']): number => {
+      cleanup();
+      measured.mockReturnValue({ left: 0, top: 0, width: 352, height } as DOMRect);
+      const conditions = company({ developmentMonths });
+      showAt(conditions, createRun(conditions).records.findIndex(({ month, kind }) => month === 9 && kind === 'order'), { figure });
+      return rowsIn(FLOW.ja).length;
+    };
+    expect([count(61, 4, 'gap'), count(61, 6, 'gap'), count(118, 4, 'gap'), count(118, 6, 'gap'), count(61, 4, 'flow')]).toEqual([0, 0, 6, 8, 6]);
+    expect(count(61, 1, 'gap')).toBe(3); // 1 か月の会社の行は、まだ納品していない 9 か月目のほかは、どれも押せる
+    // 月の字も、低い行では間をあけて描く
+    const drawn = (height: number, developmentMonths: number): readonly number[] => (count(height, developmentMonths, 'gap'), ['[data-deal]', '[data-part=row-month]'].map((each) => region(FLOW.ja).querySelectorAll(each).length));
+    expect([drawn(61, 4), drawn(118, 4), drawn(61, 1)]).toEqual([[6, 3], [6, 6], [4, 4]]);
+  });
 });
 
 describe('作りかけを出す所と、出さない所（UI-14、AD-27）', () => {

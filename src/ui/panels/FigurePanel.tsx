@@ -87,6 +87,9 @@ function GapTools({ month, view, onView, text: { gap: t } }: Pick<FigurePanelPro
   );
 }
 
+/** 小さい図の、押せる行の高さ。これより低いと、狙って押せない（設計書 6.8） */
+const LEAST_ROW = 8;
+
 /** 図 1 つ。大きさを測って描く。取引の流れの行と、分かれ目の ◇ のボタンを上に重ねる */
 function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { readonly figure: FigureKey; readonly isSmall: boolean }) {
   const [measured, measure] = useSize();
@@ -113,7 +116,7 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
       </div>
       {flow?.rows.length === 0 ? <p className="absolute inset-x-0 top-1/3 px-3 text-center text-xs text-muted">{text.flow.none}</p> : null}
       {flow?.rows.map(({ deal, sales, costs, top, height, goal }) =>
-        goal === null ? null : (
+        goal === null || (isSmall && height < LEAST_ROW) ? null : (
           <button
             key={deal}
             type="button"

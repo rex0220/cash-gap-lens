@@ -54,6 +54,8 @@ export interface FlowRow {
   readonly bars: readonly FlowBar[];
   /** 売上の額を、月の下に書く場所があるか */
   readonly hasSales: boolean;
+  /** 注文を受けた月を書くか。小さい図の低い行では、重ならないように、いちばん新しい行から数えて、間をあける */
+  readonly hasMonth: boolean;
   /** 押して移る記録（STP-04）。納品に着いたことが無ければ、開発が 2 か月以上なら受注、1 か月なら `null` */
   readonly goal: { readonly kind: 'deliver' | 'order'; readonly position: number } | null;
 }
@@ -140,7 +142,10 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
   const spanOf = (from: number, to: number, isDone: boolean): FlowSpan => ({ from: xOf(from), to: xOf(to), filled: now >= from ? xOf(Math.min(now, to)) : null, isDone });
   const isPast = (record: number | null): boolean => record !== null && record <= position;
 
-  const rowOf = (deal: number, top: number): FlowRow => {
+  // 間をあけない高さは、字の大きさの 9 割から。数字と短い言葉だけなので、上と下の空きは、少し重なってよい
+  const rowsPerLabel = Math.max(1, Math.ceil((fontSize * 0.9) / rowHeight));
+
+  const rowOf = (deal: number, top: number, hasMonth: boolean): FlowRow => {
     const each = all[deal - 1]!;
     const { sales, costs, order, delivery, receive, advanced, pays } = each;
     const upper = top + (rowHeight - barHeight * 2 - between) / 2;
@@ -186,19 +191,22 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
         },
       ],
       hasSales,
+      hasMonth,
       goal: delivery !== null && delivery <= reached ? { kind: 'deliver', position: delivery } : isLong ? { kind: 'order', position: order } : null,
     };
   };
   const rows = Array.from({ length: thisMonth - first + 1 }, (_, index) => first + index)
     .filter((deal) => placeOf(deal, 'order') <= now)
-    .map((deal) => rowOf(deal, box.top + rowHeight * (deal - first)));
+    .map((deal, index, { length }) => rowOf(deal, box.top + rowHeight * (deal - first), (length - 1 - index) % rowsPerLabel === 0));
 
   const column = scale * MONTH;
   const isRoomy = !isSmall && column > widthOf(text.month(36), fontSize) + 4;
   const every = Math.max(1, Math.ceil((fontSize * 1.5) / column));
   const months = Array.from({ length: columnCount }, (_, index) => {
     const month = first + index;
-    return { month, line: xOf((month - 1) * MONTH), x: xOf((month - 0.5) * MONTH), isNow: month === thisMonth, label: isRoomy ? ('full' as const) : index % every === 0 ? ('number' as const) : null };
+    const x = xOf((month - 0.5) * MONTH);
+    const isInside = x + widthOf(String(month), fontSize) / 2 <= width; // 文字を大きくした狭い窓では、右の端の月の字が、図からはみ出す
+    return { month, line: xOf((month - 1) * MONTH), x, isNow: month === thisMonth, label: isRoomy ? ('full' as const) : index % every === 0 && isInside ? ('number' as const) : null };
   });
   return { box, months, rows, now: xOf(now), radius, partSize };
 }

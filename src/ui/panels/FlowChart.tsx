@@ -33,14 +33,16 @@ export function FlowChart({ figure: { box, months, rows, now, radius, partSize }
         </text>
       )}
       <path data-part="now" d={`M${now} ${box.top}V${box.bottom}`} strokeWidth="1.6" className="stroke-here" />
-      {rows.map(({ deal, sales, top, height: rowHeight, advance, bars, hasSales }) => {
+      {rows.map(({ deal, sales, top, height: rowHeight, advance, bars, hasSales, hasMonth }) => {
         const middle = top + rowHeight / 2;
         return (
           <g key={deal} data-part="deal" data-deal={deal}>
             <path d={`M0 ${top}H${box.right}`} className="stroke-line" />
-            <text x="2" y={hasSales ? middle - fontSize * 0.2 : middle + small} className="fill-ink">
-              {text.month(deal)}
-            </text>
+            {hasMonth ? (
+              <text data-part="row-month" x="2" y={hasSales ? middle - fontSize * 0.2 : Math.max(middle + small, fontSize * 0.92)} className="fill-ink">
+                {text.month(deal)}
+              </text>
+            ) : null}
             {hasSales ? (
               <text data-part="sales" x="2" y={middle + fontSize * 1.1} className="fill-muted">
                 {man(sales)}
