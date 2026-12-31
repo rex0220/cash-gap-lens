@@ -11,7 +11,7 @@ export function OutcomeLine({ run, text: { outcome: t } }: { readonly run: Run; 
       {t.lead}
       <b className={ending.kind === 'short' ? 'text-bad' : 'text-here'}>{ending.kind === 'short' ? t.short(ending.month, ending.payment, man(ending.short)) : t.enough(man(ending.lowest), ending.months)}</b>
       {t.between}
-      <b className="text-here">{limit.kind === 'limit' ? t.limit.limit(man(limit.growth)) : t.limit[limit.kind]()}</b>
+      <b className="text-here">{limit.kind === 'limit' ? t.limit.limit(man(limit.growth), limit.isShortAbove) : t.limit[limit.kind]()}</b>
       <span className="text-xs text-muted">{t.within}</span>
     </p>
   );

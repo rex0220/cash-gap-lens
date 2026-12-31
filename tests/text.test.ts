@@ -3,7 +3,7 @@ import { CONDITION_RANGES, createRun } from '../src/engine';
 import { explain, paymentAt } from '../src/explain';
 import { EXPERIMENTS } from '../src/samples';
 import { isLanguage, LANGUAGES, languageFor, tellStory, TEXTS } from '../src/text';
-import { company, ENDS, MAN } from './helpers';
+import { company, ENDS, endsWith, MAN } from './helpers';
 
 // 2 つの言語の文（UI-06、設計書 5.8・5.10）。解説の、場面ごとの文は story.test.ts
 
@@ -16,6 +16,7 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.in': KINDS.map((kind) => [ONE, kind]),
   '.outcome.short': [[ONE, 'pay-cost', TWO], [ONE, 'repay', TWO]],
   '.outcome.enough': [[ONE, [TWO]], [ONE, [TWO, THREE]]],
+  '.outcome.limit.limit': [[ONE, true], [ONE, false]],
   '.versus.stoppedAt': [[ONE, 'pay-cost'], [ONE, 'repay']],
   '.versus.crossing': [[ONE, TWO, 'before', THREE, FOUR], [ONE, TWO, 'after', THREE, FOUR], [ONE, 1, 'before', THREE, FOUR], [ONE, 1, 'after', THREE, FOUR]],
   '.versus.noCrossing': [[true], [false]],
@@ -33,7 +34,7 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
 /** 文を、すべて集める */
 const texts = (value: unknown, at = ''): readonly (readonly [at: string, text: string])[] => {
   if (typeof value === 'string') return [[at, value]];
-  if (value === null || at === '.story.scene' || at === '.story.split') return [];
+  if (value === null || at === '.story.scene' || at === '.story.split' || at === '.story.turn') return [];
   if (typeof value !== 'function') return Object.entries(value as object).flatMap(([key, inner]) => texts(inner, `${at}.${key}`));
   const write = value as (...values: readonly unknown[]) => string;
   return (ARGUMENTS[at] ?? [[ONE, TWO, THREE, FOUR]]).map((values, index) => [`${at}/${index}`, write(...values)]);
@@ -116,6 +117,23 @@ describe('2 つの言語の文（UI-06）', () => {
     ]);
   });
 
+  it('開発が 2 か月以上の会社でも、いる所の名前と、解説の題は、1 つの会社の中で重ならない', () => {
+    for (const developmentMonths of [2, 4, 6])
+      for (const conditions of endsWith(developmentMonths).filter((_, index) => index % 11 === developmentMonths)) {
+        const run = createRun(conditions);
+        for (const text of [TEXTS.ja, TEXTS.en]) {
+          expect(new Set(run.records.map(({ month, kind }, position) => text.at(month, kind, paymentAt(run, position)))).size).toBe(run.records.length);
+          expect(new Set(run.records.map((_, position) => tellStory(explain(run, position, null), text).title)).size).toBe(run.records.length);
+        }
+      }
+  });
+
+  it('上限より上にも足りる所があれば、「どれも不足する」と書かない（DEF-03、設計書 6.7）', () => {
+    const { ja: { outcome: j }, en: { outcome: e } } = TEXTS;
+    expect([true, false].map((isShortAbove) => j.limit.limit('1', isShortAbove))).toEqual(['伸びの上限は 1。それより上は、50 まで、どれも不足する', '伸びの上限は 1。それより上にも、足りる所がある']);
+    expect([true, false].map((isShortAbove) => e.limit.limit('1', isShortAbove))).toEqual(['Limit on growth: 1. Anything above it, up to 50, runs short', 'Limit on growth: 1. Some growth above it also has enough cash']);
+  });
+
   it('仕訳と表の専門の言葉に、短い説明がある。行を押せるのは、納品まで進んだ所だけだと書く（GEN-05、UI-02、設計書 5.7・5.8・5.10）', () => {
     expect([TEXTS.ja, TEXTS.en].map(({ story: { debit, credit, accounts } }) => [debit, credit, accounts.capital])).toEqual([['借方（左）', '貸方（右）', '資本金（元手）'], ['Debit (left)', 'Credit (right)', 'Capital (money put in)']]);
     expect([TEXTS.ja.flow.note, TEXTS.en.flow.note]).toEqual([expect.stringContaining('納品まで進んだ行を押すと、その納品の直後へ移る'), expect.stringContaining('Select a row that has been delivered to go to just after its delivery')]);
@@ -136,7 +154,7 @@ describe('2 つの言語の文（UI-06）', () => {
   it('時期の選び方の数と、上限の「50」が、条件の範囲と合う（DEF-01・03）', () => {
     for (const { conditions, outcome, versus } of [TEXTS.ja, TEXTS.en]) {
       expect(conditions.lags).toHaveLength(CONDITION_RANGES.receiptLag.max + 1);
-      for (const text of [outcome.limit.limit('20'), outcome.limit['none-in-range'](), versus.limits['none-in-range']]) expect(text).toContain(String(CONDITION_RANGES.growth.max / 10_000));
+      for (const text of [outcome.limit.limit('20', true), outcome.limit['none-in-range'](), versus.limits['none-in-range']]) expect(text).toContain(String(CONDITION_RANGES.growth.max / 10_000));
     }
   });
 });

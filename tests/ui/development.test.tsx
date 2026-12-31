@@ -1,19 +1,21 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useReducer, useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useReducer, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { type Conditions, openSession } from '../../src/engine';
+import { type Conditions, createRun, openSession } from '../../src/engine';
 import { EXPERIMENTS } from '../../src/samples';
 import { FIRST_VIEW, TABS, type View } from '../../src/share/view';
 import { type Language, TEXTS } from '../../src/text';
 import { createPlayer, type Player } from '../../src/ui/model/player';
 import { EquationPanel } from '../../src/ui/panels/EquationPanel';
 import { FigurePanel, MiniFigure } from '../../src/ui/panels/FigurePanel';
+import { OutcomeLine } from '../../src/ui/panels/OutcomeLine';
+import { StoryPanel } from '../../src/ui/panels/StoryPanel';
 import { ValuesPanel } from '../../src/ui/panels/ValuesPanel';
 import { company, MAN } from '../helpers';
 import { choose, comparing, drawn, equation, focus, hintsIn, openExperiment, part, press, region, show, table } from './page';
 
-// 開発が長い会社の、2 つの図・式の欄・表・「比べる」（UI-02・14・15、EXP-05、CMP-06、設計書 6.8）。
-// まだ画面では選べないので（6.13 の 5 より前）、状態を直に渡す。解説は、まだ長い会社の文が無いので、置かない。
+// 開発が長い会社の、2 つの図・式の欄・表・「比べる」・解説（UI-02・04・14・15・16、STP-04、EXP-05、CMP-06、設計書 6.8・6.9）。
+// まだ画面では選べないので（6.13 の 5 より前）、状態を直に渡す。解説の文の中身は story-long.test.ts
 
 const [FLAT, LONG] = [company(), company({ developmentMonths: 4 })];
 const TAB = '値の欄';
@@ -22,6 +24,7 @@ const NAME = /^「前」と「後」の/;
 function Panels({ first, figure, tab, language }: { readonly first: Player; readonly figure: View['figure']; readonly tab: View['tab']; readonly language: Language }) {
   const [player, act] = useReducer((now: Player, operate: (player: Player) => Player) => operate(now), first);
   const [view, setView] = useState<View>({ ...FIRST_VIEW, figure, tab });
+  const step = useRef<HTMLButtonElement>(null);
   const props = { player, act, view, onView: (change: Partial<View>) => setView((now) => ({ ...now, ...change })), text: TEXTS[language] };
   return (
     <>
@@ -29,6 +32,8 @@ function Panels({ first, figure, tab, language }: { readonly first: Player; read
       <MiniFigure {...props} />
       <ValuesPanel {...props} />
       <EquationPanel player={player} text={TEXTS[language]} />
+      <StoryPanel stepButton={step} player={player} act={act} text={TEXTS[language]} />
+      <button ref={step}>Step</button>
     </>
   );
 }
@@ -227,5 +232,79 @@ describe('作りかけを出す所と、出さない所（UI-14、AD-27）', () 
     expect(part('legend')).not.toContain('重ねて塗る');
     expect(isWorkShown()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '戻る（Esc）' }));
+  });
+});
+
+describe('解説の欄（UI-04・16、STP-04、設計書 6.9）', () => {
+  const STORY = { ja: '解説', en: 'What happened' };
+  const story = (language: Language = 'ja'): HTMLElement => region(STORY[language]);
+  const title = (language?: Language): string => within(story(language)).getByRole('heading', { level: 3 }).textContent;
+  /** 注文の組。見出しと、中のボタンの字 */
+  const lots = (language?: Language): readonly (readonly string[])[] => within(story(language)).queryAllByRole('group').map((group) => [document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent, ...within(group).getAllByRole('button').map((each) => each.textContent)]);
+  /** 初めの不足で描く */
+  const showShort = (after: Conditions, language: Language = 'ja'): void => showAt(after, createRun(after).firstShortage!, { language });
+
+  it('不足のとき: 「足して続ける」がいちばん上。その下に、入金を待つ注文と、作りかけの注文を、見出しの付いた 2 つの組で並べる', () => {
+    showShort(LONG);
+    expect(within(story()).getAllByRole('button')[0]!.textContent).toBe('80 を元手に足して続ける');
+    expect(lots()).toEqual([['入金を待つ注文（納品した所へ）', '1 か月目（100）', '2 か月目（100）'], ['作りかけの注文（受けた所へ）', '3 か月目（60）', '4 か月目（40）', '5 か月目（20）']]);
+    expect(story().textContent).not.toContain(TEXTS.ja.story.unpaid);
+    cleanup();
+    showShort(LONG, 'en');
+    expect(lots('en')).toEqual([['Orders waiting for payment (to the delivery)', 'Month 1 (100)', 'Month 2 (100)'], ['Orders in progress (to where they came in)', 'Month 3 (60)', 'Month 4 (40)', 'Month 5 (20)']]);
+  });
+
+  it.each([
+    ['1 か月目（100）', '4 か月目・1 か月目の注文を納品した。利益だけが増えた'],
+    ['2 か月目（100）', '5 か月目・2 か月目の注文を納品した。利益だけが増えた'],
+    ['3 か月目（60）', '3 か月目・注文を受けた'],
+    ['5 か月目（20）', '5 か月目・注文を受けた'],
+    ['80 を元手に足して続ける', '5 か月目・原価の支払いのために、元手を足した。現金だけが増えた'],
+  ])('「%s」を押すと「%s」へ移る。ボタンは消えるので、フォーカスを Step へ移す（5.14）', (name, goal) => {
+    showShort(LONG);
+    focus(within(story()).getByRole('button', { name }));
+    press(name);
+    expect([title(), lots(), document.activeElement!.textContent]).toEqual([goal, [], 'Step']);
+  });
+
+  it('入金を待つ注文が無ければ、その組は見出しも出さない。初めの納品より前なら、利益は 0 と書く', () => {
+    showShort(company({ developmentMonths: 6, capital: 50 * MAN }));
+    expect(title()).toBe('3 か月目・現金が 29.98 足りず、支払えない');
+    expect(lots()).toEqual([['作りかけの注文（受けた所へ）', '1 か月目（39.99）', '2 か月目（26.66）', '3 か月目（13.33）']]);
+    expect([story().textContent.includes('まだ 1 件も納品していないので、売上も利益も 0。'), story().textContent.includes('黒字のまま')]).toEqual([true, false]);
+  });
+
+  it('開発が 6 か月なら、注文は多くて 7 件。1 か月の会社では、これまでの見出しとボタンのまま', () => {
+    showShort(company({ developmentMonths: 6, capital: 300 * MAN }));
+    expect(lots().map((each) => each.length - 1)).toEqual([2, 5]);
+    cleanup();
+    showShort(company({ growth: 30 * MAN }));
+    expect([lots(), within(story()).getAllByRole('button').map((each) => each.textContent), story().textContent.includes(TEXTS.ja.story.unpaid)]).toEqual([[], ['12 を元手に足して続ける', '2 か月目の納品（130）へ', '3 か月目の納品（160）へ'], true]);
+  });
+
+  it('入れ替わりの段落は、「比べる」の 1 行と同じ月と額。「前」だけが長くても出て、比べるのを切ると出ない（EXP-05）', () => {
+    const last = (conditions: Conditions, month: number): number => createRun(conditions).records.filter((each) => each.month === month).at(-1)!.position;
+    for (const [after, before, values, first] of [[LONG, FLAT, '（前 80、後 0）', '後'], [FLAT, LONG, '（前 0、後 80）', '前']] as const) {
+      showAt(after, last(after, 4), { before });
+      expect(part('crossing')).toBe(`月末の現金は、初めは「${first}」が多く、4 か月目に逆になる${values}。`);
+      expect(story().textContent).toContain(`月末の現金は、ここで「前」と逆になった${values}。初めは、開発の長い「${first}」が多かった。`);
+      fireEvent.click(comparing());
+      expect(story().textContent).not.toContain('逆になった');
+      cleanup();
+    }
+  });
+});
+
+describe('結末の 1 行の、上限の言い方（DEF-03、設計書 6.7）', () => {
+  it('上限より上にも足りる所がある会社では、「どれも不足する」と書かない', () => {
+    // 伸び 1 では足り、2 で不足し、3 でまた足りる会社
+    const uneven = company({ capital: 46 * MAN, costRate: 68, receiptLag: 1, advanceRate: 30, developmentMonths: 3 });
+    expect([1, 2, 3].map((growth) => createRun({ ...uneven, growth: growth * MAN }).firstShortage === null)).toEqual([true, false, true]);
+    for (const [conditions, said] of [[uneven, ['伸びの上限は 1。それより上にも、足りる所がある', 'Limit on growth: 1. Some growth above it also has enough cash']], [FLAT, ['伸びの上限は 20。それより上は、50 まで、どれも不足する', 'Limit on growth: 20. Anything above it, up to 50, runs short']]] as const)
+      for (const [index, language] of (['ja', 'en'] as const).entries()) {
+        render(<OutcomeLine run={createRun(conditions)} text={TEXTS[language]} />);
+        expect(document.body.textContent).toContain(said[index]);
+        cleanup();
+      }
   });
 });

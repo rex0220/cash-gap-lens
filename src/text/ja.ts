@@ -144,7 +144,8 @@ export const ja = {
     short: (month: number, payment: Payment, short: string): string => `${month} か月目の${kinds[payment]}で ${short} 足りない`,
     enough: (lowest: string, months: readonly number[]): string => `36 か月、足りる。月末の現金の最少は ${lowest}（${months.join('・')} か月目）`,
     between: ' ／ ',
-    limit: { limit: (growth: string): string => `伸びの上限は ${growth}。それより上は、50 まで、どれも不足する`, 'short-at-zero': (): string => '伸び 0 でも不足する', 'none-in-range': (): string => '伸び 50 まで、不足しない' },
+    /** `isShortAbove` は、上限より上が、どれも不足するか（DEF-03）。開発が 1 か月なら、いつもそうなる */
+    limit: { limit: (growth: string, isShortAbove: boolean): string => `伸びの上限は ${growth}。${isShortAbove ? 'それより上は、50 まで、どれも不足する' : 'それより上にも、足りる所がある'}`, 'short-at-zero': (): string => '伸び 0 でも不足する', 'none-in-range': (): string => '伸び 50 まで、不足しない' },
     within: '（36 か月の中で調べた結果）',
   },
 
@@ -167,6 +168,10 @@ export const ja = {
     goOn: (short: string): string => `${short} を足した続きへ`,
     unpaid: 'まだ入金されていない売上',
     toDelivery: (month: number, amount: string): string => `${month} か月目の納品（${amount}）へ`,
+    /** 開発が 2 か月以上の会社の、2 つの組の見出しと、その中のボタン（設計書 6.9）。月は、どちらも注文を受けた月 */
+    waiting: '入金を待つ注文（納品した所へ）',
+    works: '作りかけの注文（受けた所へ）',
+    toLot: (month: number, amount: string): string => `${month} か月目（${amount}）`,
   },
 
   /** 図を選ぶボタンの組の、読み上げの名前 */

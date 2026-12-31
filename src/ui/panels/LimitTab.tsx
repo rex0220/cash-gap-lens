@@ -21,7 +21,7 @@ export function LimitTab({ run, text }: { readonly run: Run; readonly text: Text
       <p>{ending.kind === 'short' ? t.short(ending.month, ending.payment, man(ending.short)) : t.enough(man(ending.lowest), ending.months)}</p>
       <p data-part="needed">{neededText(neededOf(run), text)}</p>
       <p>
-        {limit.kind === 'limit' ? t.limit.limit(man(limit.growth)) : t.limit[limit.kind]()}
+        {limit.kind === 'limit' ? t.limit.limit(man(limit.growth), limit.isShortAbove) : t.limit[limit.kind]()}
         {t.within}
       </p>
     </div>

@@ -541,6 +541,22 @@
   }
 }
 
+/* 開発が 2 か月以上の会社の、不足のとき。本文は短く、ボタンが多いので、注文のボタンを詰めて、横に並べ、広い窓では右の幅を増やす（6.9）。狭い窓では、指で押しやすい大きさのままにする */
+@media (width >= 48rem) {
+  .lots button {
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+  }
+}
+@media (width >= 82rem) {
+  .told.has-lots {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+  .told.has-lots:lang(en) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 /* 解説の欄が狭い窓では、仕訳を本文の下に置く。不足のときのボタンは、題のすぐ下に置き、送らずに押せるようにする */
 @media (width < 30rem), (width >= 30rem) and (width < 48rem) and (height < 34rem) {
   .told {

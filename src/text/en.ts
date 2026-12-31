@@ -129,7 +129,7 @@ export const en: Text = {
     short: (month, payment, short) => `${short} short in month ${month} (${small(payment)})`,
     enough: (lowest, months) => `Enough cash for 36 months. Lowest month-end cash: ${lowest} (month${months.length > 1 ? 's' : ''} ${months.join(', ')})`,
     between: ' / ',
-    limit: { limit: (growth) => `Limit on growth: ${growth}. Anything above it, up to 50, runs short`, 'short-at-zero': () => 'Short even with growth of 0', 'none-in-range': () => 'No shortage up to growth of 50' },
+    limit: { limit: (growth, isShortAbove) => `Limit on growth: ${growth}. ${isShortAbove ? 'Anything above it, up to 50, runs short' : 'Some growth above it also has enough cash'}`, 'short-at-zero': () => 'Short even with growth of 0', 'none-in-range': () => 'No shortage up to growth of 50' },
     within: ' (checked over 36 months)',
   },
 
@@ -149,6 +149,9 @@ export const en: Text = {
     goOn: (short) => `Go on with ${short} added`,
     unpaid: 'Sales not yet paid for',
     toDelivery: (month, amount) => `To the month ${month} delivery (${amount})`,
+    waiting: 'Orders waiting for payment (to the delivery)',
+    works: 'Orders in progress (to where they came in)',
+    toLot: (month, amount) => `Month ${month} (${amount})`,
   },
 
   chooseFigure: 'Large figure',

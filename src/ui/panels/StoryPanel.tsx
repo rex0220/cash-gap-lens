@@ -1,5 +1,5 @@
-import { type MouseEvent, type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
-import type { Entry } from '../../engine';
+import { type MouseEvent, type RefObject, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import type { Entry, Lot } from '../../engine';
 import { explain, type Story } from '../../explain';
 import { man, signedMan, tellStory, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
@@ -20,6 +20,7 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   const t = text.story;
   const { session, isRunning } = player;
   const { run, position } = session;
+  const isLong = run.conditions.developmentMonths > 1;
   const before = comparedWith(player);
   const story = useMemo(() => explain(run, position, before), [run, position, before]);
   const { title, paragraphs } = useMemo(() => tellStory(story, text), [story, text]);
@@ -33,7 +34,7 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   return (
     <Panel title={t.title} area="story">
       <div ref={pane} className="scroll-pane min-h-0 flex-1">
-        <div className={`told ${story.scene.kind === 'shortage' ? 'is-short' : ''}`}>
+        <div className={`told ${story.scene.kind === 'shortage' ? `is-short${isLong ? ' has-lots' : ''}` : ''}`}>
           <div className="told-head">
             <h3 className="text-sm leading-5 font-semibold">{title}</h3>
             <p data-part="moved" className="flex flex-wrap gap-x-4 font-semibold">
@@ -50,7 +51,7 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
             ))}
           </div>
           <div className="entry">
-            {story.scene.kind === 'shortage' ? <GoOn short={story.scene.short} unpaid={story.unpaid} isNew={isAtNewShortage(session)} stepButton={stepButton} act={act} text={text} /> : <Journal entry={story.entry} text={text} />}
+            {story.scene.kind === 'shortage' ? <GoOn short={story.scene.short} unpaid={story.unpaid} works={story.works} isLong={isLong} isNew={isAtNewShortage(session)} stepButton={stepButton} act={act} text={text} /> : <Journal entry={story.entry} text={text} />}
           </div>
         </div>
       </div>
@@ -95,11 +96,13 @@ function Journal({ entry, text: { story: t } }: { readonly entry: Entry | null; 
 interface GoOnProps extends Pick<StoryPanelProps, 'stepButton' | 'act' | 'text'> {
   readonly short: number;
   readonly unpaid: Story['unpaid'];
+  readonly works: Story['works'];
+  readonly isLong: boolean;
   /** 初めて着いた不足か、足した後に戻ってきた不足か */
   readonly isNew: boolean;
 }
-/** 不足のとき。足して続けるボタンと、まだ入金されていない売上の、納品へ戻るボタン（BIZ-06、STP-04） */
-function GoOn({ short, unpaid, isNew, stepButton, act, text: { story: t } }: GoOnProps) {
+/** 不足のとき。足して続けるボタンと、原因の注文へ戻るボタン（BIZ-06、STP-04、UI-16）。開発が 2 か月以上なら多いので、短く書いて並べる（6.9） */
+function GoOn({ short, unpaid, works, isLong, isNew, stepButton, act, text: { story: t } }: GoOnProps) {
   /** 押すと、ここのボタンは消える。フォーカスがあれば、次に使う `Step` へ移しておく（5.14） */
   const leaving = (operate: Parameters<Act>[0]) => ({ currentTarget }: MouseEvent<HTMLButtonElement>): void => {
     if (document.activeElement === currentTarget) stepButton.current?.focus({ preventScroll: true });
@@ -110,12 +113,48 @@ function GoOn({ short, unpaid, isNew, stepButton, act, text: { story: t } }: GoO
       <Button tone="fix" onClick={leaving(topUp)}>
         {isNew ? t.topUp(man(short)) : t.goOn(man(short))}
       </Button>
-      <p className="text-muted">{t.unpaid}</p>
-      {unpaid.map(({ deal, amount, delivery }) => (
-        <Button key={deal} tone="long" onClick={leaving((p) => seek(p, delivery))}>
-          {t.toDelivery(deal, man(amount))}
-        </Button>
-      ))}
+      {isLong ? (
+        <>
+          <Lots name={t.waiting} lots={unpaid.map(({ delivery, ...lot }) => ({ ...lot, goal: delivery }))} write={t.toLot} go={(goal) => leaving((p) => seek(p, goal))} />
+          <Lots name={t.works} lots={works.map(({ order, ...lot }) => ({ ...lot, goal: order }))} write={t.toLot} go={(goal) => leaving((p) => seek(p, goal))} />
+        </>
+      ) : (
+        <>
+          <p className="text-muted">{t.unpaid}</p>
+          {unpaid.map(({ deal, amount, delivery }) => (
+            <Button key={deal} tone="long" onClick={leaving((p) => seek(p, delivery))}>
+              {t.toDelivery(deal, man(amount))}
+            </Button>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+interface LotsProps {
+  readonly name: string;
+  /** `goal` は、押して移る記録の番号 */
+  readonly lots: readonly (Lot & { readonly goal: number })[];
+  readonly write: (month: number, amount: string) => string;
+  readonly go: (goal: number) => (event: MouseEvent<HTMLButtonElement>) => void;
+}
+/** 注文の組。ボタンの字だけでは、何の月か分からないので、読み上げでも、見出しの付いた組にする。無ければ、見出しも出さない */
+function Lots({ name, lots, write, go }: LotsProps) {
+  const id = useId();
+  if (lots.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={id} className="lots">
+      <p id={id} className="text-muted">
+        {name}
+      </p>
+      <div className="mt-0.5 flex flex-wrap gap-1">
+        {lots.map(({ deal, amount, goal }) => (
+          <Button key={deal} tone="long" onClick={go(goal)}>
+            {write(deal, man(amount))}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }

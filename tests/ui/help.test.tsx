@@ -559,7 +559,7 @@ describe('手順（HLP-04）', () => {
 
     // 7。伸びの上限まで下げる
     pushGrowth(20);
-    expect([here(), outcome().includes(T.outcome.enough('0', [5, 6])), outcome().includes(T.outcome.limit.limit('20'))]).toEqual([at(0, 'start'), true, true]);
+    expect([here(), outcome().includes(T.outcome.enough('0', [5, 6])), outcome().includes(T.outcome.limit.limit('20', true))]).toEqual([at(0, 'start'), true, true]);
     tells(7, d.growth);
     slide(d.growth, 21 * MAN);
     for (const words of T.outcome.short(5, 'pay-cost', '#').split('#')) expect(outcome()).toContain(words);
@@ -570,7 +570,7 @@ describe('手順（HLP-04）', () => {
     pushGrowth(50);
     expect([outcome().includes(T.outcome.limit['none-in-range']()), experiment()]).toEqual([true, T.custom]);
     pushExperiment('loan-1');
-    expect(outcome()).toContain(T.outcome.limit.limit('30'));
+    expect(outcome()).toContain(T.outcome.limit.limit('30', true));
     tells(8, x['early-receipt-1'], d.growth, x['loan-1']);
     pushExperiment('late-payment-1');
     expect(outcome()).toContain(T.outcome.enough('116', [3]));
