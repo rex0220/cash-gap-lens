@@ -12,10 +12,10 @@ import { OutcomeLine } from '../../src/ui/panels/OutcomeLine';
 import { StoryPanel } from '../../src/ui/panels/StoryPanel';
 import { ValuesPanel } from '../../src/ui/panels/ValuesPanel';
 import { company, MAN } from '../helpers';
-import { choose, comparing, drawn, equation, focus, hintsIn, openExperiment, part, press, region, show, table } from './page';
+import { choose, clock, comparing, drawn, equation, figure, focus, hintsIn, isOff, openExperiment, part, pass, press, region, show, table, where } from './page';
 
 // 開発が長い会社の、2 つの図・式の欄・表・「比べる」・解説（UI-02・04・14・15・16、STP-04、EXP-05、CMP-06、設計書 6.8・6.9）。
-// まだ画面では選べないので（6.13 の 5 より前）、状態を直に渡す。解説の文の中身は story-long.test.ts
+// どの条件の、どの所も描けるように、状態を直に渡す。画面で選んで動かすところは、いちばん下。解説の文の中身は story-long.test.ts
 
 const [FLAT, LONG] = [company(), company({ developmentMonths: 4 })];
 const TAB = '値の欄';
@@ -217,9 +217,11 @@ describe('作りかけを出す所と、出さない所（UI-14、AD-27）', () 
     }
   });
 
-  it('開発が 1 か月どうしなら、7 つの実験の、どの欄にも出ない。「眺める」の見本にも', () => {
+  it('開発が 1 か月どうしなら、どの実験の、どの欄にも出ない。「眺める」の見本にも', () => {
     show();
-    for (const { id } of EXPERIMENTS) {
+    const first = EXPERIMENTS.filter(({ conditions }) => conditions.developmentMonths === 1);
+    expect(first).toHaveLength(7);
+    for (const { id } of first) {
       openExperiment(id);
       press('Step ▶', 8);
       for (const tab of TABS) {
@@ -306,5 +308,32 @@ describe('結末の 1 行の、上限の言い方（DEF-03、設計書 6.7）', 
         expect(document.body.textContent).toContain(said[index]);
         cleanup();
       }
+  });
+});
+
+describe('画面で選んで動かす（EXP-04〜06、UI-14〜16、設計書 6.8・6.13 の 5）', () => {
+  it('「開発が長い会社」: 「横ばいの会社」と比べて始まる。Run で、5 か月目に止まる。式の欄・図・流れ・解説が、どれも長い会社のものになる', () => {
+    show();
+    openExperiment('long-1');
+    expect([part('differences'), comparing().getAttribute('aria-pressed')]).toEqual([expect.stringContaining('開発 1 か月 → 4 か月'), 'true']);
+    press('▶ Run');
+    pass(60_000);
+    expect([where(), equation()['作りかけ']!.split('（')[0], work() !== '']).toEqual(['5 か月目・原価の支払いで不足', '120', true]);
+    expect(within(region('解説')).getAllByRole('group')).toHaveLength(2);
+    choose('大きく見る図', '取引の流れ');
+    expect(figure('取引の流れ').getAttribute('aria-label')).toContain('作りかけ');
+    press('80 を元手に足して続ける');
+    press('▶ Run');
+    pass(200_000);
+    expect([where(), clock()]).toEqual(['36 か月目・原価の支払い', '仮の続き（80 を足した）36 / 36 か月目']); // 1 回足せば、終わりまで足りる（元手 280）
+  });
+
+  it('「長い開発で前金をもらう」: 「開発が長い会社」と比べて始まり、36 か月の終わりまで、足りる', () => {
+    show();
+    openExperiment('long-advance-1');
+    expect(part('differences')).toContain('前金 0% → 30%');
+    choose('1 回に進むのは', '1 か月');
+    press('Step ▶', 36);
+    expect([where(), isOff('Step ▶'), part('outcome')!.includes('36 か月、足りる')]).toEqual([expect.stringMatching(/^36 か月目・/), true, true]);
   });
 });

@@ -105,13 +105,21 @@ describe('README に書いた数（HLP-04）', () => {
     const { amount, borrowMonth, repayMonth } = borrowing.loan!;
     const repaid = runOf('loan-1').records.find(({ kind }) => kind === 'repay')!;
     const sooner = shortOf(runOf('loan-1', undefined, repayMonth - 1));
-    // 7 つの実験は、どれも同じ標準の会社から、1 つの条件だけを変える。どの月も黒字
+    // どの実験も、同じ標準の会社から、伸びのほかは、1 つの条件だけを変える。「長い開発で前金をもらう」は、「開発が長い会社」から変える。どの納品でも、利益が出る
     for (const { id, conditions } of EXPERIMENTS) {
       expect([id, conditions.capital, conditions.firstSales, conditions.costRate]).toEqual([id, STANDARD.capital, STANDARD.firstSales, STANDARD.costRate]);
-      expect(Object.keys(conditions).filter((key) => key !== 'growth' && JSON.stringify(conditions[key as 'loan']) !== JSON.stringify(STANDARD[key as 'loan'])).length).toBeLessThanOrEqual(1);
+      const from = id === 'long-advance-1' ? EXPERIMENTS.find((each) => each.id === 'long-1')!.conditions : STANDARD;
+      expect(Object.keys(conditions).filter((key) => key !== 'growth' && JSON.stringify(conditions[key as 'loan']) !== JSON.stringify(from[key as 'loan'])).length).toBeLessThanOrEqual(1);
       expect(runOf(id).records.filter(({ kind }) => kind === 'deliver').every((each, i, all) => profitOf(each) > (i === 0 ? 0 : profitOf(all[i - 1]!)))).toBe(true);
     }
-    expect([STANDARD.receiptLag, STANDARD.paymentLag]).toEqual([2, 0]);
+    expect([STANDARD.receiptLag, STANDARD.paymentLag, STANDARD.developmentMonths]).toEqual([2, 0, 1]);
+    // 開発が長い会社。月末の現金は、3 か月目までだけ、横ばいの会社より多い
+    const [long, level] = [runOf('long-1'), runOf('flat-1')];
+    const stopped = shortOf(long);
+    const months = long.conditions.developmentMonths;
+    const cashIn = ({ records }: Run, month: number): number => records.filter((each) => each.month === month).at(-1)!.state.balances.cash;
+    expect([1, 2, 3, 4].map((month) => cashIn(long, month) > cashIn(level, month))).toEqual([true, true, true, false]);
+    const [ahead, share] = [lowestOf('long-advance-1').lowest, EXPERIMENTS.find(({ id }) => id === 'long-advance-1')!.conditions.advanceRate];
     expect(['growing-1', 'early-receipt-1', 'advance-1', 'late-payment-1', 'loan-1'].map((id) => EXPERIMENTS.find((each) => each.id === id)!.conditions.growth)).toEqual(Array.from({ length: 5 }, () => 30 * MAN));
     // 写真 2: 「入金を早める」の 6 か月目の終わり
     const after = runOf('early-receipt-1').records.filter(({ month }) => month === 6).at(-1)!;
@@ -133,7 +141,9 @@ describe('README に書いた数（HLP-04）', () => {
         'advance-1': [`${GROWS.ja}ても、売上の ${advanceRate}% を先に受け取れば足りる。月末の現金は、いちばん少ないときで ${deposit} |`],
         'late-payment-1': [`${GROWS.ja}ても、原価を翌月末に払えば足りる。ただし、支払いを待ってもらった分のすき間が、取引先へ移るだけで、勧める方法ではない |`],
         'loan-1': [`${GROWS.ja}る会社が、${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`],
-        rest: [`${EXPERIMENTS.length} つの実験`, `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+        'long-1': [`注文は毎月 ${first} のままで、受けてから納品まで ${months} か月かかる。月末の現金は、3 か月目までは、横ばいの会社より多い。**${stopped.month} か月目に、${man(stopped.shortage!.due)} の支払いに ${man(stopped.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(stopped))} で、作りかけの注文にかけた原価が ${man(stopped.state.balances.workInProgress)} ある`],
+        'long-advance-1': [`同じ ${months} か月の開発でも、注文のときに代金の ${share}% を受け取れば足りる。月末の現金は、いちばん少ないときで ${ahead} |`],
+        rest: [`${EXPERIMENTS.length} つの実験`, `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
       },
       en: {
         short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
@@ -145,10 +155,12 @@ describe('README に書いた数（HLP-04）', () => {
         'advance-1': [`${GROWS.en}, but there is enough cash when customers pay ${advanceRate}% in advance. The lowest month-end cash is ${deposit} |`],
         'late-payment-1': [`${GROWS.en}, but there is enough cash when the company pays its costs at the end of the next month. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |`],
         'loan-1': [`${GROWS.en}. The company borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`],
-        rest: ['the seven experiments', 'Seven experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+        'long-1': [`Orders stay at ${first} a month, and each takes ${months} months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month ${stopped.month}, the company is ${man(stopped.shortage!.short)} short for a payment of ${man(stopped.shortage!.due)}.** Its total profit is ${man(profitOf(stopped))} at that point, and ${man(stopped.state.balances.workInProgress)} of its costs belong to orders that are still in progress`],
+        'long-advance-1': [`Each order takes the same ${months} months, but there is enough cash when customers pay ${share}% with the order. The lowest month-end cash is ${ahead} |`],
+        rest: ['the nine experiments', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
       },
     };
-    expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment]).toEqual([1, 80, 'repay']);
+    expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length]).toEqual([1, 80, 'repay', 9]);
     const conditionsOf = (id: ExperimentId): Conditions => EXPERIMENTS.find((each) => each.id === id)!.conditions;
     expect([conditionsOf('early-receipt-1').receiptLag, conditionsOf('late-payment-1').paymentLag, endingOf(runOf('late-payment-1')).kind]).toEqual([1, 1, 'enough']);
 

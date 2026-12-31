@@ -6,7 +6,7 @@ import { change, changeLoan, type ConditionKey, type Player, putLoan } from '../
 import { Segments } from './Button';
 import { Slider } from './Slider';
 
-const RATES = new Set<ConditionKey>(['costRate', 'advanceRate']);
+type SliderKey = Extract<ConditionKey, 'growth' | 'capital' | 'costRate' | 'advanceRate' | 'developmentMonths'>;
 
 interface ConditionsProps {
   readonly player: Player;
@@ -21,9 +21,11 @@ export function Conditions({ player: { session, openings }, act, text }: Conditi
   const limit = limitOf(conditions);
   const t = text.conditions;
 
-  const slider = (key: Extract<ConditionKey, 'growth' | 'capital' | 'costRate' | 'advanceRate'>, className = '') => {
-    const written = RATES.has(key) ? `${conditions[key]}%` : man(conditions[key]);
-    return <Slider key={`${key}${openings}`} knob={key} label={t[key]} range={CONDITION_RANGES[key]} value={conditions[key]} written={written} spoken={RATES.has(key) ? written : t.money(written)} limit={key === 'growth' && limit.kind === 'limit' ? limit.growth : null} onSlide={(value) => act((p) => change(p, key, value))} className={className} />;
+  const slider = (key: SliderKey, className = '') => {
+    const value = conditions[key];
+    const isMoney = key === 'growth' || key === 'capital';
+    const written = isMoney ? man(value) : key === 'developmentMonths' ? t.months(value) : `${value}%`;
+    return <Slider key={`${key}${openings}`} knob={key} label={t[key]} range={CONDITION_RANGES[key]} value={value} written={written} spoken={isMoney ? t.money(written) : written} limit={key === 'growth' && limit.kind === 'limit' ? limit.growth : null} onSlide={(next) => act((p) => change(p, key, next))} className={className} />;
   };
   const lag = (key: 'receiptLag' | 'paymentLag', className: string) => (
     <div className={`condition ${className}`}>
@@ -44,6 +46,7 @@ export function Conditions({ player: { session, openings }, act, text }: Conditi
       {slider('capital', 'is-more')}
       {slider('costRate', 'is-more')}
       {slider('advanceRate', 'is-more')}
+      {slider('developmentMonths', 'is-more')}
       {lag('receiptLag', 'is-wide')}
       {lag('paymentLag', 'is-more')}
       <div data-part="loan" className="condition is-more">

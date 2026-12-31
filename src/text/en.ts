@@ -48,6 +48,8 @@ export const en: Text = {
     'advance-1': 'Taking a deposit',
     'late-payment-1': 'Paying later',
     'loan-1': 'Borrowing',
+    'long-1': 'Long projects',
+    'long-advance-1': 'Long projects with a deposit',
   },
   custom: 'Your own conditions',
   unit: '¥10,000',
@@ -244,7 +246,7 @@ export const en: Text = {
   gaze: {
     title: 'Watch',
     open: '⛶ Watch',
-    note: 'The gap fills the whole page, and the 7 experiments play in turn.',
+    note: 'The gap fills the whole page, and the 9 experiments play in turn.',
     back: 'Back (Esc)',
     within: 'A short tour, up to month 12',
     end: (month) => (month === 0 ? kinds.start : `End of month ${month}`),
@@ -257,6 +259,8 @@ export const en: Text = {
       'advance-1': 'The same growth, but 30% is paid with the order. The gap is smaller by that much.',
       'late-payment-1': 'The same growth, but the suppliers wait one month. The part taken off the gap has only moved to them.',
       'loan-1': 'The same growth, with a loan from month 3 to month 12. It fills the gap only while it is borrowed.',
+      'long-1': 'Each order takes 4 months to deliver. Cash is higher than “before” at first, but the costs before delivery pile up, and cash runs short before the money comes in.',
+      'long-advance-1': 'The same 4 months, but 30% is paid with the order. This is money received early from customers who are still waiting for the delivery.',
     },
   },
 

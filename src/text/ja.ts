@@ -30,6 +30,8 @@ const experiments: Readonly<Record<ExperimentId, string>> = {
   'advance-1': '前金をもらう',
   'late-payment-1': '支払いを遅らせる',
   'loan-1': '借りてつなぐ',
+  'long-1': '開発が長い会社',
+  'long-advance-1': '長い開発で前金をもらう',
 };
 
 const loan: Readonly<Record<keyof Loan, string>> = { amount: '借りる額', borrowMonth: '借りる月', repayMonth: '返す月' };
@@ -56,7 +58,7 @@ export const ja = {
   comma: '、',
   experiment: '実験',
   experiments,
-  /** 7 つの実験の、どれとも同じでない条件 */
+  /** どの実験とも同じでない条件 */
   custom: '自分で決めた条件',
   /** 金額の単位。`unitIs` は、式の欄で上に添える */
   unit: '万円',
@@ -284,7 +286,7 @@ export const ja = {
   gaze: {
     title: '眺める',
     open: '⛶ 眺める',
-    note: '窓いっぱいのすき間の図で、7 つの実験が順に進む。',
+    note: '窓いっぱいのすき間の図で、9 つの実験が順に進む。',
     back: '戻る（Esc）',
     within: '12 か月目までの紹介',
     end: (month: number): string => (month === 0 ? kinds.start : `${month} か月目の終わり`),
@@ -298,6 +300,8 @@ export const ja = {
       'advance-1': '同じ伸びで、注文のときに代金の 30% を受け取る。その分、すき間が小さい。',
       'late-payment-1': '同じ伸びで、支払いを 1 か月待ってもらう。小さくなったすき間の分は、取引先へ移っただけ。',
       'loan-1': '同じ伸びで、3 か月目に借り、12 か月目に返す。借りている間だけ、すき間を借入金が埋める。',
+      'long-1': '受けてから納品まで 4 か月。初めは「前」より現金が多いが、納品の前の原価が重なり、代金が入る前に足りなくなる。',
+      'long-advance-1': '同じ 4 か月の開発で、注文のときに代金の 30% を受け取る。まだ納品していない相手から、先に受け取ったお金。',
     } satisfies Record<ExperimentId, string>,
   },
 

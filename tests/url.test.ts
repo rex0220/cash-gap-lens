@@ -4,7 +4,7 @@ import { decodeShare, encodeShare, type Shared, type ShareProblem } from '../src
 import { FIGURES, FIRST_VIEW, SPANS, TABS, type View } from '../src/share/view';
 import { company, MAN } from './helpers';
 
-// 共有 URL の書き方と検査（SHR-01〜03、設計書 5.12）。画面での開き方とコピーは、ui/share.test.tsx
+// 共有 URL の書き方と検査（SHR-01〜04、設計書 5.12・6.10）。画面での開き方とコピーは、ui/share.test.tsx
 
 const read = (text: string): Shared => {
   const result = decodeShare(text);
@@ -22,6 +22,7 @@ const view = (changes: Partial<View> = {}): View => ({ ...FIRST_VIEW, ...changes
 
 const FLAT = company();
 const GROWING = company({ growth: 300_000 });
+const LONG = company({ developmentMonths: 4 });
 /** 手で書いた URL と、その意味。条件は、標準との違いだけを、円で書く */
 const BY_HAND: readonly (readonly [text: string, Inside])[] = [
   ['v=1&now=200.100.0.80.2.0.0&at=0', { now: FLAT, was: null, isComparing: false, position: 0, reached: 0, view: view(), unit: 'transaction' }],
@@ -41,6 +42,10 @@ const BY_HAND: readonly (readonly [text: string, Inside])[] = [
     },
   ],
   ['v=1&now=200.100.30.80.2.0.0&was=200.100.30.80.2.0.0&cmp=1&at=2&tab=limit&span=36', { now: GROWING, was: GROWING, isComparing: true, position: 2, reached: 2, view: view({ tab: 'limit', span: 36 }), unit: 'transaction' }], // 比べていて、条件が同じ
+  // 版 2: いまの会社、「前」、両方の開発が 2 か月以上（SHR-04）
+  ['v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17', { now: LONG, was: FLAT, isComparing: true, position: 17, reached: 17, view: view(), unit: 'transaction' }],
+  ['v=2&now=200.100.30.80.2.0.0.1&was=200.100.0.80.2.0.0.6.100.3.12&at=2&to=9&tab=versus', { now: GROWING, was: company({ developmentMonths: 6, loan: { amount: 1_000_000, borrowMonth: 3, repayMonth: 12 } }), isComparing: false, position: 2, reached: 9, view: view({ tab: 'versus' }), unit: 'transaction' }],
+  ['v=2&now=73.100.7.95.1.1.50.2.300.2.35&at=0', { now: company({ capital: 730_000, growth: 70_000, costRate: 95, receiptLag: 1, paymentLag: 1, advanceRate: 50, developmentMonths: 2, loan: { amount: 3_000_000, borrowMonth: 2, repayMonth: 35 } }), was: null, isComparing: false, position: 0, reached: 0, view: view(), unit: 'transaction' }],
 ];
 
 describe('書き方（SHR-01・SHR-03）', () => {
@@ -54,6 +59,16 @@ describe('書き方（SHR-01・SHR-03）', () => {
   it('設計書の例は、「伸びる会社」の、3 か月目の不足（5.12）', () => {
     const { run, position } = read(BY_HAND[1]![0]).session;
     expect(run.records[position]).toMatchObject({ month: 3, kind: 'shortage', shortage: { short: 120_000 } });
+  });
+
+  it('版 2 の例は、「開発が長い会社」の、5 か月目の不足（6.10）', () => {
+    const { run, position } = read('v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17').session;
+    expect(run.records[position]).toMatchObject({ month: 5, kind: 'shortage', shortage: { short: 800_000 } });
+  });
+
+  it('どちらの開発も 1 か月なら版 1、どちらかが 2 か月以上なら版 2（SHR-04）', () => {
+    const versionOf = (now: Conditions, was: Conditions | null): string => encodeShare({ session: openSession(now, was), isComparing: false, view: FIRST_VIEW, unit: 'transaction' }).slice(0, 4);
+    expect([versionOf(FLAT, null), versionOf(FLAT, GROWING), versionOf(LONG, null), versionOf(LONG, FLAT), versionOf(FLAT, LONG), versionOf(LONG, LONG)]).toEqual(['v=1&', 'v=1&', 'v=2&', 'v=2&', 'v=2&', 'v=2&']);
   });
 
   it('鍵の順が違っても、意味は同じ。書くときは、いつも同じ順', () => {
@@ -73,7 +88,7 @@ describe('書き方（SHR-01・SHR-03）', () => {
     };
   }
 
-  it('でたらめな状態と見え方で、読み戻すと同じになり、もう一度書くと同じ文字になる。144 文字に収まる', () => {
+  it('でたらめな状態と見え方で、読み戻すと同じになり、もう一度書くと同じ文字になる。版 1 は 144 文字、版 2 は 148 文字に収まる', () => {
     const pick = pickerFrom(20261230);
     const among = <T,>(all: readonly T[]): T => all[pick(all.length)]!;
     const loanOf = (): Loan => {
@@ -81,9 +96,9 @@ describe('書き方（SHR-01・SHR-03）', () => {
       return { amount: (1 + pick(300)) * MAN, borrowMonth, repayMonth: borrowMonth + 1 + pick(36 - borrowMonth) };
     };
     // 半分は元手を少なくして、不足を足して先へ進んだ状態も、十分に試す
-    const conditionsOf = (): Conditions => company({ capital: pick(pick(2) === 0 ? 1001 : 101) * MAN, growth: pick(51) * MAN, costRate: 50 + pick(46), receiptLag: pick(3), paymentLag: pick(2), advanceRate: pick(6) * 10, loan: pick(2) === 0 ? null : loanOf() });
+    const conditionsOf = (): Conditions => company({ capital: pick(pick(2) === 0 ? 1001 : 101) * MAN, growth: pick(51) * MAN, costRate: 50 + pick(46), receiptLag: pick(3), paymentLag: pick(2), advanceRate: pick(6) * 10, developmentMonths: pick(2) === 0 ? 1 : 1 + pick(6), loan: pick(2) === 0 ? null : loanOf() });
     const seen = new Map<string, string>();
-    const counts = { withBefore: 0, comparing: 0, passed: 0, moved: 0, longest: 0 };
+    const counts = { withBefore: 0, comparing: 0, passed: 0, moved: 0, first: 0, onlyBefore: 0, longest: [0, 0] };
     for (let count = 0; count < 2000; count += 1) {
       const [now, was] = [conditionsOf(), pick(3) === 0 ? null : conditionsOf()];
       const { records } = createRun(now);
@@ -94,6 +109,8 @@ describe('書き方（SHR-01・SHR-03）', () => {
       expect(inside(read(text))).toEqual(inside(shared));
       expect(encodeShare(read(text))).toBe(text);
       expect(text).toMatch(/^[a-z\d.&=]+$/); // 符号化の要る文字は無い
+      const isFirst = now.developmentMonths === 1 && (was === null || was.developmentMonths === 1);
+      expect(text.slice(0, 4)).toBe(isFirst ? 'v=1&' : 'v=2&');
       // 違うものは、違う文字になる
       const all = JSON.stringify(inside(shared));
       expect(seen.get(text) ?? all).toBe(all);
@@ -102,9 +119,11 @@ describe('書き方（SHR-01・SHR-03）', () => {
       counts.comparing += Number(shared.isComparing);
       counts.passed += Number(records.slice(0, reached).some(({ kind }) => kind === 'shortage'));
       counts.moved += Number(position < reached);
-      counts.longest = Math.max(counts.longest, text.length + 1);
+      counts.first += Number(isFirst);
+      counts.onlyBefore += Number(!isFirst && now.developmentMonths === 1);
+      counts.longest[Number(!isFirst)] = Math.max(counts.longest[Number(!isFirst)]!, text.length + 1);
     }
-    expect([counts.withBefore > 1000, counts.comparing > 500, counts.passed > 200, counts.moved > 800, counts.longest <= 144], JSON.stringify(counts)).toEqual([true, true, true, true, true]);
+    expect([counts.withBefore > 1000, counts.comparing > 500, counts.passed > 200, counts.moved > 800, counts.first > 500, counts.onlyBefore > 200, counts.longest[0]! <= 144, counts.longest[1]! <= 148], JSON.stringify(counts)).toEqual(Array(8).fill(true));
   });
 
   it('見え方と単位の、すべての組を書いて読み戻す（SHR-03）', () => {
@@ -117,33 +136,36 @@ describe('書き方（SHR-01・SHR-03）', () => {
     expect([texts.length, new Set(texts).size]).toEqual([128, 128]);
   });
 
-  it('いちばん長くなる書き方でも、# を入れて 144 文字', () => {
+  it('いちばん長くなる書き方でも、# を入れて、版 1 は 144 文字、版 2 は 148 文字', () => {
     const text = 'v=1&now=1000.100.50.95.2.1.50.300.35.36&was=1000.100.50.95.2.1.50.300.35.36&cmp=1&at=178&to=179&fig=flow&tab=history&span=36&ahead=0&unit=month';
-    expect([problem(text), text.length + 1]).toEqual(['ok', 144]);
+    const second = text.replace('v=1', 'v=2').replaceAll('.50.300.', '.50.6.300.');
+    expect([problem(text), text.length + 1, problem(second), second.length + 1]).toEqual(['ok', 144, 'ok', 148]);
   });
 });
 
 describe('検査（SHR-02）', () => {
   const GOOD = 'v=1&now=200.100.30.80.2.0.0&at=10';
   const FULL = 'v=1&now=200.100.30.80.2.0.0.100.3.12&was=200.100.0.80.2.0.0.50.1.36&cmp=1&at=4&to=9&fig=flow&tab=versus&span=12&ahead=0&unit=month';
+  /** 版 2。いまの会社の開発は 4 か月、「前」は 1 か月 */
+  const SECOND = 'v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17';
   const without = (key: string, text = GOOD): string => text.split('&').filter((item) => !item.startsWith(`${key}=`)).join('&');
   const put = (key: string, value: string, text = GOOD): string => (text.split('&').some((item) => item.startsWith(`${key}=`)) ? text.split('&').map((item) => (item.startsWith(`${key}=`) ? `${key}=${value}` : item)).join('&') : `${text}&${key}=${value}`);
-  /** 条件の数を 1 つ替える。GOOD は 7 つ、FULL は 10 個 */
+  /** 条件の数を 1 つ替える。GOOD は 7 つ、FULL は 10 個、SECOND は 8 つ */
   const swap = (at: number, value: string, key: 'now' | 'was' = 'now', text = FULL): string => put(key, text.split('&').find((item) => item.startsWith(`${key}=`))!.slice(4).split('.').map((each, index) => (index === at ? value : each)).join('.'), text);
 
   it('元にするものは、どちらも読める', () => {
-    expect([problem(GOOD), problem(FULL), swap(0, '200')]).toEqual(['ok', 'ok', FULL]);
+    expect([problem(GOOD), problem(FULL), problem(SECOND), swap(0, '200')]).toEqual(['ok', 'ok', 'ok', FULL]);
   });
 
   /** 設計書 5.12 の表の順。前の行ほど、先に見つかる */
   const BAD: Readonly<Record<string, readonly [ShareProblem, readonly string[]]>> = {
     '1. 長さ・文字・並び・重なった鍵': [
       'unreadable',
-      ['', '#', `${GOOD}&`, `&${GOOD}`, GOOD.replace('&', '&&'), `${GOOD}&tab`, `${GOOD}&tab=`, `${GOOD}&=1`, `${GOOD}&tab=limit=1`, `${GOOD}&at=10`, `${GOOD}&at=11`, `${GOOD}&v=1`, GOOD.replaceAll('&', ';'), put('tab', '%6cimit'), put('tab', 'LIMIT'), GOOD.replace('v=', 'V='), ` ${GOOD}`, `${GOOD}\n`, put('at', '-1'), put('at', '+1'), put('at', '１'), put('now', '200,100,30,80,2,0,0'), `${GOOD}&tab=${'9'.repeat(2000)}`, `v=2&${'a'.repeat(2000)}=1`],
+      ['', '#', `${GOOD}&`, `&${GOOD}`, GOOD.replace('&', '&&'), `${GOOD}&tab`, `${GOOD}&tab=`, `${GOOD}&=1`, `${GOOD}&tab=limit=1`, `${GOOD}&at=10`, `${GOOD}&at=11`, `${GOOD}&v=1`, GOOD.replaceAll('&', ';'), put('tab', '%6cimit'), put('tab', 'LIMIT'), GOOD.replace('v=', 'V='), ` ${GOOD}`, `${GOOD}\n`, put('at', '-1'), put('at', '+1'), put('at', '１'), put('now', '200,100,30,80,2,0,0'), `${GOOD}&tab=${'9'.repeat(2000)}`, `v=3&${'a'.repeat(2000)}=1`],
     ],
     '2. 版の書き方': ['unreadable', [without('v'), ...['0', '01', '1.0', 'one', '2.5'].map((v) => put('v', v))]],
-    '2. 新しい版': ['newer', [put('v', '2'), put('v', '10'), 'v=2', 'v=2&now=what&new=thing', 'v=99999999999999999999999']],
-    '3. 知らない鍵・足りない鍵・「前」の無い「比べる」': ['unreadable', [`${GOOD}&x=1`, `${GOOD}&e=growing`, `${GOOD}&constructor=1`, without('now'), without('at'), 'v=1', `${GOOD}&cmp=1`, without('was', FULL), put('cmp', '1', put('now', '9999.1.1.1.1.1.1'))]],
+    '2. 新しい版': ['newer', [put('v', '3'), put('v', '3', SECOND), put('v', '10'), 'v=3', 'v=3&now=what&new=thing', 'v=99999999999999999999999']],
+    '3. 知らない鍵・足りない鍵・「前」の無い「比べる」': ['unreadable', [`${GOOD}&x=1`, `${GOOD}&e=growing`, `${GOOD}&constructor=1`, without('now'), without('at'), 'v=1', 'v=2', `${SECOND}&x=1`, `${GOOD}&cmp=1`, without('was', FULL), put('cmp', '1', put('now', '9999.1.1.1.1.1.1'))]],
     '4. 数の書き方と、数の個数': [
       'unreadable',
       [
@@ -155,6 +177,15 @@ describe('検査（SHR-02）', () => {
         swap(0, '2000', 'now', put('at', '010')), // 範囲の外より先に見つかる
       ],
     ],
+    '4. 数の個数が、版と合わない': [
+      'unreadable',
+      [
+        put('v', '2'), put('v', '2', FULL), put('v', '1', SECOND), put('was', '200.100.0.80.2.0.0', SECOND), put('now', '200.100.0.80.2.0.0', SECOND),
+        ...['200.100.0.80.2.0.0.4.100', '200.100.0.80.2.0.0.4.100.3', '200.100.0.80.2.0.0.4.100.3.12.1', '200.100.0.80.2.0.0.04', '200.100.0.80.2.0.0.4.'].flatMap((value) => [put('now', value, SECOND), put('was', value, SECOND)]),
+        put('now', '200.100.30.80.2.0.0.1.100.3.12', FULL), // 版 1 に、開発の月数を書いたもの
+      ],
+    ],
+    '4. 版 2 なのに、どちらの開発も 1 か月': ['unreadable', [swap(7, '1', 'now', SECOND), 'v=2&now=200.100.0.80.2.0.0.1&at=0', 'v=2&now=200.100.0.80.2.0.0.1.100.3.12&at=0', swap(0, '2000', 'now', swap(7, '1', 'now', SECOND))]],
     '4. 見え方・単位と、省くはずのもの': [
       'unreadable',
       [put('to', '10'), put('to', '4', FULL), put('cmp', '0', FULL), put('cmp', '2', FULL), put('cmp', '01', FULL), put('fig', 'gap'), put('fig', 'bars'), put('tab', 'tables'), put('tab', 'constructor'), put('span', '6'), put('span', '18'), put('span', '012'), put('span', '12.'), put('ahead', '1'), put('ahead', '2'), put('ahead', '00'), put('unit', 'transaction'), put('unit', 'week'), swap(0, '2000', 'now', put('span', '6', FULL))],
@@ -166,17 +197,19 @@ describe('検査（SHR-02）', () => {
         swap(0, '1001', 'was'), swap(9, '37', 'was'),
         swap(9, '3', 'now', swap(0, '1001', 'was')), // 組み合わせの誤りもあるが、範囲の外を知らせる
         swap(9, '3', 'now', swap(0, '1001')),
+        ...['0', '7', '4000'].flatMap((months) => [swap(7, months, 'now', SECOND), swap(7, months, 'was', SECOND)]),
+        'v=2&now=200.100.0.80.2.0.0.0&at=0',
       ],
     ],
-    '5. 返す月が、借りる月より後でない': ['conflict', [swap(9, '3'), swap(9, '2'), swap(8, '35', 'now', swap(9, '35')), swap(8, '35', 'was', swap(9, '34', 'was')), swap(9, '3', 'now', put('at', '9999', put('to', '1', FULL)))]],
-    '6. 記録の番号': ['out-of-range', [put('at', '9999'), put('to', '9999'), put('to', '9'), put('to', '3', FULL), put('at', '9007199254740992')]],
+    '5. 返す月が、借りる月より後でない': ['conflict', [swap(9, '3'), swap(9, '2'), swap(8, '35', 'now', swap(9, '35')), swap(8, '35', 'was', swap(9, '34', 'was')), swap(9, '3', 'now', put('at', '9999', put('to', '1', FULL))), put('now', '200.100.0.80.2.0.0.4.100.12.12', SECOND)]],
+    '6. 記録の番号': ['out-of-range', [put('at', '9999'), put('to', '9999'), put('to', '9'), put('to', '3', FULL), put('at', '9007199254740992'), put('at', '175', SECOND)]],
   };
   it.each(Object.entries(BAD))('%s', (_, [expected, texts]) => {
     for (const text of texts) expect([text.slice(0, 200), problem(text)]).toEqual([text.slice(0, 200), expected]);
   });
 
   it('最後の記録までは開ける。その次は、無い。「前」の記録の数とは関係が無い', () => {
-    for (const now of [FLAT, GROWING, company({ loan: { amount: MAN, borrowMonth: 1, repayMonth: 2 } })]) {
+    for (const now of [FLAT, GROWING, company({ loan: { amount: MAN, borrowMonth: 1, repayMonth: 2 } }), LONG]) {
       const last = createRun(now).records.length - 1;
       const write = (position: number, reached: number): string => put('at', String(position), put('to', String(reached), encodeShare({ session: openSession(now, FLAT), isComparing: true, view: FIRST_VIEW, unit: 'transaction' })));
       expect([problem(put('at', String(last), without('to', write(0, 1)))), problem(write(0, last)), problem(write(last - 1, last)), problem(write(0, last + 1)), problem(put('at', String(last + 1), without('to', write(0, 1))))]).toEqual(['ok', 'ok', 'ok', 'out-of-range', 'out-of-range']);
@@ -184,7 +217,7 @@ describe('検査（SHR-02）', () => {
   });
 
   it('2,000 文字までは、中身で決まる', () => {
-    const long = (length: number): string => `v=2&x=${'1'.repeat(length - 6)}`;
+    const long = (length: number): string => `v=3&x=${'1'.repeat(length - 6)}`;
     expect([long(2000).length, problem(long(2000)), problem(long(2001))]).toEqual([2000, 'newer', 'unreadable']);
   });
 

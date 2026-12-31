@@ -106,7 +106,7 @@ describe('場面ごとの文（UI-03・04、設計書 5.10）', () => {
     ]);
   });
 });
-/** 総当たりに使う会社。範囲の端の組、7 つの実験、端でない組、開発が 2 か月以上の会社 */
+/** 総当たりに使う会社。範囲の端の組、実験、端でない組、開発が 2 か月以上の会社 */
 const COMPANIES: readonly Conditions[] = [...ENDS, ...LONGS, ...EXPERIMENTS.map(({ conditions }) => conditions), company({ growth: 17 * MAN, costRate: 83, advanceRate: 20, receiptLag: 1, paymentLag: 1, loan: LOAN })];
 
 describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-07、EXP-01）', () => {

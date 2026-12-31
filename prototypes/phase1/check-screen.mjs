@@ -210,7 +210,7 @@ for (const [index, scene] of NOTICES.entries()) {
     await page.size(width, height); total += 1; for (const what of (await page.run(probe({ ...scene, base: bases.get(width) }, look))).out) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${scene.name} ${look.join('・')}`]); } }
   await page.run(`(async () => { const { T, button, press, wait } = tools; press(button(T.share.close), '閉じる'); await wait(0); if (document.querySelector('.notice') || document.activeElement?.getAttribute('aria-label') !== T.share.copy) throw new Error('閉じた後が違う'); })()`);
 }
-// 眺める（設計書 5.11）。時計を預かって、7 つの実験の、始まりと、いちばん長くとどまる所まで進める
+// 眺める（設計書 5.11）。時計を預かって、9 つの実験の、始まりと、いちばん長くとどまる所まで進める
 const GAZE = `(async () => { const { T, drawn, all, one } = tools, out = [], add = (what) => out.push('眺める: ' + what), box = (e) => e.getBoundingClientRect(), hit = (a, b, m) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
   await drawn(); const d = one('dialog'), r = box(d), svg = one('dialog svg[width]'), stage = svg && box(svg); if (r.left !== 0 || r.top !== 0 || r.width !== innerWidth || r.height !== innerHeight) add('窓いっぱいでない'); if (!svg) { add('図が無い'); return out; }
   for (const e of [d, one('.gaze')]) if (e.scrollWidth > e.clientWidth || (${percent === 100} && e.scrollHeight > e.clientHeight)) add('はみ出す ' + (e.scrollWidth - e.clientWidth) + '・' + (e.scrollHeight - e.clientHeight)); if (stage.height < 110) add('図が小さすぎる ' + Math.round(stage.height));
@@ -221,12 +221,12 @@ const GAZE = `(async () => { const { T, drawn, all, one } = tools, out = [], add
 if (part === parts - 1) {
   await page.size(1440, 900); await page.run(`(async () => { const { T, wait, button, press } = tools, real = setInterval; window.setInterval = (f, ms) => { window.beat = f; return real(() => {}, 1e8); }; press(button(T.gaze.open), '眺める'); await wait(0); })()`);
   const seen = []; let before = null;
-  for (let count = 0; count < 120; count += 1) { // 7 つの実験の始まりと終わり
+  for (let count = 0; count < 140; count += 1) { // 9 つの実験の始まりと終わり
     const now = await page.run(`(() => { const say = (n) => document.querySelector('dialog [data-part=' + n + ']').textContent; return [say('gaze-name'), say('gaze-at')]; })()`);
     if (before === null || now[0] !== before[0] || (now.join() === before.join() && seen.at(-1) !== now.join())) { if (seen.includes(now.join())) break; seen.push(now.join()); for (const [width, height] of SIZES) { await page.size(width, height); total += 1; for (const what of await page.run(GAZE)) found.set(what, [...(found.get(what) ?? []), `${width}×${height} ${now.join('・')}`]); } }
     before = now; await page.run(`(async () => { beat(); await tools.wait(0); })()`);
   }
-  if (seen.length !== 14) found.set('眺める: 場面の数が違う', [seen.join(' | ')]);
+  if (seen.length !== 18) found.set('眺める: 場面の数が違う', [seen.join(' | ')]);
 }
 // 窓の幅が小数になるとき（設計書 5.5）。画面の倍率を 1.12 にして窓を 767 にすると、幅は 767.87 になり、狭い並びと広い並びの境（768）のすぐ手前に来る。決めた寸法を渡す `size` では、整数の幅しか作れない
 const edge = { 100: { window: 767, at: 768 }, 200: { window: 1535, at: 1536 } }[percent];
@@ -245,7 +245,7 @@ if (part === parts - 1 && !process.env.ONLY && edge) {
 if (process.env.SIZES_TOO) for (const [size, measured] of sizes) console.log(size, JSON.stringify(measured));
 for (const [what, where] of found) console.log(`${what}: ${where.length} 例 ${where.slice(0, 4).join(' | ')}`);
 // 見るはずの数。途中で抜けたら、合格にしない
-const mine = [...SCENES, ...NOTICES].filter((_, index) => index % parts === part).reduce((sum, { looks }) => sum + looks.length, 0), wanted = (mine + (part === parts - 1 ? 14 : 0)) * SIZES.length + (part === parts - 1 && !process.env.ONLY && edge ? LOOKS.length + COMPARED.length : 0);
+const mine = [...SCENES, ...NOTICES].filter((_, index) => index % parts === part).reduce((sum, { looks }) => sum + looks.length, 0), wanted = (mine + (part === parts - 1 ? 18 : 0)) * SIZES.length + (part === parts - 1 && !process.env.ONLY && edge ? LOOKS.length + COMPARED.length : 0);
 const count = [...found.values()].flat().length, away = [...page.sites].filter((each) => each !== new URL(url).origin);
 console.log(`${total} 通り（あるはず ${wanted}）、見つかったもの ${count}`, page.errors.length ? page.errors : '', `◇ ${seenSplits[0]} 個（うち、利益の中心が現金に当たる ${seenSplits[1]}）`, '通信した先', [...page.sites].join(' ')); await page.close();
 process.exitCode = total === wanted && total > 0 && count + page.errors.length + away.length === 0 ? 0 : 1;

@@ -172,8 +172,9 @@ describe('再生（UI-10、設計書 5.4）', () => {
 });
 
 describe('条件と実験（DEF-01、EXP-01、AD-18・19）', () => {
-  it('7 つの実験を選べる。値を変えると「自分で決めた条件」になり、戻すと実験の名前に戻る', () => {
+  it('9 つの実験を選べる。値を変えると「自分で決めた条件」になり、戻すと実験の名前に戻る', () => {
     show();
+    expect([...document.querySelectorAll('select option')].map(({ textContent }) => textContent)).toEqual(['横ばいの会社', '伸びる会社', '伸びの上限', '入金を早める', '前金をもらう', '支払いを遅らせる', '借りてつなぐ', '開発が長い会社', '長い開発で前金をもらう']);
     for (const { id } of EXPERIMENTS) {
       openExperiment(id);
       expect(experiment()).toBe(ja.experiments[id]);
@@ -198,6 +199,25 @@ describe('条件と実験（DEF-01、EXP-01、AD-18・19）', () => {
     choose('支払い', '翌月末');
     slide('伸び（月）', 300_000);
     expect(where()).toBe('始まり');
+  });
+
+  it('「開発」のつまみは、前金の次にあり、1〜6 か月を 1 か月ずつ選ぶ。変えると始まりに戻り、続けて元の値に戻すと、元の所に戻る（DEF-01、設計書 6.8）', () => {
+    show();
+    openExperiment('flat-1');
+    const { min, max, step } = slider('開発');
+    expect([min, max, step, spoken('開発')]).toEqual(['1', '6', '1', '1 か月']);
+    expect([...document.querySelectorAll('.conditions input')].map((each) => each.getAttribute('aria-label'))).toEqual(['伸び（月）', '初めの元手', '原価の割合', '前金', '開発']);
+    press(STEP, 3);
+    slide('開発', 4);
+    expect([experiment(), where(), spoken('開発'), slider('開発').closest('label')!.textContent]).toEqual(['開発が長い会社', '始まり', '4 か月', '開発4 か月']);
+    expect(part('outcome')).toContain('5 か月目の原価の支払いで 80 足りない');
+    slide('開発', 1);
+    expect([experiment(), where()]).toEqual(['横ばいの会社', '1 か月目・原価の支払い']);
+    slide('開発', 4);
+    slide('前金', 30);
+    expect([experiment(), part('outcome')!.includes('36 か月、足りる')]).toEqual(['長い開発で前金をもらう', true]);
+    slide('開発', 6);
+    expect([experiment(), spoken('開発')]).toEqual(['自分で決めた条件', '6 か月']);
   });
 
   it('入金は 3 つ、支払いは 2 つから選ぶ。支払いを待ってもらうと、取引先への影響を書く', () => {
@@ -238,11 +258,11 @@ describe('つまみの作り直し（AD-21、設計書 5.14）', () => {
     choose('借入', 'あり');
     const all = (): readonly Element[] => [...document.querySelectorAll('input[type="range"]')];
     const before = all();
-    expect(before).toHaveLength(8); // 履歴、伸び、元手、原価の割合、前金と、借入の 3 つ
+    expect(before).toHaveLength(9); // 履歴、伸び、元手、原価の割合、前金、開発と、借入の 3 つ
     slide('伸び（月）', 310_000);
     expect(all()).toEqual(before);
     openExperiment('loan-1');
-    expect([all().length, before.filter((each) => each.isConnected)]).toEqual([8, []]);
+    expect([all().length, before.filter((each) => each.isConnected)]).toEqual([9, []]);
   });
 
   it('フォーカスは、同じつまみに戻す。借入のつまみが消えていれば「無し」へ。ほかの所にあれば、動かさない', () => {

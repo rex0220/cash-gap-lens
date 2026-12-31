@@ -23,14 +23,14 @@ export const helpEn: HelpTexts = {
       ['Move the [Growth / month] slider down to 20, where the ▼ is.', 'The ▼ marks the limit on growth. The company goes back to its start, and now it has enough cash for 36 months. Its lowest month-end cash is exactly 0, in months 5 and 6. With growth of 21, it runs short in month 5.'],
       ['In the Experiment menu next to the title, choose [Getting paid sooner], and move the [Growth / month] slider up to 50. Then, in the same menu, choose [Borrowing].', 'When customers pay 1 month sooner, the company does not run short even with growth of 50. For the company that borrows 100, the limit on growth goes up from 20 to 30.'],
       ['In the Experiment menu next to the title, choose [Paying later].', 'When the company pays its costs 1 month later, it has enough cash. But the part of the gap that the suppliers wait for has only moved to them. They get their money 1 month later. This is not a recommendation.'],
-      ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 7 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
+      ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 9 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
     ],
     notes: [
       'Nothing stops while this guide is open. Close it, try something, and open it again to read on from where you were.',
-      'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Pay costs in] and [Loan].',
+      'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Project], [Pay costs in] and [Loan].',
     ],
     experiments: {
-      heading: 'What to look for in the 7 experiments',
+      heading: 'What to look for in the 9 experiments',
       rows: [
         ['[Flat sales]', 'Sales are 100 every month.', 'Look for: cash falls to 40 at the end of month 2, but money starts to come in from month 3, and cash grows after that. The gap at the end of each month stays at 200 from month 2, and does not widen.'],
         ['[Growing sales]', 'Sales grow by 30 every month.', 'Look for: in month 3, the company is 12 short for a payment of 128. Its total profit is 78 at that point, and 290 of its sales have not been paid for yet.'],
@@ -39,8 +39,10 @@ export const helpEn: HelpTexts = {
         ['[Taking a deposit]', 'Sales grow by 30 every month, and customers pay 30% in the month they order.', 'Look for: the gap is smaller by the amount received early. The lowest month-end cash is 71, in month 4.'],
         ['[Paying later]', 'Sales grow by 30 every month, and the company pays its costs 1 month later, at the end of the next month.', 'Look for: the lowest month-end cash is 116, in month 3. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation.'],
         ['[Borrowing]', 'Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12.', 'Look for: 6 of cash is left after the repayment. If it repays 1 month sooner, in month 11, it is 20 short.'],
+        ['[Long projects]', 'Orders stay at 100 a month, and each takes 4 months from the order to the delivery.', 'Look for: month-end cash is higher than for [Flat sales] up to month 3, but it is the other way round in month 4. No money comes in until month 6, so in month 5 the company is 80 short for a payment of 80. Its total profit is 40 at that point.'],
+        ['[Long projects with a deposit]', 'Each order takes the same 4 months, and customers pay 30% in the month they order.', 'Look for: a deposit is money received early from customers who are still waiting for the delivery. The gap is smaller by that amount, and now there is enough cash. The lowest month-end cash is 70, in month 5.'],
       ],
-      note: 'Choosing an experiment goes back to the start of the company. [Growing sales] opens compared with [Flat sales], and the 4 experiments from [Getting paid sooner] down open compared with [Growing sales].',
+      note: 'Choosing an experiment goes back to the start of the company. [Growing sales] and [Long projects] open compared with [Flat sales]. [Getting paid sooner], [Taking a deposit], [Paying later] and [Borrowing] open compared with [Growing sales]. [Long projects with a deposit] opens compared with [Long projects].',
     },
   },
   screen: [
@@ -102,6 +104,7 @@ export const helpEn: HelpTexts = {
         ['[Starting capital]', 'The cash the company starts with. Choose from 0 to 1,000.'],
         ['[Cost ratio]', 'The part of the sales that is paid to the suppliers. Choose from 50 to 95%.'],
         ['[Deposit]', 'The part of the sales that is received in the month of the order. Choose from 0 to 50%, in steps of 10%.'],
+        ['[Project]', 'How many months it takes from the order to the delivery. Choose from 1 to 6. With 1, the delivery is in the month of the order.'],
         ['[Paid in]', 'When the money for a delivery comes in: [0 mo], [1 mo] or [2 mo] after the end of the month of the delivery.'],
         ['[Pay costs in]', 'When the costs are paid: [0 mo] or [1 mo] after the end of the month of the delivery.'],
         ['[Loan]', 'Choose [Yes] to show the [Loan amount], [Borrow in] and [Repay in] sliders. The loan can be from 1 to 300. The month of repayment is always later than the month of borrowing.'],
@@ -119,7 +122,7 @@ export const helpEn: HelpTexts = {
     },
     {
       heading: 'Just watching',
-      rows: [['[⛶ Watch]', '[The gap] fills the whole page, and the 7 experiments play in turn, 1 month at a time, over and over. Each is a short tour, up to month 12. It uses the [Speed] you had chosen.', '[Back (Esc)] fades out when you do nothing, and comes back when you move the mouse or touch the screen. Press it to return to what you left, stopped.']],
+      rows: [['[⛶ Watch]', '[The gap] fills the whole page, and the 9 experiments play in turn, 1 month at a time, over and over. Each is a short tour, up to month 12. It uses the [Speed] you had chosen.', '[Back (Esc)] fades out when you do nothing, and comes back when you move the mouse or touch the screen. Press it to return to what you left, stopped.']],
     },
     {
       heading: 'Showing it to others',

@@ -36,7 +36,7 @@ type Fill = GapFigure['fills']['loan'][number];
 const equityOf = ({ balances }: State): number => balances.capital + profitOf(balances);
 
 describe('塗りの積み方（UI-02、ACC-02）', () => {
-  it('7 つの実験と、範囲の端の組と、開発が 2〜6 か月の会社の、すべての記録で、積み終わった高さが現金、塗りの高さが残高、底が「現金 − 買掛金 − 前受金 − 借入金」になる', () => {
+  it('実験と、範囲の端の組と、開発が 2〜6 か月の会社の、すべての記録で、積み終わった高さが現金、塗りの高さが残高、底が「現金 − 買掛金 − 前受金 − 借入金」になる', () => {
     for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS, LONG, LONG_ADVANCE, ...LONGS]) {
       const { records } = createRun(conditions);
       const figure = draw(at(conditions, records.length - 1), { span: 36 });
@@ -100,7 +100,7 @@ describe('塗りの積み方（UI-02、ACC-02）', () => {
   });
 
   it('開発が 1 か月の会社では、作りかけの塗りに、高さが無い（UI-14）', () => {
-    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions), ...ENDS.filter((_, index) => index % 7 === 0)]) expect(draw(at(conditions, createRun(conditions).records.length - 1), { span: 36 }).fills.workInProgress.every(({ upper, lower }) => upper === lower)).toBe(true);
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions).filter(({ developmentMonths }) => developmentMonths === 1), ...ENDS.filter((_, index) => index % 7 === 0)]) expect(draw(at(conditions, createRun(conditions).records.length - 1), { span: 36 }).fills.workInProgress.every(({ upper, lower }) => upper === lower)).toBe(true);
   });
 
   it('「伸びる会社」の 3 か月目は、納品の直後に −112 まで出て、入金の後は −12。0 より下に出るのは、底がマイナスのときだけ', () => {

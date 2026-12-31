@@ -1,10 +1,10 @@
-// 7 つの実験の条件（要件 7.1、設計書 3.8・6.3）。画面に出す順に並べる。金額は円。
+// 実験の条件（要件 7.1、設計書 3.8・6.3）。画面に出す順に並べる。金額は円。
 //
 // 共有 URL に入る予定なので、公開した後は中身を変えない。直すときは `growing-2` のように足す（SHR-01）。
 // 後の版で標準の値を変えても意味が変わらないように、標準と同じ値も全部書く（AD-11）。
 import type { Conditions } from '../engine';
 
-export type ExperimentId = 'flat-1' | 'growing-1' | 'limit-1' | 'early-receipt-1' | 'advance-1' | 'late-payment-1' | 'loan-1';
+export type ExperimentId = 'flat-1' | 'growing-1' | 'limit-1' | 'early-receipt-1' | 'advance-1' | 'late-payment-1' | 'loan-1' | 'long-1' | 'long-advance-1';
 
 export interface Experiment {
   readonly id: ExperimentId;
@@ -79,4 +79,20 @@ const FIRST: readonly FirstExperiment[] = [
 /** 開発は 1 か月。足す場所は `Conditions` の型と同じにする。どの実験かは、項目の並ぶ順まで含めて比べるため（AD-19） */
 const withDevelopment = ({ conditions: { loan, ...rest }, ...experiment }: FirstExperiment): Experiment => ({ ...experiment, conditions: { ...rest, developmentMonths: 1, loan } });
 
-export const EXPERIMENTS: readonly Experiment[] = Object.freeze(FIRST.map(withDevelopment).map(fixed));
+/** v1.1.0 で足した 2 つ。項目の並ぶ順も、型と同じにする */
+const LONG: readonly Experiment[] = [
+  // 開発が長い会社
+  {
+    id: 'long-1',
+    before: 'flat-1',
+    conditions: { capital: 2_000_000, firstSales: 1_000_000, growth: 0, costRate: 80, receiptLag: 2, paymentLag: 0, advanceRate: 0, developmentMonths: 4, loan: null },
+  },
+  // 長い開発で前金をもらう。どの会社でももらえる、とは書かない（EXP-06）
+  {
+    id: 'long-advance-1',
+    before: 'long-1',
+    conditions: { capital: 2_000_000, firstSales: 1_000_000, growth: 0, costRate: 80, receiptLag: 2, paymentLag: 0, advanceRate: 30, developmentMonths: 4, loan: null },
+  },
+];
+
+export const EXPERIMENTS: readonly Experiment[] = Object.freeze([...FIRST.map(withDevelopment), ...LONG].map(fixed));

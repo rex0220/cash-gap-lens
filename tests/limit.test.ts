@@ -115,7 +115,7 @@ describe('別に書いた計算で、伸びを 1 つずつ動かした結果と�
 
   it('3 種類の答えが、どれも出ている', () => {
     const count = (kind: GrowthLimit['kind']): number => found.filter(({ limit }) => limit.kind === kind).length;
-    expect(found).toHaveLength(727);
+    expect(found).toHaveLength(720 + EXPERIMENTS.length);
     expect(Math.min(count('limit'), count('short-at-zero'), count('none-in-range'))).toBeGreaterThan(30);
   });
 

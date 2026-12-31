@@ -34,7 +34,7 @@ export function Header({ text, language, onLanguage, experiment, onExperiment, c
               {text.experiments[id]}
             </option>
           ))}
-          {/* 選べるのは 7 つの実験だけ。条件を変えたときに、いまの状態として出す */}
+          {/* 選べるのは実験だけ。条件を変えたときに、いまの状態として出す */}
           {experiment === null ? <option value={CUSTOM}>{text.custom}</option> : null}
         </select>
       </label>

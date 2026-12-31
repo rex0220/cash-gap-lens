@@ -17,15 +17,15 @@ Cash Gap Lens is a browser teaching tool about the money of a company. You step 
 - **See the limit on growth.** The screen always shows how much sales can grow every month, under the current conditions, without running short of cash.
 - **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders makes the gap larger. Costs that the company has not paid yet make it smaller.
 - **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
-- **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the seven experiments play in turn.
+- **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the nine experiments play in turn.
 - **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.
 - **Read the guide.** The `?` at the top right opens a guide with first steps, the parts of the screen, the terms, and what is calculated. Nothing stops while it is open.
 
 You can switch the screen between English and Japanese.
 
-## Seven experiments
+## Nine experiments
 
-Every company here makes a profit every month. The standard company starts with 200 of capital in cash. Its sales are 100 in the first month, and its costs are 80% of sales. Customers pay at the end of the second month after the delivery, and the company pays its costs at the end of the same month. Amounts are in units of ¥10,000.
+Every company here makes a profit on every order. The standard company starts with 200 of capital in cash. Its sales are 100 in the first month, and its costs are 80% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery, and the company pays its costs at the end of the same month. Amounts are in units of ¥10,000.
 
 | Experiment | What to look for |
 |---|---|
@@ -36,6 +36,8 @@ Every company here makes a profit every month. The standard company starts with 
 | Taking a deposit | Sales grow by 30 every month, but there is enough cash when customers pay 30% in advance. The lowest month-end cash is 71 |
 | Paying later | Sales grow by 30 every month, but there is enough cash when the company pays its costs at the end of the next month. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation |
 | Borrowing | Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12, which leaves 6 of cash. If it repays in month 11, it is 20 short |
+| Long projects | Orders stay at 100 a month, and each takes 4 months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month 5, the company is 80 short for a payment of 80.** Its total profit is 40 at that point, and 120 of its costs belong to orders that are still in progress |
+| Long projects with a deposit | Each order takes the same 4 months, but there is enough cash when customers pay 30% with the order. The lowest month-end cash is 70 |
 
 ![The screen of “Getting paid sooner”, at the end of month 6, compared with “Growing sales”. In the figure of the gap on the left, the dashed lines of “before” stop at a circled ✕ in month 3, while the cash line of “after” goes on at 160. In the table on the right, the lowest cash is “12 short” for “before” and 116 for “after”](docs/images/compare-en.png)
 
@@ -65,7 +67,7 @@ npm test
 npm run build
 ```
 
-The calculation in `src/engine/` is TypeScript that uses neither the DOM nor any outside library, so it also runs in Node.js. Amounts are whole numbers of yen, and are turned into units of ¥10,000 only where they are shown. The conditions of the seven experiments are in [`src/samples/`](src/samples/).
+The calculation in `src/engine/` is TypeScript that uses neither the DOM nor any outside library, so it also runs in Node.js. Amounts are whole numbers of yen, and are turned into units of ¥10,000 only where they are shown. The conditions of the nine experiments are in [`src/samples/`](src/samples/).
 
 ```ts
 import { growthLimit, openSession, parseConditions, STANDARD, statementsAt, step, toFirstShortage } from './src/engine';

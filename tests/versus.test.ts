@@ -348,12 +348,13 @@ describe('「前」の不足と、分かれ目の印（UI-02・05、CMP-04・05�
 });
 
 describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
-  /** 7 つめが終わって、初めに戻るまで */
+  /** 最後の実験が終わって、初めに戻るまで */
   const TURN = Array.from({ length: 200 }, (_, count) => gazeAt(count));
   const total = TURN.findIndex(({ id }, count) => count > 0 && id === 'flat-1' && TURN[count - 1]!.id !== 'flat-1');
 
-  it('7 つの実験が、選ぶ欄と同じ順に進み、初めに戻る。同じ回数なら、いつも同じ場面', () => {
+  it('9 つの実験が、選ぶ欄と同じ順に進み、初めに戻る。同じ回数なら、いつも同じ場面', () => {
     const round = TURN.slice(0, total);
+    expect(new Set(round.map(({ id }) => id)).size).toBe(9); // UI-17
     expect(round.map(({ id }) => id).filter((id, index, all) => id !== all[index - 1])).toEqual(EXPERIMENTS.map(({ id }) => id));
     for (let count = 0; count < total; count += 1) expect(gazeAt(count + total)).toBe(gazeAt(count));
   });
@@ -375,6 +376,8 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
 
   it('1 行の文に書いたことが、計算の結果と合う', () => {
     const { looks } = TEXT.gaze;
+    expect(TEXT.gaze.note).toContain(`${EXPERIMENTS.length} つの実験`);
+    expect(TEXTS.en.gaze.note).toContain(`the ${EXPERIMENTS.length} experiments`);
     const ends = (id: ExperimentId) => {
       const { records } = createRun(conditionsOf(id));
       return Array.from({ length: 12 }, (_, index) => {
@@ -397,6 +400,14 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(conditionsOf('loan-1').loan).toMatchObject({ borrowMonth: 3, repayMonth: 12 });
     expect(loan![11]!.cash).toBe(6 * MAN); // 返した後の底も、この中に入る
     expect(looks['advance-1']).toContain(`代金の ${conditionsOf('advance-1').advanceRate}%`);
+    // 開発が長い 2 つ（EXP-05・06、UI-17）
+    const [long, ahead] = (['long-1', 'long-advance-1'] as const).map(conditionsOf) as [Conditions, Conditions];
+    const { records, firstShortage } = createRun(long);
+    expect(looks['long-1']).toContain(`納品まで ${long.developmentMonths} か月。初めは「前」より現金が多いが、`);
+    expect(ends('long-1').slice(0, 4).map(({ cash }, i) => cash > flat[i]!.cash)).toEqual([true, true, true, false]);
+    expect(looks['long-1']).toContain('代金が入る前に足りなくなる');
+    expect(records.findIndex(({ kind }) => kind === 'receive')).toBeGreaterThan(firstShortage!);
+    expect(looks['long-advance-1']).toContain(`同じ ${ahead.developmentMonths} か月の開発で、注文のときに代金の ${ahead.advanceRate}% を受け取る。まだ納品していない相手から、先に受け取ったお金`);
     expect(Object.values(looks).some((look) => /倒産|おすすめ|べき/.test(look))).toBe(false); // BIZ-07、GEN-04
     // 英語の文も、同じことを書く（UI-06）
     const english = TEXTS.en.gaze.looks;
@@ -405,6 +416,9 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(english['early-receipt-1']).toContain('The gap is smaller, and cash does not run short');
     expect(english['loan-1']).toContain('from month 3 to month 12');
     expect(english['advance-1']).toContain(`${conditionsOf('advance-1').advanceRate}% is paid with the order`);
+    expect(english['long-1']).toContain(`takes ${long.developmentMonths} months to deliver. Cash is higher than “before” at first, but`);
+    expect(english['long-1']).toContain('cash runs short before the money comes in');
+    expect(english['long-advance-1']).toContain(`The same ${ahead.developmentMonths} months, but ${ahead.advanceRate}% is paid with the order. This is money received early from customers who are still waiting for the delivery`);
   });
 
   it('実験の始まりの状態と同じものを使う（EXP-02）', () => {

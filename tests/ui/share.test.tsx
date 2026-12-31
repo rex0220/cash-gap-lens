@@ -9,7 +9,7 @@ import { company, MAN } from '../helpers';
 import { naive } from '../naive';
 import { button, choose, chosen, clock, comparing, equation, experiment, focus, goTo, hasButton, hasSlider, isOff, moveTo, openExperiment, part, pass, press, region, show, showAt, slide, slider, spoken, where } from './page';
 
-// 共有 URL の画面（SHR-01〜03、設計書 5.12・5.14）。クリップボードは、ここで作ったものに替える。本物のブラウザーの動きは、Chrome で見る。
+// 共有 URL の画面（SHR-01〜04、設計書 5.12・5.14・6.10）。クリップボードは、ここで作ったものに替える。本物のブラウザーの動きは、Chrome で見る。
 
 const COPY = 'URL をコピー';
 const RUN = '▶ Run';
@@ -68,7 +68,7 @@ const status = (): string => within(screen.getByRole('banner')).getByRole('statu
 const address = (name = T.address): HTMLInputElement | null => screen.queryByRole<HTMLInputElement>('textbox', { name });
 const isGazing = (): boolean => screen.queryByRole('dialog') !== null;
 const isPressed = (element: HTMLElement): boolean => element.getAttribute('aria-pressed') === 'true';
-const KNOBS = ['初めの元手', '伸び（月）', '原価の割合', '前金', '借りる額', '借りる月', '返す月'] as const;
+const KNOBS = ['初めの元手', '伸び（月）', '原価の割合', '前金', '開発', '借りる額', '借りる月', '返す月'] as const;
 /** 画面に出ている、URL に入るもの */
 const seen = () => ({
   experiment: experiment(),
@@ -104,8 +104,30 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
 
   it('自分で決めた条件と、借入のある「前」。取引の流れ', () => {
     showAt('v=1&now=350.100.12.77.1.1.20&was=200.100.0.80.2.0.0.150.4.20&cmp=1&at=6&fig=flow&tab=versus');
-    expect(seen()).toMatchObject({ experiment: '自分で決めた条件', knobs: ['350 万円', '12 万円', '77%', '20%', null, null, null], lags: ['翌月末', '翌月末', '無し'], figure: '取引の流れ', tab: '比べる' });
+    expect(seen()).toMatchObject({ experiment: '自分で決めた条件', knobs: ['350 万円', '12 万円', '77%', '20%', '1 か月', null, null, null], lags: ['翌月末', '翌月末', '無し'], figure: '取引の流れ', tab: '比べる' });
     expect(part('differences')).toBe('「前」と違う条件は、伸び（月） 0 → 12、初めの元手 200 → 350、原価の割合 80% → 77%、前金 0% → 20%、入金 翌々月末 → 翌月末、支払い 当月末 → 翌月末、借入 150（4 か月目に借り、20 か月目に返す） → 無し。違いが 2 つ以上あるので、どちらの条件のせいかは、この比べだけでは決められない。');
+  });
+
+  it('版 2: 開発が長い会社を、同じ所で開く。Reset は、その条件の始まりに戻す（SHR-04）', () => {
+    showAt('v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17&tab=versus');
+    expect(seen()).toMatchObject({ experiment: '開発が長い会社', where: '5 か月目・原価の支払いで不足', isComparing: true, knobs: ['200 万円', '0 万円', '80%', '0%', '4 か月', null, null, null], tab: '比べる', equation: { 現金: '0', 作りかけ: '120' } });
+    expect([part('differences'), part('crossing'), alert()]).toEqual([expect.stringContaining('「前」と違う条件は、開発 1 か月 → 4 か月。'), '月末の現金は、初めは「後」が多く、4 か月目に逆になる（前 80、後 0）。', null]);
+    press('Reset');
+    expect(seen()).toMatchObject({ experiment: '開発が長い会社', where: '始まり', isComparing: true });
+  });
+
+  it('版 2 のコピー: どちらかの開発が 2 か月以上なら版 2、どちらも 1 か月に戻せば版 1（SHR-04、P36）', async () => {
+    const text = 'v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17';
+    showAt(text);
+    await copy();
+    expect(last()).toBe(text);
+    slide('開発', 1);
+    await copy();
+    expect(last()).toBe('v=1&now=200.100.0.80.2.0.0&was=200.100.0.80.2.0.0&cmp=1&at=0');
+    openExperiment('long-advance-1');
+    slide('開発', 1);
+    await copy();
+    expect(last()).toBe('v=2&now=200.100.0.80.2.0.30.1&was=200.100.0.80.2.0.0.4&cmp=1&at=0'); // 「前」だけが長い
   });
 
   /** 月末の記録の番号。受注・納品・（3 か月目から）入金・支払いで、不足のたびに 2 件増える。前金と借入が無く、入金が翌々月末の会社だけ */
@@ -208,7 +230,7 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
     choose(FIGURE, '取引の流れ');
     press(RUN);
     pass(1000);
-    const BAD = [['v=2', 'newer'], ['v=1&now=200.100.0.80.2.0.0&at=999', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0.1.5.5&at=0', 'conflict'], ['v=1&now=x', 'unreadable'], ['%', 'unreadable']] as const;
+    const BAD = [['v=3', 'newer'], ['v=2&now=200.100.0.80.2.0.0.1&at=0', 'unreadable'], ['v=2&now=200.100.0.80.2.0.0.7&at=0', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0&at=999', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0.1.5.5&at=0', 'conflict'], ['v=1&now=x', 'unreadable'], ['%', 'unreadable']] as const;
     for (const [text, problem] of BAD) {
       goTo(text);
       expect([alert(), experiment(), chosen(FIGURE), hasButton(PAUSE), where()]).toEqual([`${T.problems[problem]}${T.same}`, '横ばいの会社', '取引の流れ', true, '1 か月目・納品']);

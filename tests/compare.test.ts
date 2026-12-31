@@ -66,7 +66,7 @@ const pairsOf = (pool: readonly Conditions[], fields: readonly (keyof Conditions
 const PAIRS = [...pairsOf(POOL, FIELDS, 240), ...pairsOf(LONG_POOL, ['developmentMonths', ...FIELDS], 240)];
 
 describe('取引の場所（AD-15、CMP-03）', () => {
-  it('範囲の端の組と 7 つの実験で、開発が何か月でも、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
+  it('範囲の端の組と実験で、開発が何か月でも、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
     for (const conditions of [...POOL, ...LONG_POOL]) {
       const run = createRun(conditions);
       const places = placesOf(run);
@@ -151,10 +151,11 @@ describe('分かれ目（CMP-04、TST-04）', () => {
 
   it('開発が長い会社と、長い開発で前金をもらう会社（EXP-04）。前より開発が長くても、同じ決まりで分かれる', () => {
     const brief = (found: Divergence | null) => found && [found.month, found.kind, found.before / MAN, found.after / MAN, found.who];
-    const [long, advance] = [createRun(company({ developmentMonths: 4 })), createRun(company({ developmentMonths: 4, advanceRate: 30 }))];
+    const [long, advance] = [runOf('long-1'), runOf('long-advance-1')];
     const splits = (run: Run, before: Run) => [divergenceOf(run, before, 'profit'), divergenceOf(run, before, 'cash')].map(brief);
     expect(splits(long, runOf('flat-1'))).toEqual([[1, 'deliver', 20, 0, 'before'], [1, 'pay-cost', 120, 180, 'both']]);
     expect(splits(advance, long)).toEqual([null, [1, 'advance', 200, 230, 'after']]);
+    expect(['long-1', 'long-advance-1'].map((id) => EXPERIMENTS.find((each) => each.id === id)!.before)).toEqual(['flat-1', 'long-1']);
   });
 
   it('別の書き方と同じ。前と後を入れ替えても、同じ取引で分かれ、金額と、どちらにあるかが入れ替わる', () => {

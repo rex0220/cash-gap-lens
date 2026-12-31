@@ -14,12 +14,14 @@ const back = (): HTMLElement => within(dialog()).getByRole('button', { name: '�
 const isGone = (): boolean => screen.queryByRole('dialog') === null;
 const isFaded = (): boolean => back().classList.contains('opacity-0');
 const scene = (): readonly (string | null)[] => ['gaze-name', 'gaze-at', 'gaze-look'].map(part);
+/** 不足の所に書く字。要件 7.1 の表から直に書く */
+const SHORTS: Readonly<Record<string, string>> = { 'growing-1': '3 か月目の原価の支払いで 12 足りない', 'long-1': '5 か月目の原価の支払いで 80 足りない' };
 /** 図の読み上げの名前と、その回の計算が合うか */
 const isShowing = (count: number): boolean => {
   const { id, session } = gazeAt(count);
   const { month, shortage } = session.run.records[session.position]!;
   const [name, at, look] = scene();
-  return name === ja.experiments[id] && look === ja.gaze.looks[id] && at === (shortage ? '3 か月目の原価の支払いで 12 足りない' : month === 0 ? '始まり' : `${month} か月目の終わり`);
+  return name === ja.experiments[id] && look === ja.gaze.looks[id] && at === (shortage ? SHORTS[id] : month === 0 ? '始まり' : `${month} か月目の終わり`);
 };
 /** ページが隠れたか、見えたことを伝える */
 const turn = (visibility: DocumentVisibilityState): void => {
@@ -28,19 +30,19 @@ const turn = (visibility: DocumentVisibilityState): void => {
 };
 
 describe('眺める（UI-07・11）', () => {
-  it('窓いっぱいのダイアログで開き、実験の名前・月・見る所を書いて、1 か月ずつ進む。7 つの後は、初めに戻る', () => {
+  it('窓いっぱいのダイアログで開き、実験の名前・月・見る所を書いて、1 か月ずつ進む。9 つの後は、初めに戻る（UI-17）', () => {
     show();
     expect(button(OPEN).getAttribute('aria-haspopup')).toBe('dialog');
     press(OPEN);
     expect([dialog().open, document.activeElement === dialog(), scene(), dialog().textContent.includes('12 か月目までの紹介')]).toEqual([true, true, ['横ばいの会社', '始まり', ja.gaze.looks['flat-1']], true]);
     const names: string[] = [];
     let count = 0;
-    for (; count < 120; count += 1) {
+    for (; count < 130; count += 1) {
       expect(isShowing(count), String(count)).toBe(true);
       if (names.at(-1) !== part('gaze-name')) names.push(part('gaze-name')!);
       pass(1000);
     }
-    expect(names.slice(0, 8)).toEqual([...EXPERIMENTS.map(({ id }) => ja.experiments[id]), '横ばいの会社']);
+    expect(names).toEqual([...EXPERIMENTS.map(({ id }) => ja.experiments[id]), '横ばいの会社']);
     fireEvent.click(back());
   });
 
@@ -54,6 +56,20 @@ describe('眺める（UI-07・11）', () => {
     expect([inside('before'), inside('cross'), inside('veil'), inside('ahead') > 0 && dialog().querySelectorAll('[data-part="ahead"] path:not([d=""])').length]).toEqual([1, 1, 0, 0]);
     expect(within(dialog()).getByRole('img').getAttribute('aria-label')).toContain('現金 116 万円');
     expect(dialog().querySelector('[data-part="legend"]')!.textContent).toBe('売掛金借入金前受金買掛金点線は「前」。' + ja.gap.note);
+    fireEvent.click(back());
+  });
+
+  it('開発が長い会社では、作りかけの塗りと見本と、重ねて塗ることの説明も出る（UI-14・17、P39）', () => {
+    show();
+    press(OPEN);
+    while (part('gaze-name') !== '開発が長い会社') pass(1000);
+    pass(5000);
+    expect(part('gaze-at')).toBe('5 か月目の原価の支払いで 80 足りない');
+    expect(dialog().querySelector('[data-part="workInProgress"] path')?.getAttribute('d')).toBeTruthy();
+    expect(dialog().querySelector('[data-part="legend"]')!.textContent).toBe('売掛金作りかけ借入金前受金買掛金点線は「前」。' + ja.gap.note + ja.gap.covered);
+    while (part('gaze-name') !== '長い開発で前金をもらう') pass(1000);
+    pass(12_000);
+    expect([part('gaze-at'), part('gaze-look')]).toEqual(['12 か月目の終わり', ja.gaze.looks['long-advance-1']]);
     fireEvent.click(back());
   });
 

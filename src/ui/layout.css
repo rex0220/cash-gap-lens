@@ -48,7 +48,7 @@
   display: block;
 }
 
-/* 条件。幅 768 ピクセルから 4 つ、1200 ピクセルから 5 つ並べる。借入の 3 本が増えても、広い窓では段の数が変わらない */
+/* 条件。幅 768 ピクセルから 4 つ、1200 ピクセルから 6 つ並べる。借入の 3 本が増えても、段の数が変わらない */
 .conditions {
   display: grid;
   width: 100%;
@@ -385,7 +385,7 @@
     grid-template-rows: auto minmax(5.6rem, 1fr) minmax(6rem, 1.25fr) max-content;
   }
   .conditions {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr)) auto; /* 6 つめは「入金」。3 つのボタンが折れない幅にする */
   }
   .condition.is-wide {
     grid-column: auto;
@@ -486,12 +486,19 @@
   .told-head:lang(en) [data-part='moved'] {
     column-gap: 0.5rem;
   }
-  .condition > :first-child:lang(en) {
-    max-width: 4rem;
-    line-height: 1;
-  }
   .term dt:lang(en) {
     column-gap: 0.1rem;
+  }
+}
+/* 英語の、つまみの名前は、2 行に折って、つまみの長さを残す。選ぶボタンの名前は、折らなくても入る */
+@media (width >= 48rem) and (width <= 89rem) {
+  .condition > :first-child:lang(en) {
+    max-width: none;
+  }
+  label.condition > :first-child:lang(en) {
+    max-width: 4rem;
+    line-height: 1;
+    white-space: normal;
   }
 }
 @media (width >= 48rem) and (width < 75rem) and (height <= 48rem) {
@@ -509,6 +516,12 @@
   /* 英語では、式の欄が高い。その分を、小さい図から取る */
   .screen:lang(en) {
     grid-template-rows: minmax(8rem, 0.8fr) minmax(5.8rem, 1fr) minmax(1.2rem, 0.5fr) max-content;
+  }
+}
+/* 作りかけが増えて、式の欄の 3 段目にも 2 行の名前が入る分を、段の間から取る */
+@media (width >= 48rem) and (width < 57.5rem) and (height <= 48rem) {
+  .has-work.equation:lang(en) {
+    row-gap: 0;
   }
 }
 

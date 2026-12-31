@@ -31,9 +31,9 @@ function scenesOf(id: ExperimentId): readonly GazeScene[] {
   return [...sessions, ...stay].map((session) => ({ id, session, view }));
 }
 
-/** 7 つの実験を続けたもの。初めて使うときに作る */
+/** 実験を続けたもの。初めて使うときに作る */
 let known: readonly GazeScene[] | null = null;
-/** 始めてから `count` 回進んだときの場面。7 つめの後は、初めに戻る */
+/** 始めてから `count` 回進んだときの場面。最後の実験の後は、初めに戻る */
 export function gazeAt(count: number): GazeScene {
   known ??= EXPERIMENTS.flatMap(({ id }) => scenesOf(id));
   return known[count % known.length]!;
