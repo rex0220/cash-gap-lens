@@ -142,7 +142,7 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     cleanup();
     showAt(company({ developmentMonths: 2, paymentLag: 1 }), 5, { figure: 'flow', language: 'en' });
     // 2 か月目の納品の後: 1 か月目の注文は 2 か月ぶん、2 か月目の注文は 1 か月ぶんの原価を、まだ払っていない
-    expect(nameOf(FLOW.en)).toBe('Flow of deals (unit: ¥10,000). Sales not yet paid for: 1, 100 in total. Costs not yet paid: 2, 120 in total. Orders in progress: 1, 40 spent so far');
+    expect(nameOf(FLOW.en)).toBe('Flow of deals (unit: ¥10,000). Sales not yet paid for: 1, 100 in total. Costs not yet paid: 2, 120 in total. Orders in progress: 1, costs so far 40');
   });
 
   it('行を押すと、納品まで進んだ注文は納品の直後へ、まだの注文は受けた所へ移る。名前に、月ごとの原価と、移り先を書く（STP-04）', () => {
@@ -157,7 +157,8 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     press(name);
     // 3 か月目の注文を受けた直後。現金は 200 − 20 − 40、作りかけは、1 か月目の注文に 40、2 か月目の注文に 20
     expect([equation()['現金'], equation()['作りかけ'], rowsIn(FLOW.ja).length, document.activeElement!.getAttribute('aria-label')]).toEqual(['140', '60', 3, name]);
-    // 一度着いた納品へは、戻った後も移れる
+    // 一度着いた納品へは、戻った後も移れる。いまの所では、まだ納品していない。名前も、図の下の説明も、そのとおりに書く（2D-02）
+    expect([rowsIn(FLOW.ja)[0], equation()['売掛金'], note().includes('一度でも納品まで進んだ注文は、納品の直後へ、まだなら、注文を受けた所へ移る')]).toEqual(['1 か月目の注文 100 万円。月ごとの原価は 20、20、20、20 万円。納品の直後へ', '0', true]);
     press(rowsIn(FLOW.ja)[0]!);
     expect([equation()['売掛金'], equation()['利益の累計'], rowsIn(FLOW.ja).length]).toEqual(['100（+100）', '20（+20）', 4]);
   });
@@ -179,12 +180,12 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     const { ja, en } = TEXTS;
     showAt(company({ developmentMonths: 4, advanceRate: 30 }), 17, { figure: 'flow' });
     expect(note()).toBe(ja.flow.long.note + ja.flow.long.advance);
-    for (const said of ['作りかけの間と、代金が入るまで', 'まだ払っていない原価がある間', '白い丸は済んだもの、白抜きはまだのもの', '原価の全部', 'まだ納品していなければ、注文を受けた所へ移る', '注文を受けた所の丸は、前金']) expect(note()).toContain(said);
+    for (const said of ['作りかけの間と、代金が入るまで', 'まだ払っていない原価がある間', '白い丸は済んだもの、白抜きはまだのもの', '原価の全部', '一度でも納品まで進んだ注文は、納品の直後へ、まだなら、注文を受けた所へ移る', '注文を受けた所の丸は、前金']) expect(note()).toContain(said);
     expect(note()).not.toContain('納品の前の丸');
     cleanup();
     showAt(company({ developmentMonths: 4, advanceRate: 30, paymentLag: 1 }), 17, { figure: 'flow', language: 'en' });
     expect(note()).toBe(`${en.gap.moved}${en.flow.long.note} ${en.flow.long.advance}`);
-    for (const said of ['in progress, then until the customer pays', 'while some of the cost is unpaid', 'White dots are done, hollow ones still to come', 'the whole cost', 'if not delivered yet, to where the order came in', 'where the order comes in is the deposit']) expect(note()).toContain(said);
+    for (const said of ['in progress, then until the customer pays', 'while some of the cost is unpaid', 'White dots are done, hollow ones still to come', 'the whole cost', 'just after its delivery if you have reached it before or, if not, to where the order came in', 'where the order comes in is the deposit']) expect(note()).toContain(said);
     cleanup();
     showAt(FLAT, 17, { before: LONG, figure: 'flow' }); // いまの会社が 1 か月なら、これまでの文
     expect(note().endsWith(ja.flow.note)).toBe(true);
@@ -198,6 +199,11 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 348, height: 172 } as DOMRect);
     showAt(company({ developmentMonths: 6 }), 35, { figure: 'flow' });
     expect([rowsIn(FLOW.ja).length, lows()]).toEqual([8, 8]);
+    // このとき、図に額の字は無い。行も押せない機械では、注文ごとの、その月の原価は、解説で読む（P40、2E-01）
+    expect(region(FLOW.ja).querySelectorAll(':is([data-part="cost"], [data-part="amount"], [data-part="work"])').length).toBe(0);
+    cleanup();
+    showAt(company({ developmentMonths: 6 }), 17, { figure: 'flow' });
+    expect(region('解説').textContent).toContain('この月の原価の内訳は、1 か月目の注文が 13.35、2 か月目が 13.33、3 か月目が 13.33、4 か月目が 13.33、5 か月目が 13.33、6 か月目が 13.33。');
     cleanup();
     showAt(FLAT, 17, { figure: 'flow' });
     expect([rowsIn(FLOW.ja).length > 0, lows()]).toEqual([true, 0]);
@@ -214,6 +220,13 @@ describe('取引の流れ（UI-15、設計書 6.8）', () => {
     };
     expect([count(61, 4, 'gap'), count(61, 6, 'gap'), count(118, 4, 'gap'), count(118, 6, 'gap'), count(61, 4, 'flow')]).toEqual([0, 0, 6, 8, 6]);
     expect(count(61, 1, 'gap')).toBe(3); // 1 か月の会社の行は、まだ納品していない 9 か月目のほかは、どれも押せる
+    // 境は、上の 2 ピクセルと、下の月の字の 1 行（字の大きさの 1.35 倍）を除いた高さで決まる。字は、文字を 200% にすると大きくなる（2E-05）
+    const edge = (letter: number, rows: number): number => 2 + letter * 1.35 + rows * 8;
+    const around = (letter: number): readonly number[] => [4, 6].flatMap((months) => [-0.1, 0.1].map((more) => count(edge(letter, months + 2) + more, months, 'gap')));
+    expect(around(10.5)).toEqual([0, 6, 0, 8]);
+    document.documentElement.style.fontSize = '32px';
+    expect(around(10.5 * 1.15)).toEqual([0, 6, 0, 8]);
+    document.documentElement.style.fontSize = '';
     // 月の字も、低い行では間をあけて描く
     const drawn = (height: number, developmentMonths: number): readonly number[] => (count(height, developmentMonths, 'gap'), ['[data-deal]', '[data-part=row-month]'].map((each) => region(FLOW.ja).querySelectorAll(each).length));
     expect([drawn(61, 4), drawn(118, 4), drawn(61, 1)]).toEqual([[6, 3], [6, 6], [4, 4]]);

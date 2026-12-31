@@ -135,8 +135,8 @@ await fresh(); out['開発 6 か月、範囲 36: 原価の割合を、入力 1 �
 await fresh(); out['開発 6 か月、元手 1,000、範囲 36: 原価の割合を、入力 1 回で、7 つずつ飛ばす（51 通りを計算する）'] = await go('growing-1', `set(knob('capital'), 10000000); await wait(); return (${TIMING})(45, () => {}, (i) => set(knob('costRate'), Array.from({ length: 46 }, (_, n) => 50 + n).filter((rate) => rate !== 80)[(i * 7) % 45]));`);
 await fresh(); out['開発 6 か月、比べて、範囲 36、「比べる」の欄を出して: 初めの元手を、入力 1 回で、37 ずつ飛ばす（60 回）'] = await go('growing-1', `[...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); await wait(); return (${TIMING})(60, () => {}, (i) => set(knob('capital'), (300 + ((i * 37) % 701)) * 10000));`);
 await fresh(); out['範囲 36: 開発の月数を、入力 1 回で、1 から 6 へ順に替える'] = await go('growing-1', `await wait(); return (${TIMING})(60, () => {}, (i) => set(knob('developmentMonths'), (i % 6) + 1));`);
-await fresh(); out['開発 6 か月、範囲 36、取引の流れと履歴を出して: 36 か月の終わりからの Step Back'] = await go('growing-1', `await press('取引の流れ'); await press('履歴'); ${toEnd} return [knob('history').max, await ${back}];`);
-await fresh(); out['開発 6 か月、比べて、範囲 36、「比べる」の欄を出して: 36 か月の終わりからの Step Back'] = await go('growing-1', `[...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); await wait(); ${toEnd} return [knob('history').max, await ${back}];`);
+await fresh(); out['開発 6 か月、範囲 36、取引の流れと履歴を出して: 36 か月の終わりからの Step Back'] = await go('growing-1', `await press('取引の流れ'); await press('履歴'); ${toEnd} return [Number(knob('history').max) + 1 + ' 件の記録', await ${back}];`);
+await fresh(); out['開発 6 か月、比べて、範囲 36、「比べる」の欄を出して: 36 か月の終わりからの Step Back'] = await go('growing-1', `[...document.querySelectorAll('.values [role=group] button')].find((b) => b.textContent === '比べる').click(); await wait(); ${toEnd} return [Number(knob('history').max) + 1 + ' 件の記録', await ${back}];`);
 }
 console.log(JSON.stringify(out, null, 1)); console.log('例外', page.errors, '通信した先', [...page.sites]); await page.close();
 // 見た値は、合っているかを、人が設計書の付録の値と比べて読む。終わりの番号は、例外と、ほかのサイトとの通信だけ

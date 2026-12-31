@@ -2,7 +2,7 @@
 // 使い方: 公開する形で配り（serve-site.mjs）、 node prototypes/phase1/check-touch.mjs [何組目] [組の数]
 import { launch } from './chrome.mjs';
 const SITE = process.env.SITE ?? 'http://127.0.0.1:4532/cash-gap-lens/', page = await launch(), q = JSON.stringify; let good = 0, bad = 0;
-const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 21; // 1 つの窓で見る数
+const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 22; // 1 つの窓で見る数
 if (PHONES.length === 0) throw new Error(`見る窓が無い: ${part} 組目（${parts} 組のうち、0 から数えて）`);
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
@@ -38,7 +38,10 @@ try {
     await pressAt(`all('.figure [data-part=row]')[2]`, '3 か月目の行'); same(`${at} まだ納品していない行は、受けた所へ`, await see('return where()'), '3 か月目・受注'); await press('すき間の図');
     // 開発のつまみを、指で右の端へ。6 か月になり、始まりに戻る
     { const from = await see(`const i = knob('developmentMonths'); i.scrollIntoView({ block: 'center' }); const b = i.getBoundingClientRect(), part = (i.value - i.min) / (i.max - i.min); return [b.left + 8 + (b.width - 16) * part, b.top + b.height / 2, b.width]`); await rest(50); await drag(from.slice(0, 2), [from[2] * 0.45, 0]); same(`${at} 開発のつまみを、指で右の端へ`, await see(`return [knob('developmentMonths').getAttribute('aria-valuetext'), where()]`), ['6 か月', '始まり']); }
-    await press('1 件');
+    // 行が低くて、額の字も、押せる行も無い窓（844×390 の開発 6 か月）でも、注文ごとの、その月の原価は、解説を送れば読める（UI-15、P40）
+    for (let i = 0; i < 6; i += 1) await press('Step ▶'); await press('1 件'); await press('◀ Step Back'); await press('◀ Step Back'); await press('取引の流れ');
+    same(`${at} 開発 6 か月の、注文ごとの原価を、解説で読める`, await see(`const p = all('.story [data-part=paragraph]').find((e) => e.textContent.includes('内訳')); p?.scrollIntoView({ block: 'center' }); return [where(), all('.figure [data-deal]').length, all('.figure [data-part=row]').length, p?.textContent, p !== undefined && p.contains(document.elementFromPoint(...middle(p)))]`), ['6 か月目・開発を進める', 6, width === 844 ? 0 : 6, 'この月の原価の内訳は、1 か月目の注文が 13.35、2 か月目が 13.33、3 か月目が 13.33、4 か月目が 13.33、5 か月目が 13.33、6 か月目が 13.33。', true]);
+    await press('すき間の図'); await press('Reset');
     // 図の上で縦に動かすと、ページだけが送られる
     await see(`document.querySelector('.figure [role=img]').scrollIntoView({ block: 'center' })`); await rest(60);
     const [spot, isOn, room, top] = await see(`const at = middle(document.querySelector('.figure [role=img]')); return [at, document.elementFromPoint(...at)?.closest('.figure') !== null, document.documentElement.scrollHeight - innerHeight - scrollY, scrollY]`), stay = await see('return where()');

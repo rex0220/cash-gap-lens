@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Conditions, createRun, divergenceOf, type Kind, type Run } from '../src/engine';
 import { explain } from '../src/explain';
-import { man } from '../src/text';
 import { company, MAN, profitOf } from './helpers';
 import { at, both, check, FLAT, GROWING, LANGUAGES, LOAN, LONGS, told, written } from './stories';
 
@@ -28,16 +27,23 @@ describe('開発が 2 か月以上の会社の、場面ごとの文（UI-16、EX
 
   it('開発を進める。作っている注文の数、かかった原価、払う月。費用にせず、仕掛品にする', () => {
     expect(both(at(LONG, 4, 'work'))).toEqual([
-      ['4 か月目・開発を進めた。利益も現金も動かない', '作っている 4 件の注文に、この月は 80 万円の原価がかかった。払うのは、この月の月末。', 'まだ納品していないので、費用には数えない。仕掛品（作りかけのものに、かけた原価）とする。'],
-      ['Month 4: Work went on. Neither profit nor cash moved', 'This month cost 80 for 4 orders in progress. It goes out at the end of this month.', 'The work is not delivered yet, so this is not counted as an expense. It is kept as work in progress (what was spent on unfinished orders).'],
+      ['4 か月目・開発を進めた。利益も現金も動かない', '作っている 4 件の注文に、この月は 80 万円の原価がかかった。払うのは、この月の月末。', 'まだ納品していないので、費用には数えない。仕掛品（作りかけのものに、かけた原価）とする。', 'この月の原価の内訳は、1 か月目の注文が 20、2 か月目が 20、3 か月目が 20、4 か月目が 20。'],
+      ['Month 4: Work went on. Neither profit nor cash moved', 'This month cost 80 for 4 orders in progress. It goes out at the end of this month.', 'The work is not delivered yet, so this is not counted as an expense. It is kept as work in progress (the cost of unfinished orders).', 'This month’s costs by order: 20 for the order of month 1, 20 for month 2, 20 for month 3, 20 for month 4.'],
     ]);
     expect(both(at(long({ paymentLag: 1 }), 1, 'work')).map((lines) => lines[1])).toEqual(['作っている 1 件の注文に、この月は 20 万円の原価がかかった。払うのは、2 か月目の月末。', 'This month cost 20 for 1 order in progress. It goes out at the end of month 2.']);
+    // 1 件なら、内訳は書かない。割り切れない額は、納品する月の注文だけ多い（BIZ-09、P40）
+    expect(both(at(LONG, 1, 'work')).map((lines) => lines.length)).toEqual([3, 3]);
+    expect(both(at(long({ developmentMonths: 6, growth: 30 * MAN }), 6, 'work')).map((lines) => lines[3])).toEqual(['この月の原価の内訳は、1 か月目の注文が 13.35、2 か月目が 17.33、3 か月目が 21.33、4 か月目が 25.33、5 か月目が 29.33、6 か月目が 33.33。', 'This month’s costs by order: 13.35 for the order of month 1, 17.33 for month 2, 21.33 for month 3, 25.33 for month 4, 29.33 for month 5, 33.33 for month 6.']);
+    // 一度も払っていない会社にも、作りかけの原価はある。英語で、もう払ったと読める言い方をしない（2D-01）
+    const broke = long({ capital: 0 });
+    expect(createRun(broke).records[3]!.state.balances).toMatchObject({ cash: 0, workInProgress: 20 * MAN, payable: 20 * MAN });
+    expect(both(at(broke, 1, 'work'))[1]!.join(' ')).not.toMatch(/spent|paid/);
   });
 
   it('納品。どの月の注文か。原価は、仕掛品として持っていた分。払う月は書かない', () => {
     expect(both(at(LONG, 5, 'deliver'))).toEqual([
       ['5 か月目・2 か月目の注文を納品した。利益だけが増えた', '売上 100 から原価 80 を引いた 20 万円が、利益になった。現金は動いていない。', '代金 100 が入るのは、7 か月目の月末。それまでは、売掛金（まだ入金されていない売上）。', '原価 80 は、これまで仕掛品（作りかけのものに、かけた原価）として持っていた分。納品したので、費用（売上原価）になった。'],
-      ['Month 5: Delivered the month 2 order. Only profit went up', 'Sales of 100 minus costs of 80 added 20 to profit. Cash did not move.', 'The 100 comes in at the end of month 7. Until then, it is accounts receivable (sales not yet paid for).', 'The cost of 80 was kept as work in progress (what was spent on unfinished orders) until now. With the delivery, it became an expense (cost of goods sold).'],
+      ['Month 5: Delivered the month 2 order. Only profit went up', 'Sales of 100 minus costs of 80 added 20 to profit. Cash did not move.', 'The 100 comes in at the end of month 7. Until then, it is accounts receivable (sales not yet paid for).', 'The cost of 80 was kept as work in progress (the cost of unfinished orders) until now. With the delivery, it became an expense (cost of goods sold).'],
     ]);
   });
 
@@ -97,56 +103,19 @@ describe('開発が 2 か月以上の会社の、場面ごとの文（UI-16、EX
   });
 });
 
-describe('開発が 2 か月以上の会社の、どの取引でも（UI-16、EXP-05、BIZ-10、設計書 6.9・6.12）', () => {
-  it('文に書いた月と数が、記録から別に求めたものと同じ。1 か月の会社だけの文は、出ない', () => {
-    const seen = new Set<string>();
+describe('開発が 2 か月以上の会社の、どの取引でも（UI-16、BIZ-07・10、設計書 6.9・6.12）', () => {
+  it('1 か月の会社だけの文は、出ない。「黒字のまま」と「まだ 1 件も納品していない」は、そのとおりの不足だけに書く。文の中の月は story-months.test.ts', () => {
     for (const conditions of LONGS) {
-      const { records, ...rest } = createRun(conditions);
-      const run: Run = { records, ...rest };
-      /** その注文の、その取引の月。36 か月の中で起きなければ `null` */
-      const monthOf = (deal: number, kind: Kind): number | null => records.find((each) => each.deal === deal && each.kind === kind)?.month ?? null;
-      const received = (deal: number): number | null => { const month = deal + conditions.developmentMonths - 1 + conditions.receiptLag; return month > 36 ? null : month; };
-      for (const { month, kind, deal, amount, position, state } of records) {
-        const story = explain(run, position, null);
-        const [ja, en] = [written(story, 'ja'), written(story, 'en')];
+      const run = createRun(conditions);
+      for (const { kind, position, state } of run.records) {
+        const [ja, en] = LANGUAGES.map((language) => written(explain(run, position, null), language)) as [string, string];
         const fail = (): never => { throw new Error(`${JSON.stringify(conditions)} の ${position}\n${ja}\n${en}`); };
         if (/毎月、必ず利益が出る|の売上 \S+ の原価/.test(ja) || /every month makes a profit|the cost of the month/.test(en)) fail();
-        if (ja.includes('黒字のまま') !== (kind === 'shortage' && profitOf(state.balances) > 0)) fail();
-        if (ja.includes('まだ 1 件も納品していない') !== (kind === 'shortage' && !records.slice(0, position).some((each) => each.kind === 'deliver'))) fail();
-        if (kind === 'order') {
-          const delivered = monthOf(month, 'deliver');
-          if (!ja.includes(delivered === null ? '36 か月の中では、納品しない。' : `納品するのは、${delivered} か月目。`)) fail();
-        }
-        if (kind === 'deliver') {
-          if (!ja.startsWith(`${month} か月目・${deal} か月目の注文を納品した。`)) fail();
-          const due = month + conditions.receiptLag;
-          if (monthOf(deal!, 'receive') !== (due > 36 ? null : due) || !ja.includes(`が入るのは、${due === month ? 'この月' : `${due} か月目`}の月末。`)) fail();
-        }
-        if (kind === 'receive') {
-          const delivered = monthOf(deal!, 'deliver')!;
-          if (!ja.includes(`${deal} か月目の注文の代金`) || !ja.includes(`利益が増えないのは、${delivered === month ? 'この月' : `${delivered} か月目`}に納品したときに`)) fail();
-        }
-        if (kind === 'work') {
-          // その月に作っている注文は、受けていて、この月より前には納品していないもの
-          const making = records.filter((each) => each.kind === 'order' && each.month <= month && (monthOf(each.month, 'deliver') ?? 99) >= month);
-          if (!ja.includes(`作っている ${making.length} 件の注文`) || !en.includes(`for ${making.length} order`)) fail();
-        }
-        if (kind === 'pay-cost') {
-          const cost = month - conditions.paymentLag;
-          const from = records.find((each) => each.kind === 'work' && each.month === cost)!;
-          if (from.amount !== amount || !ja.includes(`${cost === month ? 'この月' : `${cost} か月目`}に出た原価 ${man(amount)} 万円を払った。`)) fail();
-          const making = records.filter((each) => each.kind === 'order' && each.month <= cost && (monthOf(each.month, 'deliver') ?? 99) >= cost).map((each) => each.month);
-          const open = making.filter((each) => (monthOf(each, 'deliver') ?? 99) > month).length;
-          const newest = making.at(-1)!;
-          const money = received(newest);
-          if (money !== monthOf(newest, 'receive')) fail();
-          const [paid, count] = [money === null ? 'は、36 か月の中では、入らない。' : money <= month ? 'は、もう入っている。' : `が入るのは、${money} か月目の月末。払うほうが、${money - month} か月早い。`, open === 0 ? 'もう納品している。' : open === making.length ? 'まだ納品していない。' : `そのうち ${open} 件は、まだ納品していない。`];
-          if (newest !== cost || !ja.includes(`${making.length} 件の注文の分で、`) || !ja.includes(count) || !ja.includes(`${newest} か月目の注文の代金${conditions.advanceRate > 0 ? 'の残り' : ''}${paid}`)) fail();
-          seen.add(money === null ? 'beyond' : money <= month ? 'in' : 'later').add(open === 0 ? 'done' : open === making.length ? 'open' : 'some');
-        }
+        const [isProfitable, isEarly] = [kind === 'shortage' && profitOf(state.balances) > 0, kind === 'shortage' && !run.records.slice(0, position).some((each) => each.kind === 'deliver')];
+        if (ja.includes('黒字のまま') !== isProfitable || en.includes('still profitable') !== isProfitable) fail();
+        if (ja.includes('まだ 1 件も納品していない') !== isEarly || en.includes('Not even 1 order has been delivered yet') !== isEarly) fail();
       }
     }
-    expect([...seen].sort()).toEqual(['beyond', 'done', 'in', 'later', 'open', 'some']);
   });
 });
 
@@ -172,7 +141,7 @@ describe('入れ替わりの段落と、分けて払うことの 1 文（EXP-05�
     const [advance] = turnsOf(company({ developmentMonths: 4, advanceRate: 30 }), company({ advanceRate: 30 }));
     expect(advance!.slice(2)).toEqual([expect.stringMatching(/納品が遅い分、代金の残りが入るのも遅い。$/), expect.stringMatching(/so the rest of the money comes in later too\.$/)]);
     const [later] = turnsOf(company({ developmentMonths: 3, paymentLag: 1 }), company({ paymentLag: 1 }));
-    expect(later!.slice(2)).toEqual([expect.stringContaining('。2 か月目からは、開発の長い「後」が多かった。'), expect.stringContaining('. From month 2, “after”, with the longer project, had more,')]);
+    expect(later!.slice(2)).toEqual([expect.stringContaining('。初めて差が付いた 2 か月目は、開発の長い「後」が多かった。'), expect.stringContaining('. In month 2, when they first differed, “after”, with the longer project, had more,')]);
   });
 
   it('ほかの条件も違えば、理由を書かず、「決められない」と書く。初めに多いのが、開発の短いほうのこともある', () => {

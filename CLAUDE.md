@@ -2,7 +2,7 @@
 
 Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が尽きるしくみをのぞくブラウザー教材（MIT ライセンス）。隣の `../z80-lens`・`../watch-lens`・`../engine-lens`・`../reactor-lens`・`../acoustic-lens` の姉妹作で、道具と画面の流儀をならう。
 
-- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）は完了し、2026-12-30 に v1.0.0 を公開した（要件 0.12、設計書 0.27。公開の記録は付録 B.12）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。Phase 2「長い開発（仕掛品）」（v1.1.0）は、要件 0.15 と設計（設計書 0.38 の 6 章）を合意し、実装の 6（案内と README の残り、写真、公開の準備）まで済み（付録 B.13〜B.18）。次は、6 の後の Codex のレビュー（2C・2D・2E。依頼文は書いた）、その後に 7（公開）（6.13 の順。1 つ終わるごとにオーナーに見せる。7 の公開までは、main に push しない）。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
+- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）は完了し、2026-12-30 に v1.0.0 を公開した（要件 0.12、設計書 0.27。公開の記録は付録 B.12）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。Phase 2「長い開発（仕掛品）」（v1.1.0）は、要件 0.16 と設計（設計書 0.39 の 6 章）を合意し、実装の 6（案内と README の残り、写真、公開の準備）と、その後の Codex のレビュー 2C・2D・2E の反映まで済み（付録 B.13〜B.18・C.13）。次は、その差分の再レビュー、その後に 7（公開）（6.13 の順。1 つ終わるごとにオーナーに見せる。7 の公開までは、main に push しない）。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
 
 ## 文書
 

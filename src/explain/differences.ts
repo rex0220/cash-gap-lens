@@ -1,7 +1,7 @@
 // 「前」と違う条件（CMP-06、設計書 5.9・6.8）。文は持たない。
 import type { Conditions, Loan } from '../engine';
 
-/** 画面に出す順。初めの月の売上は、いつも同じなので、比べない */
+/** 画面に出す順。初めの注文の額は、いつも同じなので、比べない */
 const KEYS = ['growth', 'capital', 'costRate', 'advanceRate', 'receiptLag', 'paymentLag', 'developmentMonths'] as const satisfies readonly (keyof Conditions)[];
 
 export type Difference =

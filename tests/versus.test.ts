@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Conditions, createRun, matchAt, openSession, placesOf, type Run, type Session, type State } from '../src/engine';
+import { type Conditions, createRun, matchAt, monthEndsOf, openSession, placesOf, type Run, type Session, type State } from '../src/engine';
 import { differencesOf } from '../src/explain';
 import { EXPERIMENTS, type ExperimentId } from '../src/samples';
 import { FIRST_VIEW, type View } from '../src/share/view';
@@ -130,10 +130,11 @@ describe('月末の現金の入れ替わりの 1 行（EXP-05、設計書 6.6・
     expect(said(FLAT, LONG, TEXTS.en)).toBe('At month end, “after” has more cash at first, but it is the other way round in month 4 (before 80, after 0).');
   });
 
-  it('1 か月目が同じ額なら、差が付いた月から書く', () => {
+  it('1 か月目が同じ額なら、初めて差が付いた月を書く。後でまた同じ額になることがあるので、「2 か月目からは」とは書かない（2C-02）', () => {
     const [late, long] = [company({ paymentLag: 1 }), company({ paymentLag: 1, developmentMonths: 4 })];
-    expect(said(late, long)).toBe('月末の現金は、2 か月目からは「後」が多く、4 か月目に逆になる（前 160、後 80）。');
-    expect(said(late, long, TEXTS.en)).toBe('At month end, “after” has more cash from month 2, but it is the other way round in month 4 (before 160, after 80).');
+    expect([late, long].map((each) => monthEndsOf(createRun(each)).slice(0, 4).map(({ cash }) => cash / MAN))).toEqual([[200, 120, 140, 160], [200, 180, 140, 80]]); // 3 か月目は、また同じ額
+    expect(said(late, long)).toBe('月末の現金は、初めて差が付いた 2 か月目は「後」が多く、4 か月目に逆になる（前 160、後 80）。');
+    expect(said(late, long, TEXTS.en)).toBe('At month end, “after” has more cash in month 2, when the two first differ, but it is the other way round in month 4 (before 160, after 80).');
   });
 
   it('ほかの条件も違えば、開発の短いほうが初めに多いこともある（2R-02）', () => {

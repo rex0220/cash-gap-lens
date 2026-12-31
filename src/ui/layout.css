@@ -306,10 +306,14 @@
     font-size: 0.53rem;
   }
 }
-/* その中でも、いちばん狭い窓。「長い開発で前金をもらう」が、選ぶ欄に入る大きさにする */
+/* その中でも、いちばん狭い窓。「長い開発で前金をもらう」が、選ぶ欄に入る大きさにする。「1,448.01」のような額も、仕訳と、式の名前の横に入るようにする */
 @media (width <= 10.5rem) {
-  header select {
+  header select,
+  .entry td {
     font-size: 0.68rem;
+  }
+  .term dt {
+    font-size: 0.66rem;
   }
 }
 
@@ -419,13 +423,14 @@
   }
 }
 
-/* 作りかけを出すとき、3 列の幅では、9 つめの場所に単位が入る。4 列の幅では、単位だけの段ができるので、1 行に縮める（設計書 6.8） */
-@media (width >= 48rem) and (width < 75rem) {
-  .equation.has-work {
+/* 3 列にする幅。4 列では、大きい額が動いたとき、名前の終わりが切れる（設計書 6.8）。作りかけを出すと、9 つめの場所に単位が入る */
+@media (width >= 48rem) and (width < 64rem) {
+  .equation {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (width >= 57.5rem) and (width < 75rem) {
+/* 4 列の幅で作りかけを出すと、単位だけの段ができるので、1 行に縮める（設計書 6.8） */
+@media (width >= 64rem) and (width < 75rem) {
   .equation.has-work {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -459,8 +464,18 @@
     white-space: normal;
   }
   .term dt {
-    font-size: 0.645rem; /* 列が 6.2rem まで狭くなる。段を増やすと、図が低くなる */
+    font-size: 0.645rem; /* 段を増やすと、図が低くなるので、列が狭い */
     line-height: 1.05rem;
+  }
+  /* いちばん狭い列でも、「−1,444.95」のような額の横に、名前が終わりまで入るように、間を詰める */
+  .equation {
+    column-gap: 0.35rem;
+  }
+  .term dt svg {
+    margin-right: 0.1rem;
+  }
+  .term dt:is([data-term='profit'], [data-term='workInProgress']) {
+    column-gap: 0.1rem;
   }
 }
 /* 英語の長い科目の名前は、2 行に分ける。動いた額が出ても消えても、高さが変わらないように、いつも分ける */
@@ -473,6 +488,12 @@
     width: min-content;
     flex-shrink: 0; /* 大きい額と並んでも、名前の終わりを切らない（設計書 6.8） */
     white-space: normal;
+  }
+}
+/* 名前が 1 行に入る、いちばん狭い幅（85rem のすぐ上）では、「+1,098.33」のような額と並ぶと、名前の終わりが 1 ピクセル切れる */
+@media (width >= 85rem) and (width <= 87rem) {
+  .term dt[data-term='payable']:lang(en) {
+    column-gap: 0.1rem;
   }
 }
 /* 作りかけを出すと、列が 1 つ増えて狭くなるので、もっと広い窓でも分ける */
@@ -502,6 +523,9 @@
   /* 2 行目の「payable」が短いので、間を空けなくても、「+1,757.5」のような額と離れて見える */
   .term dt[data-term='payable']:lang(en) {
     column-gap: 0;
+  }
+  .term dt[data-term='payable']:lang(en) > [data-part='change'] {
+    margin-left: -0.2rem;
   }
 }
 /* 英語の、つまみの名前は、2 行に折って、つまみの長さを残す。選ぶボタンの名前は、折らなくても入る */
@@ -533,13 +557,17 @@
   }
 }
 /* 作りかけが増えて、式の欄の 3 段目にも 2 行の名前が入る分を、段の間から取る */
-@media (width >= 48rem) and (width < 57.5rem) and (height <= 48rem) {
+@media (width >= 48rem) and (width < 64rem) and (height <= 48rem) {
   .has-work.equation:lang(en) {
     row-gap: 0;
   }
-  /* 足した元手の内訳。長い額で 2 行に折れても、短い説明の 1 行より高くしない */
-  .has-work [data-part='parts']:lang(en) {
+  /* 足した元手の内訳。長い額で 2 行に折れても、ページが窓からあふれない高さにする。英語は、短い説明の 1 行と同じ高さ */
+  .equation [data-part='parts'] {
     min-height: 1.05rem;
+    font-size: 0.68rem;
+    line-height: 1;
+  }
+  .equation [data-part='parts']:lang(en) {
     font-size: 0.64rem;
     line-height: 0.82;
   }
@@ -570,6 +598,15 @@
     min-height: 0.75rem;
     font-size: 0.62rem;
     line-height: 0.75rem;
+  }
+}
+/* 「1,098.33」のような額の横でも、短い説明の終わりを切らない（設計書 6.8） */
+@media (width >= 75rem) and (width <= 79rem) and (height <= 45rem) {
+  .equation:not(.has-work) > .term {
+    column-gap: 0.25rem;
+  }
+  .equation:not(.has-work) > .term > .hint {
+    font-size: 0.64rem;
   }
 }
 @media (width >= 75rem) and (width <= 85rem) and (height <= 45rem) {

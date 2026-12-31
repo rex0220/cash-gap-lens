@@ -8,7 +8,7 @@ import { basename } from 'node:path';
 import { createServer } from 'vite';
 
 /** @typedef {readonly (readonly [now: string, was: string | null])[]} Companies */
-/** 条件を、共有 URL と同じ順と単位（万円・%・月）で書く: 初めの元手、初めの月の売上、伸び、原価、入金、支払い、前金、（借入の額、借りる月、返す月） */
+/** 条件を、共有 URL と同じ順と単位（万円・%・月）で書く: 初めの元手、初めの注文の額、伸び、原価、入金、支払い、前金、（借入の額、借りる月、返す月） */
 const [FLAT, GROWING] = ['200.100.0.80.2.0.0', '200.100.30.80.2.0.0'];
 /** いまの条件と、「前」の条件。7 つの実験、範囲の端、同じ月に 2 回不足する条件、半端な値が、どれも入るようにする */
 /** @type {Companies} */

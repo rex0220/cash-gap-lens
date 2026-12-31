@@ -36,14 +36,14 @@ function scene(s: Scene): Told {
     case 'advance':
       return { title: 'A deposit came in. Only cash went up', first: `The customer paid ${s.rate}% of the order, ${man(s.amount)}, in advance. Nothing is delivered yet, so it is not a sale but unearned revenue (paid before delivery).`, rest: [] };
     case 'work':
-      return { title: 'Work went on. Neither profit nor cash moved', first: `This month cost ${man(s.amount)} for ${counted(s.orders)} in progress. It goes out at ${monthEnd(s.payMonth, s.month)}.`, rest: ['The work is not delivered yet, so this is not counted as an expense. It is kept as work in progress (what was spent on unfinished orders).'] };
+      return { title: 'Work went on. Neither profit nor cash moved', first: `This month cost ${man(s.amount)} for ${counted(s.parts.length)} in progress. It goes out at ${monthEnd(s.payMonth, s.month)}.`, rest: ['The work is not delivered yet, so this is not counted as an expense. It is kept as work in progress (the cost of unfinished orders).', ...(s.parts.length === 1 ? [] : [`This month’s costs by order: ${s.parts.map(({ deal, amount }, index) => `${man(amount)} for ${index === 0 ? 'the order of ' : ''}month ${deal}`).join(', ')}.`])] };
     case 'deliver':
       return {
         title: `Delivered${s.isLong ? ` the month ${s.deal} order` : ''}. Only profit went up`,
         first: `Sales of ${man(s.sales)} minus costs of ${man(s.cost)} added ${man(s.profit)} to profit. Cash did not move.`,
         rest: [
           `The ${s.hasAdvance ? 'remaining ' : ''}${man(s.rest)} comes in at ${monthEnd(s.receiveMonth, s.month)}. Until then, it is accounts receivable (sales not yet paid for).`,
-          s.isLong ? `The cost of ${man(s.cost)} was kept as work in progress (what was spent on unfinished orders) until now. With the delivery, it became an expense (cost of goods sold).` : `The cost of ${man(s.cost)} goes out at ${monthEnd(s.payMonth, s.month)}. Until then, it is accounts payable (costs not yet paid).`,
+          s.isLong ? `The cost of ${man(s.cost)} was kept as work in progress (the cost of unfinished orders) until now. With the delivery, it became an expense (cost of goods sold).` : `The cost of ${man(s.cost)} goes out at ${monthEnd(s.payMonth, s.month)}. Until then, it is accounts payable (costs not yet paid).`,
         ],
       };
     case 'receive': {
@@ -105,7 +105,7 @@ function split({ what, kind, who, moved, profit, isSpread, ...values }: Split, k
 }
 
 function turn({ since, first, reason, ...values }: Turn): string {
-  const reversed = `At this month end, the one with more cash has changed${pair(values)}. ${since === 1 ? 'At first' : `From month ${since}`}, “${first}”`;
+  const reversed = `At this month end, the one with more cash has changed${pair(values)}. ${since === 1 ? 'At first' : `In month ${since}, when they first differed`}, “${first}”`;
   if (reason.kind === 'unsure') return `${reversed} had more.`;
   return `${reversed}, with the longer project, had more, because its costs are paid over several months. But it also delivers later, so the ${reason.hasAdvance ? 'rest of the ' : ''}money comes in later too.`;
 }

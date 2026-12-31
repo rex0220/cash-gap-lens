@@ -30,8 +30,8 @@ export type Scene =
   /** `deliverMonth` は、36 か月の中で納品しなければ `null` */
   | { readonly kind: 'order'; readonly sales: number; readonly isLong: boolean; readonly deliverMonth: number | null }
   | { readonly kind: 'advance'; readonly amount: number; readonly rate: number }
-  /** `orders` は、作っている注文の数。`payMonth` は、この月の原価を払う月 */
-  | { readonly kind: 'work'; readonly month: number; readonly amount: number; readonly orders: number; readonly payMonth: number }
+  /** `parts` は、作っている注文ごとの、この月の原価。古い順（P40）。`payMonth` は、この月の原価を払う月 */
+  | { readonly kind: 'work'; readonly month: number; readonly amount: number; readonly parts: readonly Lot[]; readonly payMonth: number }
   /** `deal` は、注文を受けた月。`rest` は、後から入る代金。`receiveMonth` と `payMonth` は、代金が入る月と、原価を払う月（開発が 1 か月のときだけ、文に書く） */
   | { readonly kind: 'deliver'; readonly isLong: boolean; readonly deal: number; readonly month: number; readonly sales: number; readonly cost: number; readonly profit: number; readonly rest: number; readonly hasAdvance: boolean; readonly receiveMonth: number; readonly payMonth: number }
   | { readonly kind: 'receive'; readonly isLong: boolean; readonly month: number; readonly deal: number; readonly deliverMonth: number; readonly amount: number; readonly hasAdvance: boolean }
@@ -162,7 +162,7 @@ function sceneAt(run: Run, position: number): Scene {
     case 'advance':
       return { kind, amount, rate: advanceRate };
     case 'work':
-      return { kind, month, amount, orders: state.works.length, payMonth: month + paymentLag };
+      return { kind, month, amount, parts: state.payables.filter((cost) => cost.month === month).map((cost) => ({ deal: cost.deal, amount: cost.amount })), payMonth: month + paymentLag };
     case 'deliver': {
       const { profit } = movedAt(run, position);
       return { kind, isLong, deal: deal!, month, sales: amount, cost: amount - profit, profit, rest: state.receivables.at(-1)!.amount, hasAdvance, receiveMonth: month + receiptLag, payMonth: month + paymentLag };

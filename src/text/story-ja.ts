@@ -37,7 +37,7 @@ function scene(s: Scene): Told {
     case 'advance':
       return { title: '前金が入った。現金だけが増えた', first: `注文の ${s.rate}% の ${man(s.amount)} 万円を、先に受け取った。まだ納品していないので、売上ではなく、前受金（納品の前に受け取った代金）になる。`, rest: [] };
     case 'work':
-      return { title: '開発を進めた。利益も現金も動かない', first: `作っている ${s.orders} 件の注文に、この月は ${man(s.amount)} 万円の原価がかかった。払うのは、${monthEnd(s.payMonth, s.month)}。`, rest: ['まだ納品していないので、費用には数えない。仕掛品（作りかけのものに、かけた原価）とする。'] };
+      return { title: '開発を進めた。利益も現金も動かない', first: `作っている ${s.parts.length} 件の注文に、この月は ${man(s.amount)} 万円の原価がかかった。払うのは、${monthEnd(s.payMonth, s.month)}。`, rest: ['まだ納品していないので、費用には数えない。仕掛品（作りかけのものに、かけた原価）とする。', ...(s.parts.length === 1 ? [] : [`この月の原価の内訳は、${s.parts.map(({ deal, amount }, index) => `${deal} か月目${index === 0 ? 'の注文' : ''}が ${man(amount)}`).join('、')}。`])] };
     case 'deliver':
       return {
         title: `${s.isLong ? `${s.deal} か月目の注文を` : ''}納品した。利益だけが増えた`,
@@ -108,7 +108,7 @@ function split({ what, kind, who, moved, profit, isSpread, ...values }: Split, k
 /** 入れ替わり（EXP-05）。原価を分けたせいで足りなくなる、と読める書き方をしない。代金が入るのも遅いことを、必ず一緒に書く（P35） */
 function turn({ since, first, reason, ...values }: Turn): string {
   const who = `「${first === 'before' ? '前' : '後'}」`;
-  const reversed = `月末の現金は、ここで「前」と逆になった${pair(values)}。${since === 1 ? '初めは' : `${since} か月目からは`}、`;
+  const reversed = `月末の現金は、ここで「前」と逆になった${pair(values)}。${since === 1 ? '初めは' : `初めて差が付いた ${since} か月目は`}、`;
   if (reason.kind === 'unsure') return `${reversed}${who}が多かった。`;
   return `${reversed}開発の長い${who}が多かった。原価を、何か月かに分けて払うため。でも、納品が遅い分、代金${reason.hasAdvance ? 'の残り' : ''}が入るのも遅い。`;
 }

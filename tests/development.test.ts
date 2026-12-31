@@ -126,10 +126,10 @@ function lotFaultsOf({ conditions, records }: Run): string[] {
     if (kind === 'receive') received = month - d + 1 - receiptLag;
     if (kind === 'pay-cost') paidMonth = month - paymentLag;
     const rest = (each: number): number => salesOf(each) - (salesOf(each) * advanceRate) / 100;
-    const dues = (from: number, to: number): string[] => range(from, to).flatMap((cost) => range(Math.max(1, cost - d + 1), cost).map((each) => `${each}/${cost}: ${spent(each, cost - each + 1) - spent(each, cost - each)}`));
+    const dues = (from: number, to: number): { readonly deal: number; readonly month: number; readonly amount: number }[] => range(from, to).flatMap((cost) => range(Math.max(1, cost - d + 1), cost).map((each) => ({ deal: each, month: cost, amount: spent(each, cost - each + 1) - spent(each, cost - each) })));
     const expected = {
       作りかけ: d === 1 ? [] : range(delivered + 1 > 1 ? delivered + 1 : 1, spentMonth).map((each) => `${each}: ${spent(each, spentMonth - each + 1)}`),
-      未払い: dues(paidMonth + 1, spentMonth),
+      未払い: dues(paidMonth + 1, spentMonth).map((lot) => `${lot.deal}/${lot.month}: ${lot.amount}`),
       未入金: range(received + 1 > 1 ? received + 1 : 1, delivered).map((each) => `${each}: ${rest(each)}`),
     };
     const actual = {
@@ -140,6 +140,8 @@ function lotFaultsOf({ conditions, records }: Run): string[] {
     for (const name of ['作りかけ', '未払い', '未入金'] as const) if (actual[name].join() !== expected[name].join()) faults.push(`${position} ${kind}: ${name}`);
     if ((kind === 'deliver' && (deal !== delivered || amount !== salesOf(delivered))) || (kind === 'receive' && (deal !== received || amount !== rest(received)))) faults.push(`${position} ${kind}: 何か月目の注文か`);
     if ((kind === 'work' || kind === 'pay-cost') && deal !== (d === 1 ? paidMonth : null)) faults.push(`${position} ${kind}: まとめた取引の注文`);
+    // まとめた取引の額は、この月に出た分、いま払う月の分の合計。内訳だけを見ると、記録の額の誤りを見逃す（2C-01）
+    if ((kind === 'work' || kind === 'pay-cost') && amount !== dues(kind === 'work' ? month : paidMonth, kind === 'work' ? month : paidMonth).reduce((sum, lot) => sum + lot.amount, 0)) faults.push(`${position} ${kind}: まとめた取引の額`);
   }
   // 毎月、起きるはずの取引が、ちょうど 1 件ずつある
   const count = (kind: string): number => records.filter((record) => record.kind === kind).length;
@@ -182,5 +184,12 @@ describe('誤りを見つける道具の確かめ（TST-06）', () => {
     const works = swap((state) => ({ works: state.works.map((lot, index) => ({ ...lot, amount: state.works.at(-1 - index)!.amount })) }));
     const months = swap((state) => ({ payables: state.payables.map((lot) => ({ ...lot, month: lot.month - 1 })) }));
     expect([LONG, works, months].map((run) => [faultsOf(run), lotFaultsOf(run)])).toEqual([[[], []], [[], ['12 deliver: 作りかけ']], [[], ['12 deliver: 未払い']]]);
+  });
+
+  it('残高も内訳も正しいまま、まとめた取引の記録の額だけを誤ったものを見つける（2C-01）', () => {
+    // 36 か月目に出て、37 か月目に払う原価。払う記録が無いので、出た記録の額を比べる相手が、ほかに無い
+    const late = runOf({ developmentMonths: 4, paymentLag: 1 });
+    const wrongAt = (run: Run, kind: 'work' | 'pay-cost', month: number): string[] => lotFaultsOf({ ...run, records: run.records.map((record) => (record.kind === kind && record.month === month ? { ...record, amount: 0 } : record)) }).map((fault) => fault.replace(/^\d+ /, ''));
+    expect([wrongAt(late, 'work', 36), wrongAt(late, 'work', 1), wrongAt(late, 'pay-cost', 36), wrongAt(runOf(), 'pay-cost', 20)]).toEqual([['work: まとめた取引の額'], ['work: まとめた取引の額'], ['pay-cost: まとめた取引の額'], ['pay-cost: まとめた取引の額']]);
   });
 });

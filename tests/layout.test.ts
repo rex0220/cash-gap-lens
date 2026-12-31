@@ -34,7 +34,7 @@ describe('並びの切り替えの境', () => {
     expect(conditions.length).toBeGreaterThan(10);
     expect(conditions.flatMap(termsOf).filter((term) => !SIZE.test(term) && !OTHERS.includes(term))).toEqual([]);
     expect(conditions.filter((each) => each.replace(/\([^()]*\)/g, '').replace(/and|,|\s/g, '') !== '')).toEqual([]); // かっこの外は、`and` と `,` だけ
-    expect(boundsIn('<')).toEqual(new Set(['48', '75', '57.5', '30']));
+    expect(boundsIn('<')).toEqual(new Set(['48', '75', '64', '30']));
     expect([...boundsIn('<')].filter((size) => !boundsIn('>=').has(size))).toEqual([]);
   });
 

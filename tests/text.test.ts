@@ -134,11 +134,11 @@ describe('2 つの言語の文（UI-06）', () => {
     expect([true, false].map((isShortAbove) => e.limit.limit('1', isShortAbove))).toEqual(['Limit on growth: 1. Anything above it, up to 50, runs short', 'Limit on growth: 1. Some growth above it also has enough cash']);
   });
 
-  it('仕訳と表の専門の言葉に、短い説明がある。行を押せるのは、納品まで進んだ所だけだと書く（GEN-05、UI-02、設計書 5.7・5.8・5.10）', () => {
+  it('仕訳と表の専門の言葉に、短い説明がある。行の移り先を、そのとおりに書く（GEN-05、UI-02、2D-02、設計書 5.7・5.8・5.10・6.8）', () => {
     expect([TEXTS.ja, TEXTS.en].map(({ story: { debit, credit, accounts } }) => [debit, credit, accounts.capital])).toEqual([['借方（左）', '貸方（右）', '資本金（元手）'], ['Debit (left)', 'Credit (right)', 'Capital (money put in)']]);
     expect([TEXTS.ja.flow.note, TEXTS.en.flow.note]).toEqual([expect.stringContaining('納品まで進んだ行を押すと、その納品の直後へ移る'), expect.stringContaining('Select a row that has been delivered to go to just after its delivery')]);
-    // 開発が 2 か月以上の会社では、まだ納品していない行も押せる（6.8）
-    expect([TEXTS.ja.flow.long.note, TEXTS.en.flow.long.note]).toEqual([expect.stringContaining('納品の直後へ、まだ納品していなければ、注文を受けた所へ移る'), expect.stringContaining('just after its delivery or, if not delivered yet, to where the order came in')]);
+    // 開発が 2 か月以上の会社では、まだ納品まで進んでいない行も押せる。戻った後も、一度着いた納品へ移る（6.8）
+    expect([TEXTS.ja.flow.long.note, TEXTS.en.flow.long.note]).toEqual([expect.stringContaining('一度でも納品まで進んだ注文は、納品の直後へ、まだなら、注文を受けた所へ移る'), expect.stringContaining('just after its delivery if you have reached it before or, if not, to where the order came in')]);
   });
 
   it('言い切らない言葉、勧める言葉、「初めて」「唯一」が無い（BIZ-07、GEN-04、EXP-01）', () => {

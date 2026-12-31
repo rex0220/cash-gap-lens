@@ -180,15 +180,15 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
 
   it('仮の決まり（BIZ-01〜06・08〜12）と、0 より下・不足の読み方（5.13）を、すべて書く', () => {
     const rules = (language: Language): string => allOf(HELP_TEXTS[language].about[0]);
-    for (const word of ['受注、前金の入金、開発を進める（開発が 2 か月以上のときだけ）、納品、月末の入金、借入、原価の支払い、借入の返済の順', '月末は、入金を先、支払いを後に', '注文の額は、毎月、伸びの分だけ増えます', '注文の額に [原価の割合] を掛けた額', '額が 0 の取引は、飛ばします', '注文を受けた月に、一度だけ受け取ります', '前の注文ができていなくても待たず、重ねて作ります', '納品まで、毎月同じ額ずつ出ます。割り切れない分は、納品の月に足します', '36 か月の終わりに納品していない注文は、作りかけのまま残ります', '売上と利益は、納品したときに、一度に数えます。それまでに出た原価は、費用にせず、仕掛品とします', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
-    for (const word of ['Order, deposit received, work done (only with projects of 2 months or more), delivery, month-end cash receipt, borrowing, cost payment, loan repayment', 'money comes in before any payment is made', 'The amount of the order goes up every month by the growth', 'the amount of the order times the [Cost ratio]', 'Events with an amount of 0 are skipped', 'received only once, in the month of the order', 'without waiting until earlier orders are finished', 'The same amount of cost arises every month until the delivery, and any remainder is added in the month of the delivery', 'Orders that are not delivered by the end of month 36 stay in progress', 'counted all at once, at the delivery. Until then, what was spent is not an expense but work in progress', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
+    for (const word of ['受注、前金の入金、開発を進める（開発が 2 か月以上のときだけ）、納品、月末の入金、借入、原価の支払い、借入の返済の順', '月末は、入金を先、支払いを後に', '注文の額は、毎月、伸びの分だけ増えます', '注文の額に [原価の割合] を掛けた額', '額が 0 の取引は、飛ばします', '注文を受けた月に、一度だけ受け取ります', '前の注文ができていなくても待たず、重ねて作ります', '納品まで、毎月同じ額ずつ出ます。開発の月数で割って、100 円に満たない分は切り捨て、残りは、納品の月に足します', '36 か月の終わりに納品していない注文は、作りかけのまま残ります', '売上と利益は、納品したときに、一度に数えます。それまでに出た原価は、費用にせず、仕掛品とします', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
+    for (const word of ['Order, deposit received, work done (only with projects of 2 months or more), delivery, month-end cash receipt, borrowing, cost payment, loan repayment', 'money comes in before any payment is made', 'The amount of the order goes up every month by the growth', 'the amount of the order times the [Cost ratio]', 'Events with an amount of 0 are skipped', 'received only once, in the month of the order', 'without waiting until earlier orders are finished', 'The same amount of cost arises every month until the delivery. The cost is divided by the number of months, rounded down to a multiple of ¥100, and the remainder is added in the month of the delivery', 'Orders that are not delivered by the end of month 36 stay in progress', 'counted all at once, at the delivery. Until then, the costs are not an expense but work in progress', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
     const reading = (language: Language): string => allOf(HELP_TEXTS[language].about.slice(2));
     for (const word of ['すべて返すとしたら、足りない分', '受け取った前金を返すことも、含みます', '支払えないことと、倒産は、同じではありません', '36 か月の中で調べた結果']) expect(reading('ja')).toContain(word);
     for (const word of ['if all accounts payable, unearned revenue and loans were paid back now', 'includes giving back deposits', 'is not the same as bankruptcy', 'checked over 36 months']) expect(reading('en')).toContain(word);
   });
 
   it('すき間の説明が、どの条件の、どの記録でも正しい: まだ入っていない代金と、作りかけにかけた原価の分だけ大きく、まだ払っていない原価の分だけ小さい（ACC-02、1H-02、1J-01）', () => {
-    const words = { ja: '納品したのにまだ入っていない代金と、作りかけの注文にかけた原価の分だけ、すき間は大きくなります。まだ払っていない原価の分だけ、小さくなります。', en: 'Money still owed by customers for delivered orders, and what was spent on orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.' };
+    const words = { ja: '納品したのにまだ入っていない代金と、作りかけの注文にかけた原価の分だけ、すき間は大きくなります。まだ払っていない原価の分だけ、小さくなります。', en: 'Money still owed by customers for delivered orders, and the costs of orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.' };
     const readmes = { ja: '../README.ja.md', en: '../README.md' };
     for (const language of BOTH) for (const text of [allOf(HELP_TEXTS[language].screen), readFileSync(new URL(readmes[language], import.meta.url), 'utf8')]) {
       expect(text).toContain(words[language]);
@@ -468,6 +468,10 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect([deliveredIn(flat), developmentMonths]).toEqual([1, 4]);
     says('.about.0.rows.2', ['1 か月なら、注文を受けた月のうちに', `${developmentMonths} か月なら、1 か月目に受けた注文を、${deliveredIn(long)} か月目に`, '36 か月の終わりに納品していない'], ['With 1 month, the company delivers within the month', `With ${developmentMonths} months, the order of month 1 is delivered in month ${deliveredIn(long)}`, 'by the end of month 36']);
     expect(long.records.at(-1)!.state.balances.workInProgress).toBeGreaterThan(0);
+    // 2 で割り切れる 818,100 円でも、100 円に満たない 50 円は、納品の月に回る（BIZ-09、2D-03）
+    const uneven = createRun({ ...flat.conditions, developmentMonths: 2, growth: MAN, costRate: 81 }).records.filter(({ kind }) => kind === 'work').flatMap(({ month, state }) => state.payables.filter((cost) => cost.deal === 2 && cost.month === month)).map(({ amount }) => amount);
+    expect(uneven).toEqual([409_000, 409_100]);
+    says('.about.0.rows.2', ['100 円に満たない分は切り捨て、残りは、納品の月に'], ['rounded down to a multiple of ¥100, and the remainder is added in the month of the delivery']);
     // 出典の項の番号は、上のテストで、文ごと比べている
     says('.about.0.rows.3', ['第 29 号', '38・39・41 項', 'IFRS 15 の 35・38・39 項'], ['IFRS 15', 'paragraphs 35, 38 and 39', 'No. 29', 'paragraphs 38, 39 and 41']);
     says('.about.0.rows.4', ['1 か月の順', '額が 0 の取引'], ['an amount of 0']);

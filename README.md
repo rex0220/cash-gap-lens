@@ -15,7 +15,7 @@ Cash Gap Lens is a browser teaching tool about the money of a company. You step 
 - **Go from the shortage back to its cause.** If there is not enough cash, the payment is not made and the company stops there. Press the button of a sale that has not been paid for yet to go back to its delivery. You can also see what would happen next if the missing amount were added as capital.
 - **Change the conditions and compare.** Change the growth of the monthly order, the length of a project, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
 - **See the limit on growth.** The screen always shows how much the monthly order can grow, under the current conditions, without running short of cash.
-- **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders, and what was spent on orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.
+- **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders, and the costs of orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.
 - **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
 - **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the nine experiments play in turn.
 - **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.
@@ -46,7 +46,8 @@ Every company here makes a profit on every order. The standard company starts wi
 ## How this differs from a real company
 
 - All the numbers of the company are **made up** for the explanation. They do not describe a real company.
-- Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, late deliveries, payments along the way, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
+- Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, bank transfer fees, late deliveries, payments along the way, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
+- Only one company runs, with no score or ranking. You cannot load the data of a real company or export the books.
 - Sales and profit are counted all at once, at the delivery. In real accounting, depending on the contract and on what is made, sales can also be counted in line with progress ([ASBJ Statement No. 29](https://www.asb-j.jp/jp/wp-content/uploads/sites/4/lease_20240913_12.pdf) in Japan, paragraphs 38, 39 and 41, and [IFRS 15](https://eur-lex.europa.eu/eli/reg/2016/1905/oj), paragraphs 35, 38 and 39).
 - At the end of each month, money is assumed to come in before it goes out. In the opposite order, even the company with flat sales runs short.
 - What follows a shortage is a “what if”: it assumes that the missing amount was added as capital. That money is never paid back.

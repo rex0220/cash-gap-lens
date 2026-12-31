@@ -218,7 +218,7 @@ export const ja = {
     advance: '納品の前の丸は、前金。上の段の額は、前金を除いた残り。',
     /** 開発が 2 か月以上の会社の、図の下の説明（設計書 6.8） */
     long: {
-      note: '上の段は、作りかけの間と、代金が入るまで。境の薄い紫の丸が納品。下の段は、まだ払っていない原価がある間で、丸が毎月の支払い。白い丸は済んだもの、白抜きはまだのもの。右の端の額は、入る代金と、原価の全部。行を押すと、納品の直後へ、まだ納品していなければ、注文を受けた所へ移る。',
+      note: '上の段は、作りかけの間と、代金が入るまで。境の薄い紫の丸が納品。下の段は、まだ払っていない原価がある間で、丸が毎月の支払い。白い丸は済んだもの、白抜きはまだのもの。右の端の額は、入る代金と、原価の全部。行を押すと、一度でも納品まで進んだ注文は、納品の直後へ、まだなら、注文を受けた所へ移る。',
       advance: '注文を受けた所の丸は、前金。上の段の額は、前金を除いた残り。',
     },
     loan: '借入と返済は、注文につながらないので、ここには出ない。',
@@ -266,7 +266,7 @@ export const ja = {
       cash: (isCut: boolean): string => `現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、ずっと同じ。`,
     },
     /** 開発の月数が違う 2 つの、月末の現金の入れ替わり（EXP-05）。`since` は、初めて差が付いた月、`first` は、そのとき多かったほう */
-    crossing: (month: number, since: number, first: 'before' | 'after', before: string, after: string): string => `月末の現金は、${since === 1 ? '初めは' : `${since} か月目からは`}「${first === 'before' ? '前' : '後'}」が多く、${month} か月目に逆になる（前 ${before}、後 ${after}）。`,
+    crossing: (month: number, since: number, first: 'before' | 'after', before: string, after: string): string => `月末の現金は、${since === 1 ? '初めは' : `初めて差が付いた ${since} か月目は`}「${first === 'before' ? '前' : '後'}」が多く、${month} か月目に逆になる（前 ${before}、後 ${after}）。`,
     noCrossing: (isCut: boolean): string => `月末の現金は、${isCut ? 'どちらかが不足するまで' : '36 か月'}、逆にならない。`,
     stoppedAt: (month: number, payment: Payment): string => `「前」は、${month} か月目の${kinds[payment]}で不足して止まった。上の「前」は、その手前の額。`,
     topUps: (added: string): string => `「後」は、足した元手 ${added} を含む。`,

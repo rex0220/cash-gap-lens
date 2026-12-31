@@ -150,7 +150,6 @@ describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-
       const run = createRun(conditions);
       const other = createRun(FLAT);
       run.records.forEach((record, position) => {
-        if (record.month > 13 && record.month < 36) return;
         const story = explain(run, position, other);
         const [ja, en] = [written(story, 'ja'), written(story, 'en')];
         scenes.add(story.scene.kind);
