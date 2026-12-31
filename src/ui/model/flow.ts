@@ -1,33 +1,52 @@
-// 取引の流れの形（UI-01、設計書 5.7）。注文 1 件が 1 行。上の段は代金が入るまで、下の段は原価を払うまで。
-// 横の位置は、取引の場所（AD-15）。額は、納品の記録の後に残っている、その注文の分から読む。計算し直さない。
-import { deliveryOf, placeOf, placesOf, type Run, type Session } from '../../engine';
-import { man } from '../../text';
+// 取引の流れの形（UI-01・15、設計書 5.7・6.8）。注文 1 件が 1 行。上の段は代金が入るまで、下の段は原価を払うまで。
+// 横の位置は、取引の場所（AD-15）。額は、記録を作るのと同じ関数で求める（AD-26）。まだ起きていない月の分も要るため。
+import { type Deal, dealOf, placeOf, placesOf, type Run, type Session } from '../../engine';
+import { man, type Text } from '../../text';
 import type { FigureSize } from './gap';
 import { widthOf } from './scale';
 
 const MONTH = 24;
-/** 一度に見せる注文と月の数。入金は、遅くて納品の 2 か月後なので、まだ入金されていない売上は、いつも中にある */
-const ROWS = 4;
-const COLUMNS = 6;
+/** 一度に見せる注文と月の数。まだ納品していない注文と、まだ入金されていない売上は、いつも中にある（入金は、遅くて納品の 2 か月後） */
+const rowsFor = (development: number): number => (development === 1 ? 4 : development + 2);
+const columnsFor = (development: number): number => (development === 1 ? 6 : 2 * development + 3);
 
-/** 納品から、入金か支払いまでの棒 */
-export interface FlowBar {
-  readonly key: 'receivable' | 'payable';
+/** 塗る所 1 つ */
+export interface FlowSpan {
   readonly from: number;
   readonly to: number;
-  /** 過ぎた所までの、塗りの右の端。まだ納品していなければ `null` */
+  /** 過ぎた所までの、塗りの右の端。まだ始まっていなければ `null` */
   readonly filled: number | null;
+  /** 納品か、入金か、支払いが済んだか */
+  readonly isDone: boolean;
+}
+/** 入金か、支払いの丸。`text` は、左に書く、その月の原価 */
+export interface FlowDot {
+  readonly x: number;
+  readonly isDone: boolean;
+  readonly text: string | null;
+}
+export interface FlowBar {
+  readonly key: 'workInProgress' | 'receivable' | 'payable';
+  /** 受注から納品まで、納品から入金まで、まだ払っていない原価がある間 */
+  readonly spans: readonly FlowSpan[];
+  /** 納品の丸。開発が 2 か月以上なら、売掛金の棒だけ */
+  readonly start: { readonly x: number; readonly isDone: boolean } | null;
+  readonly ends: readonly FlowDot[];
   readonly y: number;
   readonly height: number;
-  /** 入金か支払いが済んだか */
+  /** すべて済んだか */
   readonly isDone: boolean;
   /** 棒の右に書く、入る額と出る額。場所が無ければ `null` */
   readonly text: string | null;
+  /** 棒の中に書く、作りかけの額。場所が無ければ `null` */
+  readonly inside: { readonly x: number; readonly text: string } | null;
 }
 export interface FlowRow {
   /** 何か月目の注文か */
   readonly deal: number;
   readonly sales: number;
+  /** 月ごとの原価 */
+  readonly costs: readonly number[];
   readonly top: number;
   readonly height: number;
   /** 前金。無ければ `null` */
@@ -35,105 +54,151 @@ export interface FlowRow {
   readonly bars: readonly FlowBar[];
   /** 売上の額を、月の下に書く場所があるか */
   readonly hasSales: boolean;
-  /** 押して移る、納品の記録の番号。まだ着いたことが無ければ `null` */
-  readonly delivery: number | null;
+  /** 押して移る記録（STP-04）。納品に着いたことが無ければ、開発が 2 か月以上なら受注、1 か月なら `null` */
+  readonly goal: { readonly kind: 'deliver' | 'order'; readonly position: number } | null;
 }
 export interface FlowFigure {
   readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
-  /** 月の境の線。月の字は、狭ければ数だけにするか、1 つおきにする */
+  /** 月の境の線。月の字は、狭ければ数だけにし、もっと狭ければ、間をあけて書く */
   readonly months: readonly { readonly month: number; readonly line: number; readonly x: number; readonly isNow: boolean; readonly label: 'full' | 'number' | null }[];
   readonly rows: readonly FlowRow[];
   readonly now: number;
-  /** 丸の半径。上と下の段の丸が、重ならない大きさ */
+  /** 丸の半径。上と下の段の丸が重ならず、当月末の支払いの短い棒を、4 割より多く隠さない大きさ */
   readonly radius: number;
+  /** 月ごとの原価の字の大きさ */
+  readonly partSize: number;
 }
 
-/** 注文 1 件の、変わらない値 */
-interface Deal {
-  readonly sales: number;
-  /** 前金を除いた、後で入る額 */
-  readonly receivable: number;
-  readonly payable: number;
-  readonly delivery: number;
-  readonly advance: number | null;
-  /** 入金と支払いの記録の番号。36 か月の中で起きなければ `null` */
+/** 注文 1 件の、変わらない値と、記録の番号。36 か月の中で起きなければ `null` */
+interface Known extends Deal {
+  readonly order: number;
+  readonly delivery: number | null;
   readonly receive: number | null;
-  readonly pay: number | null;
+  readonly advanced: number | null;
+  /** 月ごとの原価の支払い */
+  readonly pays: readonly (number | null)[];
 }
-function dealOf(run: Run, deal: number): Deal {
-  const delivery = deliveryOf(run, deal);
-  const { amount, state } = run.records[delivery]!;
-  const amountIn = (lots: typeof state.receivables): number => lots.find((lot) => lot.deal === deal)!.amount;
-  const find = (kind: 'advance' | 'receive' | 'pay-cost'): number | null => run.records.find((record) => record.kind === kind && record.deal === deal)?.position ?? null;
-  return { sales: amount, receivable: amountIn(state.receivables), payable: amountIn(state.payables), delivery, advance: find('advance'), receive: find('receive'), pay: find('pay-cost') };
-}
-
 /** 36 か月ぶんの注文。進めても変わらないので、`Run` ごとに 1 回だけ調べる */
-const known = new WeakMap<Run, readonly Deal[]>();
-function dealsOf(run: Run): readonly Deal[] {
-  const deals = known.get(run) ?? Array.from({ length: 36 }, (_, index) => dealOf(run, index + 1));
+const known = new WeakMap<Run, readonly Known[]>();
+function dealsOf(run: Run): readonly Known[] {
+  const found = known.get(run);
+  if (found !== undefined) return found;
+  // 原価の支払いは月ごとに 1 回で、何件かの注文の分をまとめて払う。ほかは、注文ごと
+  const positions = new Map(run.records.map(({ kind, month, deal, position }) => [`${kind} ${kind === 'pay-cost' ? month : deal}`, position]));
+  const find = (kind: 'order' | 'advance' | 'deliver' | 'receive' | 'pay-cost', of: number): number | null => positions.get(`${kind} ${of}`) ?? null;
+  const deals = Array.from({ length: 36 }, (_, index): Known => {
+    const deal = index + 1;
+    const amounts = dealOf(run.conditions, deal);
+    return {
+      ...amounts,
+      order: find('order', deal)!,
+      delivery: find('deliver', deal),
+      receive: find('receive', deal),
+      advanced: find('advance', deal),
+      pays: amounts.costs.map((_, passed) => find('pay-cost', deal + passed + run.conditions.paymentLag)),
+    };
+  });
   known.set(run, deals);
   return deals;
 }
 
-/** `monthOf` は、行の見出しに書く月の名前 */
-export function flowFigure({ run, position, reached }: Session, { width, height, fontSize, isSmall }: FigureSize, monthOf: (month: number) => string): FlowFigure {
-  const { receiptLag, paymentLag } = run.conditions;
+export function flowFigure({ run, position, reached }: Session, { width, height, fontSize, isSmall }: FigureSize, text: Text): FlowFigure {
+  const { receiptLag, paymentLag, developmentMonths } = run.conditions;
+  const isLong = developmentMonths > 1;
+  const [rowCount, columnCount] = [rowsFor(developmentMonths), columnsFor(developmentMonths)];
   const here = run.records[position]!;
   const now = placesOf(run)[position]!;
   const thisMonth = Math.max(1, here.month);
-  const first = Math.max(1, thisMonth - ROWS + 1);
+  const first = Math.max(1, thisMonth - rowCount + 1);
   const all = dealsOf(run);
 
   const box = { left: 0, right: width - 2, top: isSmall ? 2 : fontSize * 1.6, bottom: height - (isSmall ? fontSize * 1.35 : 3) };
-  const rowHeight = (box.bottom - box.top) / ROWS;
+  const rowHeight = (box.bottom - box.top) / rowCount;
   const barHeight = Math.min(rowHeight * 0.34, isSmall ? 16 : 22);
   const between = Math.min(rowHeight * 0.08, 8);
   const hasText = isSmall ? barHeight > fontSize : rowHeight > fontSize * 2.6;
   const hasSales = !isSmall && rowHeight > fontSize * 2.8;
 
   // 横の縮尺。右に書く額がはみ出さないように決める。36 件の全部から決めるので、進めても動かない
-  const widest = (texts: readonly string[]): number => Math.max(...texts.map((text) => widthOf(text, fontSize)));
-  box.left = widest([monthOf(36), ...(hasSales ? all.map(({ sales }) => man(sales)) : [])]) + 8;
-  const ENDS = { receivable: { sign: '+', lag: receiptLag, kind: 'receive' }, payable: { sign: '−', lag: paymentLag, kind: 'pay-cost' } } as const;
+  const widest = (texts: readonly string[], size = fontSize): number => Math.max(...texts.map((each) => widthOf(each, size)));
+  box.left = widest([text.month(36), ...(hasSales ? all.map(({ sales }) => man(sales)) : [])]) + 8;
+  const received = ({ sales, advance }: Deal): string => `+${man(sales - advance)}`;
+  const paid = ({ cost }: Deal): string => `−${man(cost)}`;
   const room = box.right - box.left;
+  const last = rowCount + developmentMonths - 1; // いちばん新しい注文を納品する月。左の端の月から数える
   const scale = Math.min(
-    room / (COLUMNS * MONTH),
-    ...(['receivable', 'payable'] as const).map((key) => (room - 9 - (hasText ? widest(all.map((deal) => ENDS[key].sign + man(deal[key]))) : 0)) / placeOf(ROWS + ENDS[key].lag, ENDS[key].kind)),
+    room / (columnCount * MONTH),
+    ...[[received, placeOf(last + receiptLag, 'receive')] as const, [paid, placeOf(last + paymentLag, 'pay-cost')] as const].map(([write, end]) => (room - 9 - (hasText ? widest(all.map(write)) : 0)) / end),
   );
   const xOf = (place: number): number => box.left + scale * (place - (first - 1) * MONTH);
+  const shortest = scale * (placeOf(1, 'pay-cost') - placeOf(1, 'work'));
+  const radius = Math.min(isSmall ? 4 : 5, (barHeight + between) / 2, isLong ? shortest * 0.4 : Infinity);
+  const partSize = fontSize * 0.8;
+  // 月ごとの原価は、その月の列の中に書く。36 件に 1 つでも入らない額があれば、どの行でも省く。行ごとに決めると、まだらに欠ける
+  const hasParts = isLong && hasText && !isSmall && widest(all.flatMap(({ costs }) => costs.map(man)), partSize) + radius + 3 <= scale * placeOf(1, 'pay-cost');
 
-  const rows = all.slice(first - 1, thisMonth).flatMap((each, index): readonly FlowRow[] => {
-    const deal = first + index;
-    if (placeOf(deal, 'order') > now) return [];
-    const top = box.top + rowHeight * index;
-    const start = placeOf(deal, 'deliver');
-    const barOf = (key: 'receivable' | 'payable', done: number | null, y: number): FlowBar => {
-      const { sign, lag, kind } = ENDS[key];
-      const end = placeOf(deal + lag, kind);
-      return { key, from: xOf(start), to: xOf(end), filled: now >= start ? xOf(Math.min(now, end)) : null, y, height: barHeight, isDone: done !== null && done <= position, text: hasText ? sign + man(each[key]) : null };
-    };
+  const spanOf = (from: number, to: number, isDone: boolean): FlowSpan => ({ from: xOf(from), to: xOf(to), filled: now >= from ? xOf(Math.min(now, to)) : null, isDone });
+  const isPast = (record: number | null): boolean => record !== null && record <= position;
+
+  const rowOf = (deal: number, top: number): FlowRow => {
+    const each = all[deal - 1]!;
+    const { sales, costs, order, delivery, receive, advanced, pays } = each;
     const upper = top + (rowHeight - barHeight * 2 - between) / 2;
-    return [
-      {
-        deal,
-        sales: each.sales,
-        top,
-        height: rowHeight,
-        advance: each.advance === null ? null : { x: xOf(placeOf(deal, 'advance')), isDone: each.advance <= position },
-        bars: [barOf('receivable', each.receive, upper), barOf('payable', each.pay, upper + barHeight + between)],
-        hasSales,
-        delivery: each.delivery <= reached ? each.delivery : null,
-      },
-    ];
-  });
+    const [ordered, delivered] = [placeOf(deal, 'order'), placeOf(deal + developmentMonths - 1, 'deliver')];
+    const start = { x: xOf(delivered), isDone: now >= delivered };
+    const advance = advanced === null ? null : { x: xOf(placeOf(deal, 'advance')), isDone: isPast(advanced) };
+
+    const waiting = spanOf(delivered, placeOf(deal + developmentMonths - 1 + receiptLag, 'receive'), isPast(receive));
+    // 月ごとの、原価が出てから払うまで。翌月末の支払いでは、払う前に次の月の分が出るので、1 本につながる（P38）
+    const unpaid = costs.map((_, index) => ({ from: isLong ? placeOf(deal + index, 'work') : delivered, to: placeOf(deal + index + paymentLag, 'pay-cost'), isDone: isPast(pays[index]!) }));
+    const final = unpaid.at(-1)!;
+
+    /** 作りかけの棒の中の字。長いほうが入らなければ、額だけにする。途中の額の、いちばん長い字で決めるので、進めても変わらない */
+    const insideOf = (): FlowBar['inside'] => {
+      const spent = here.state.works.find((lot) => lot.deal === deal)?.amount ?? 0;
+      if (!hasText || isSmall || spent === 0) return null;
+      const x = advance === null ? xOf(ordered) + 6 : advance.x + radius + 4;
+      const sums = costs.map((_, index) => man(costs.slice(0, index + 1).reduce((sum, cost) => sum + cost, 0)));
+      const write = [text.flow.work, (amount: string) => amount].find((as) => x + widest(sums.map(as)) + radius + 2 <= start.x);
+      return write === undefined ? null : { x, text: write(man(spent)) };
+    };
+    const common = { height: barHeight, start: null, ends: [], text: null, inside: null };
+    const making: FlowBar = { ...common, key: 'workInProgress', y: upper, spans: [spanOf(ordered, delivered, isPast(delivery))], isDone: isPast(delivery), inside: insideOf() };
+    return {
+      deal,
+      sales,
+      costs,
+      top,
+      height: rowHeight,
+      advance,
+      bars: [
+        ...(isLong ? [making] : []),
+        { ...common, key: 'receivable', y: upper, spans: [waiting], start, ends: [{ x: waiting.to, isDone: waiting.isDone, text: null }], isDone: waiting.isDone, text: hasText ? received(each) : null },
+        {
+          ...common,
+          key: 'payable',
+          y: upper + barHeight + between,
+          spans: (paymentLag === 0 ? unpaid : [{ ...final, from: unpaid[0]!.from }]).map(({ from, to, isDone }) => spanOf(from, to, isDone)),
+          start: isLong ? null : start,
+          ends: unpaid.map(({ to, isDone }, index) => ({ x: xOf(to), isDone, text: hasParts ? man(costs[index]!) : null })),
+          isDone: final.isDone,
+          text: hasText ? paid(each) : null,
+        },
+      ],
+      hasSales,
+      goal: delivery !== null && delivery <= reached ? { kind: 'deliver', position: delivery } : isLong ? { kind: 'order', position: order } : null,
+    };
+  };
+  const rows = Array.from({ length: thisMonth - first + 1 }, (_, index) => first + index)
+    .filter((deal) => placeOf(deal, 'order') <= now)
+    .map((deal) => rowOf(deal, box.top + rowHeight * (deal - first)));
 
   const column = scale * MONTH;
-  const isRoomy = !isSmall && column > widthOf(monthOf(36), fontSize) + 4;
-  const every = column > fontSize * 1.5 ? 1 : 2;
-  const months = Array.from({ length: COLUMNS }, (_, index) => {
+  const isRoomy = !isSmall && column > widthOf(text.month(36), fontSize) + 4;
+  const every = Math.max(1, Math.ceil((fontSize * 1.5) / column));
+  const months = Array.from({ length: columnCount }, (_, index) => {
     const month = first + index;
     return { month, line: xOf((month - 1) * MONTH), x: xOf((month - 0.5) * MONTH), isNow: month === thisMonth, label: isRoomy ? ('full' as const) : index % every === 0 ? ('number' as const) : null };
   });
-  return { box, months, rows, now: xOf(now), radius: Math.min(isSmall ? 4 : 5, (barHeight + between) / 2) };
+  return { box, months, rows, now: xOf(now), radius, partSize };
 }

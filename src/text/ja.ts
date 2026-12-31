@@ -201,9 +201,19 @@ export const ja = {
     name: (receivables: number, receivable: string, payables: number, payable: string): string => `取引の流れ。まだ入金されていない売上 ${receivables} 件、${receivable} 万円。まだ払っていない原価 ${payables} 件、${payable} 万円`,
     /** 行のボタンの、読み上げの名前 */
     row: (month: number, sales: string): string => `${month} か月目の注文 ${sales} 万円。納品の直後へ`,
+    /** 開発が 2 か月以上の会社（UI-15）。読み上げの名前に足す文と、行のボタンの名前 */
+    works: (works: number, spent: string): string => `。作りかけの注文 ${works} 件、そこまでの原価 ${spent} 万円`,
+    longRow: (month: number, sales: string, costs: readonly string[], isDelivered: boolean): string => `${month} か月目の注文 ${sales} 万円。月ごとの原価は ${costs.join('、')} 万円。${isDelivered ? '納品の直後へ' : 'まだ納品していない。注文を受けた所へ'}`,
+    /** 作りかけの棒の中の字 */
+    work: (spent: string): string => `作りかけ ${spent}`,
     none: '注文が入ると、1 件が 1 行で出る。',
     note: '上の段は代金が入るまで、下の段は原価を払うまで。納品まで進んだ行を押すと、その納品の直後へ移る。薄い紫の丸が納品、右の端の丸が入金と支払いで、白抜きはまだのもの。',
     advance: '納品の前の丸は、前金。上の段の額は、前金を除いた残り。',
+    /** 開発が 2 か月以上の会社の、図の下の説明（設計書 6.8） */
+    long: {
+      note: '上の段は、作りかけの間と、代金が入るまで。境の薄い紫の丸が納品。下の段は、まだ払っていない原価がある間で、丸が毎月の支払い。白い丸は済んだもの、白抜きはまだのもの。右の端の額は、入る代金と、原価の全部。行を押すと、納品の直後へ、まだ納品していなければ、注文を受けた所へ移る。',
+      advance: '注文を受けた所の丸は、前金。上の段の額は、前金を除いた残り。',
+    },
     loan: '借入と返済は、注文につながらないので、ここには出ない。',
   },
 

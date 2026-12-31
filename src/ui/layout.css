@@ -570,8 +570,9 @@
   .history button {
     min-height: 1.5rem;
   }
-  /* 小さい図の行は、低くて指で選べない。大きい図に選べば押せる */
-  .mini [data-part='row'] {
+  /* 小さい図の行は、低くて指で選べない。大きい図に選べば押せる。大きい図でも、開発が長い会社の行が低くなる窓では押せなくする。履歴から移れる（設計書 6.8） */
+  .mini [data-part='row'],
+  [data-part='row'][data-low] {
     display: none;
   }
   input[type='range'] {

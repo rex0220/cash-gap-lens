@@ -93,16 +93,17 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
   const { session } = player;
   const before = comparedWith(player);
   const { state, shortage } = recordOf(session);
-  const { receivables, payables, balances } = state;
+  const { receivables, payables, works, balances } = state;
+  const isLong = session.run.conditions.developmentMonths > 1;
   const { capitalAndProfit, cash, gap } = gapOf(state);
   // 出していない図（狭い窓の、小さい図）は、大きさが 0 になる
   const size = measured === null || measured.width === 0 || measured.height === 0 ? null : { width: measured.width, height: measured.height, fontSize: chartTextOf(measured, isSmall), isSmall };
   const gapDrawn = figure === 'gap' && size !== null ? gapFigure(session, before, view, size, text) : null;
-  const flow = figure === 'flow' && size !== null ? flowFigure(session, size, text.month) : null;
+  const flow = figure === 'flow' && size !== null ? flowFigure(session, size, text) : null;
   const name =
     figure === 'gap'
       ? text.gap.name(man(capitalAndProfit), man(cash), man(gap), shortage && man(shortage.short), before !== null)
-      : text.flow.name(receivables.length, man(balances.receivable), payables.length, man(balances.payable));
+      : text.flow.name(receivables.length, man(balances.receivable), new Set(payables.map(({ deal }) => deal)).size, man(balances.payable)) + (isLong ? text.flow.works(works.length, man(balances.workInProgress)) : '');
   return (
     <div ref={measure} className="stage relative min-h-0 flex-1 overflow-hidden">
       {/* 読み上げでは、図の中身は 1 つの名前になるので、ボタンは外に置く */}
@@ -111,9 +112,18 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
         {flow !== null && size !== null ? <FlowChart figure={flow} size={size} text={text} /> : null}
       </div>
       {flow?.rows.length === 0 ? <p className="absolute inset-x-0 top-1/3 px-3 text-center text-xs text-muted">{text.flow.none}</p> : null}
-      {flow?.rows.map(({ deal, sales, top, height, delivery }) =>
-        delivery === null ? null : (
-          <button key={deal} type="button" data-part="row" aria-label={text.flow.row(deal, man(sales))} onClick={() => act((p) => seek(p, delivery))} style={{ top, height }} className="absolute inset-x-0 rounded-xs hover:bg-ink/8 focus-visible:-outline-offset-2" />
+      {flow?.rows.map(({ deal, sales, costs, top, height, goal }) =>
+        goal === null ? null : (
+          <button
+            key={deal}
+            type="button"
+            data-part="row"
+            data-low={!isSmall && height < 24 ? true : undefined}
+            aria-label={isLong ? text.flow.longRow(deal, man(sales), costs.map(man), goal.kind === 'deliver') : text.flow.row(deal, man(sales))}
+            onClick={() => act((p) => seek(p, goal.position))}
+            style={{ top, height }}
+            className="absolute inset-x-0 rounded-xs hover:bg-ink/8 focus-visible:-outline-offset-2"
+          />
         ),
       )}
       {gapDrawn?.splits.map(({ what, divergence, x, y }) => (
@@ -127,6 +137,7 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
   const { paymentLag, receiptLag, advanceRate, developmentMonths, loan } = session.run.conditions;
   const { capitalAndProfit, cash, gap } = gapOf(recordOf(session).state);
   const t = text.gap;
+  const flow = developmentMonths === 1 ? text.flow : text.flow.long;
   return (
     <>
       {/* 取引先への影響は、どちらの図でも、いつも先頭に書く（EXP-01） */}
@@ -138,7 +149,7 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
       )}
       {figure === 'gap' ? t.now(man(gap), man(capitalAndProfit), man(cash)) + text.space : null}
       {before === null ? null : <Compared session={session} before={before} figure={figure} text={text} />}
-      {(figure === 'gap' ? [t.note, ...(developmentMonths === 1 ? [] : [t.covered])] : [text.flow.note, ...(advanceRate === 0 ? [] : [text.flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
+      {(figure === 'gap' ? [t.note, ...(developmentMonths === 1 ? [] : [t.covered])] : [flow.note, ...(advanceRate === 0 ? [] : [flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
     </>
   );
 }

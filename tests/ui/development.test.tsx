@@ -1,31 +1,32 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useReducer, useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type Conditions, openSession } from '../../src/engine';
 import { EXPERIMENTS } from '../../src/samples';
 import { FIRST_VIEW, TABS, type View } from '../../src/share/view';
 import { type Language, TEXTS } from '../../src/text';
 import { createPlayer, type Player } from '../../src/ui/model/player';
 import { EquationPanel } from '../../src/ui/panels/EquationPanel';
-import { FigurePanel } from '../../src/ui/panels/FigurePanel';
+import { FigurePanel, MiniFigure } from '../../src/ui/panels/FigurePanel';
 import { ValuesPanel } from '../../src/ui/panels/ValuesPanel';
 import { company, MAN } from '../helpers';
-import { choose, comparing, drawn, equation, hintsIn, openExperiment, part, press, region, show, table } from './page';
+import { choose, comparing, drawn, equation, focus, hintsIn, openExperiment, part, press, region, show, table } from './page';
 
-// 開発が長い会社の、すき間の図・式の欄・表・「比べる」（UI-02・14、EXP-05、CMP-06、設計書 6.8）。
-// まだ画面では選べないので（6.13 の 5 より前）、状態を直に渡す。取引の流れと解説は、まだ長い会社を描けないので、置かない。
+// 開発が長い会社の、2 つの図・式の欄・表・「比べる」（UI-02・14・15、EXP-05、CMP-06、設計書 6.8）。
+// まだ画面では選べないので（6.13 の 5 より前）、状態を直に渡す。解説は、まだ長い会社の文が無いので、置かない。
 
 const [FLAT, LONG] = [company(), company({ developmentMonths: 4 })];
 const TAB = '値の欄';
 const NAME = /^「前」と「後」の/;
 
-function Panels({ first, tab, language }: { readonly first: Player; readonly tab: View['tab']; readonly language: Language }) {
+function Panels({ first, figure, tab, language }: { readonly first: Player; readonly figure: View['figure']; readonly tab: View['tab']; readonly language: Language }) {
   const [player, act] = useReducer((now: Player, operate: (player: Player) => Player) => operate(now), first);
-  const [view, setView] = useState<View>({ ...FIRST_VIEW, figure: 'gap', tab });
+  const [view, setView] = useState<View>({ ...FIRST_VIEW, figure, tab });
   const props = { player, act, view, onView: (change: Partial<View>) => setView((now) => ({ ...now, ...change })), text: TEXTS[language] };
   return (
     <>
       <FigurePanel {...props} />
+      <MiniFigure {...props} />
       <ValuesPanel {...props} />
       <EquationPanel player={player} text={TEXTS[language]} />
     </>
@@ -34,13 +35,14 @@ function Panels({ first, tab, language }: { readonly first: Player; readonly tab
 interface Scene {
   readonly before?: Conditions;
   readonly isComparing?: boolean;
+  readonly figure?: View['figure'];
   readonly tab?: View['tab'];
   readonly language?: Language;
 }
 /** 状態を直に渡して描く。「前」があれば、比べる */
-function showAt(after: Conditions, position: number, { before, isComparing = before !== undefined, tab = 'versus', language = 'ja' }: Scene = {}): void {
+function showAt(after: Conditions, position: number, { before, isComparing = before !== undefined, figure = 'gap', tab = 'versus', language = 'ja' }: Scene = {}): void {
   const session = openSession(after, before ?? null, { position, reached: position });
-  render(<Panels first={createPlayer({ session, isComparing, view: FIRST_VIEW, unit: 'transaction' })} tab={tab} language={language} />);
+  render(<Panels first={createPlayer({ session, isComparing, view: FIRST_VIEW, unit: 'transaction' })} figure={figure} tab={tab} language={language} />);
 }
 /** 図の、作りかけの塗りの形。塗っていなければ空 */
 const work = (): string => drawn('workInProgress').flatMap((each) => [...each.querySelectorAll('path')].map((path) => path.getAttribute('d'))).join('');
@@ -121,6 +123,79 @@ describe('図の下の、重ねて塗ることの 1 文（UI-02、設計書の P
     cleanup();
     showAt(LONG, 17, { language: 'en' });
     expect(note()).toMatch(/really cannot be made\. Below the cash line, accounts payable and the like are drawn over accounts receivable and work in progress\.$/);
+  });
+});
+
+describe('取引の流れ（UI-15、設計書 6.8）', () => {
+  const FLOW = { ja: '取引の流れ', en: 'Flow of deals' };
+  const rowsIn = (name: string): string[] => [...region(name).querySelectorAll('[data-part="row"]')].map((row) => row.getAttribute('aria-label')!);
+  const nameOf = (name: string): string => region(name).querySelector('[role="img"]')!.getAttribute('aria-label')!;
+
+  it('読み上げの名前に、作りかけの注文の数と、そこまでの原価を足す。支払いを待つ注文は、月ごとの分でなく、注文で数える', () => {
+    showAt(LONG, 17, { figure: 'flow' });
+    expect(nameOf(FLOW.ja)).toBe('取引の流れ。まだ入金されていない売上 2 件、200 万円。まだ払っていない原価 4 件、80 万円。作りかけの注文 3 件、そこまでの原価 120 万円');
+    cleanup();
+    showAt(company({ developmentMonths: 2, paymentLag: 1 }), 5, { figure: 'flow', language: 'en' });
+    // 2 か月目の納品の後: 1 か月目の注文は 2 か月ぶん、2 か月目の注文は 1 か月ぶんの原価を、まだ払っていない
+    expect(nameOf(FLOW.en)).toBe('Flow of deals (unit: ¥10,000). Sales not yet paid for: 1, 100 in total. Costs not yet paid: 2, 120 in total. Orders in progress: 1, 40 spent so far');
+  });
+
+  it('行を押すと、納品まで進んだ注文は納品の直後へ、まだの注文は受けた所へ移る。名前に、月ごとの原価と、移り先を書く（STP-04）', () => {
+    showAt(LONG, 17, { figure: 'flow' });
+    expect(rowsIn(FLOW.ja)).toEqual([
+      '1 か月目の注文 100 万円。月ごとの原価は 20、20、20、20 万円。納品の直後へ',
+      '2 か月目の注文 100 万円。月ごとの原価は 20、20、20、20 万円。納品の直後へ',
+      ...[3, 4, 5].map((month) => `${month} か月目の注文 100 万円。月ごとの原価は 20、20、20、20 万円。まだ納品していない。注文を受けた所へ`),
+    ]);
+    const name = rowsIn(FLOW.ja)[2]!;
+    focus(screen.getByRole('button', { name }));
+    press(name);
+    // 3 か月目の注文を受けた直後。現金は 200 − 20 − 40、作りかけは、1 か月目の注文に 40、2 か月目の注文に 20
+    expect([equation()['現金'], equation()['作りかけ'], rowsIn(FLOW.ja).length, document.activeElement!.getAttribute('aria-label')]).toEqual(['140', '60', 3, name]);
+    // 一度着いた納品へは、戻った後も移れる
+    press(rowsIn(FLOW.ja)[0]!);
+    expect([equation()['売掛金'], equation()['利益の累計'], rowsIn(FLOW.ja).length]).toEqual(['100（+100）', '20（+20）', 4]);
+  });
+
+  it('小さい図にも、同じ行とボタンがある。英語でも同じ', () => {
+    showAt(LONG, 17, { language: 'en' });
+    expect(rowsIn(FLOW.en).slice(1, 3)).toEqual(['Order of month 2, 100. Monthly costs: 20; 20; 20; 20. To just after its delivery', 'Order of month 3, 100. Monthly costs: 20; 20; 20; 20. Not delivered yet. To where the order came in']);
+  });
+
+  it('作りかけ・売掛金・買掛金の棒は、すき間の図と同じ色と模様。作りかけの棒の中に、そこまでの原価を書く（UI-15）', () => {
+    showAt(LONG, 17, { figure: 'flow' });
+    const deal = region(FLOW.ja).querySelector('[data-deal="3"]')!;
+    const fills = (key: string): (string | null)[] => [...deal.querySelectorAll(`[data-part="bar-${key}"] [data-part="filled"]`)].map((each) => each.getAttribute('fill'));
+    expect([fills('workInProgress'), fills('receivable'), fills('payable')]).toEqual([['url(#fill-workInProgress)'], [], Array(3).fill('url(#fill-payable)')]);
+    expect([deal.querySelector('[data-part="work"]')!.textContent, [...deal.querySelectorAll('[data-part="cost"]')].map((each) => each.textContent), [...deal.querySelectorAll('[data-part="amount"]')].map((each) => each.textContent)]).toEqual(['作りかけ 60', ['20', '20', '20', '20'], ['+100', '−80']]);
+  });
+
+  it('図の下の説明: 2 か月以上なら、作りかけの間・まだ払っていない間・丸・右の端の額・行の移り先を書く。前金の丸は、受けた所の丸', () => {
+    const { ja, en } = TEXTS;
+    showAt(company({ developmentMonths: 4, advanceRate: 30 }), 17, { figure: 'flow' });
+    expect(note()).toBe(ja.flow.long.note + ja.flow.long.advance);
+    for (const said of ['作りかけの間と、代金が入るまで', 'まだ払っていない原価がある間', '白い丸は済んだもの、白抜きはまだのもの', '原価の全部', 'まだ納品していなければ、注文を受けた所へ移る', '注文を受けた所の丸は、前金']) expect(note()).toContain(said);
+    expect(note()).not.toContain('納品の前の丸');
+    cleanup();
+    showAt(company({ developmentMonths: 4, advanceRate: 30, paymentLag: 1 }), 17, { figure: 'flow', language: 'en' });
+    expect(note()).toBe(`${en.gap.moved}${en.flow.long.note} ${en.flow.long.advance}`);
+    for (const said of ['in progress, then until the customer pays', 'while some of the cost is unpaid', 'White dots are done, hollow ones still to come', 'the whole cost', 'if not delivered yet, to where the order came in', 'where the order comes in is the deposit']) expect(note()).toContain(said);
+    cleanup();
+    showAt(FLAT, 17, { before: LONG, figure: 'flow' }); // いまの会社が 1 か月なら、これまでの文
+    expect(note().endsWith(ja.flow.note)).toBe(true);
+  });
+
+  it('行が 24 ピクセルより低い大きい図には、指で使う機械で押せなくする印を付ける（UI-13）。1 か月の会社の図には、付かない', () => {
+    const lows = (): number => region(FLOW.ja).querySelectorAll('[data-low]').length;
+    showAt(company({ developmentMonths: 6 }), 35, { figure: 'flow' });
+    expect([rowsIn(FLOW.ja).length, lows()]).toEqual([8, 0]);
+    cleanup();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 348, height: 172 } as DOMRect);
+    showAt(company({ developmentMonths: 6 }), 35, { figure: 'flow' });
+    expect([rowsIn(FLOW.ja).length, lows()]).toEqual([8, 8]);
+    cleanup();
+    showAt(FLAT, 17, { figure: 'flow' });
+    expect([rowsIn(FLOW.ja).length > 0, lows()]).toEqual([true, 0]);
   });
 });
 

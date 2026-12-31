@@ -175,9 +175,16 @@ export const en: Text = {
     title: 'Flow of deals',
     name: (receivables, receivable, payables, payable) => `Flow of deals (unit: ¥10,000). Sales not yet paid for: ${receivables}, ${receivable} in total. Costs not yet paid: ${payables}, ${payable} in total`,
     row: (month, sales) => `Order of month ${month}, ${sales}. To just after its delivery`,
+    works: (works, spent) => `. Orders in progress: ${works}, ${spent} spent so far`,
+    longRow: (month, sales, costs, isDelivered) => `Order of month ${month}, ${sales}. Monthly costs: ${costs.join('; ')}. ${isDelivered ? 'To just after its delivery' : 'Not delivered yet. To where the order came in'}`,
+    work: (spent) => `Work in progress ${spent}`,
     none: 'Each order appears here as one row.',
     note: 'The upper bar runs until the customer pays, the lower bar until the cost is paid. Select a row that has been delivered to go to just after its delivery. The pale purple dot is the delivery. The dots at the right ends are the receipt and the payment; hollow ones are still to come.',
     advance: 'The dot before the delivery is the deposit. The upper bar shows the amount without it.',
+    long: {
+      note: 'Upper bar: in progress, then until the customer pays; the pale purple dot is the delivery. Lower bar: while some of the cost is unpaid, with a dot for each monthly payment. White dots are done, hollow ones still to come. At the right ends: what the customer will pay, and the whole cost. Select a row to go to just after its delivery or, if not delivered yet, to where the order came in.',
+      advance: 'The dot where the order comes in is the deposit. The upper bar shows the amount without it.',
+    },
     loan: 'The loan does not belong to any order, so it is not shown here.',
   },
 

@@ -10,7 +10,7 @@ import { company, ENDS, MAN } from './helpers';
 const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
 const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
 
-/** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月の並び、`null` を受け取る */
+/** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月や額の並び、`null` を受け取る */
 const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.at': KINDS.flatMap((kind) => (kind === 'shortage' || kind === 'top-up' ? [[ONE, kind, 'pay-cost'], [ONE, kind, 'repay']] : [[ONE, kind, null]])),
   '.in': KINDS.map((kind) => [ONE, kind]),
@@ -23,6 +23,7 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.versus.noSplit.profit': [[true], [false]],
   '.versus.noSplit.cash': [[true], [false]],
   '.gaze.short': [[ONE, 'pay-cost', TWO], [ONE, 'repay', TWO]],
+  '.flow.longRow': [[ONE, TWO, [THREE, FOUR], true], [ONE, TWO, [THREE, FOUR], false]],
   '.gap.name': [[ONE, TWO, THREE, FOUR, true], [ONE, TWO, THREE, null, false]],
   '.values.needed.more': [[ONE, TWO], [ONE, null]],
   '.values.needed.tooMuch': [[ONE, TWO, THREE], [ONE, TWO, null]],
@@ -118,6 +119,8 @@ describe('2 つの言語の文（UI-06）', () => {
   it('仕訳と表の専門の言葉に、短い説明がある。行を押せるのは、納品まで進んだ所だけだと書く（GEN-05、UI-02、設計書 5.7・5.8・5.10）', () => {
     expect([TEXTS.ja, TEXTS.en].map(({ story: { debit, credit, accounts } }) => [debit, credit, accounts.capital])).toEqual([['借方（左）', '貸方（右）', '資本金（元手）'], ['Debit (left)', 'Credit (right)', 'Capital (money put in)']]);
     expect([TEXTS.ja.flow.note, TEXTS.en.flow.note]).toEqual([expect.stringContaining('納品まで進んだ行を押すと、その納品の直後へ移る'), expect.stringContaining('Select a row that has been delivered to go to just after its delivery')]);
+    // 開発が 2 か月以上の会社では、まだ納品していない行も押せる（6.8）
+    expect([TEXTS.ja.flow.long.note, TEXTS.en.flow.long.note]).toEqual([expect.stringContaining('納品の直後へ、まだ納品していなければ、注文を受けた所へ移る'), expect.stringContaining('just after its delivery or, if not delivered yet, to where the order came in')]);
   });
 
   it('言い切らない言葉、勧める言葉、「初めて」「唯一」が無い（BIZ-07、GEN-04、EXP-01）', () => {
