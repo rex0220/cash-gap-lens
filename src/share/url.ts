@@ -71,7 +71,7 @@ function readConditions(written: string, version: Version): Conditions | null {
   if (numbers.includes(null) || (numbers.length !== 8 && numbers.length !== 11)) return null;
   const [capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, amount, borrowMonth, repayMonth] = numbers as readonly number[] as readonly [number, number, number, number, number, number, number, number, number?, number?, number?];
   const loan = amount === undefined ? null : { amount: amount * MAN, borrowMonth: borrowMonth!, repayMonth: repayMonth! };
-  return { capital: capital * MAN, firstSales: firstSales * MAN, growth: growth * MAN, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, loan };
+  return { capital: capital * MAN, firstSales: firstSales * MAN, growth: growth * MAN, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, delay: null, loan };
 }
 /** 選ぶもの。書いてなければ usual。省くはずの usual と、知らないものは `null` */
 const readChoice = <T extends string | number>(written: string | undefined, choices: readonly T[], usual: T): T | null => (written === undefined ? usual : (choices.find((each) => each !== usual && String(each) === written) ?? null));

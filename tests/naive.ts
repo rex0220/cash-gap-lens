@@ -9,7 +9,7 @@ export interface Naive {
   readonly topUps: number;
 }
 
-export function naive({ capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, loan }: Conditions): Naive {
+export function naive({ capital, firstSales, growth, costRate, receiptLag, paymentLag, advanceRate, developmentMonths, delay, loan }: Conditions): Naive {
   /** 1 か月目から n か月目までに受けた注文の、額の合計（等差数列の和）の、ある割合 */
   const shareOfOrders = (n: number, percent: number): number => (n <= 0 ? 0 : ((n * firstSales + (growth * n * (n - 1)) / 2) * percent) / 100);
 
@@ -26,12 +26,20 @@ export function naive({ capital, firstSales, growth, costRate, receiptLag, payme
     return sum;
   };
 
+  /** 予定では入っているのに、まだ入っていない代金（BIZ-13・15） */
+  const lateIn = (month: number): number => {
+    if (delay === null) return 0;
+    const monthsAfterDelivery = month - (delay.deal + developmentMonths - 1);
+    const isWaiting = monthsAfterDelivery >= receiptLag && monthsAfterDelivery < receiptLag + delay.months;
+    return isWaiting ? shareOfOrders(delay.deal, 100 - advanceRate) - shareOfOrders(delay.deal - 1, 100 - advanceRate) : 0;
+  };
+
   const monthEndCash: number[] = [];
   const shortages: { month: number; payment: 'pay-cost' | 'repay'; short: number }[] = [];
   let topUps = 0;
   for (let month = 1; month <= 36; month += 1) {
     // 前金は受けた月に、残りは、納品した月から数えて、入金の時期に入る（BIZ-08・12）
-    const received = shareOfOrders(month, advanceRate) + shareOfOrders(month - (developmentMonths - 1) - receiptLag, 100 - advanceRate);
+    const received = shareOfOrders(month, advanceRate) + shareOfOrders(month - (developmentMonths - 1) - receiptLag, 100 - advanceRate) - lateIn(month);
     const borrowed = loan && month >= loan.borrowMonth ? loan.amount : 0;
     const repaidBefore = loan && month > loan.repayMonth ? loan.amount : 0;
     const repaidNow = loan && month === loan.repayMonth ? loan.amount : 0;

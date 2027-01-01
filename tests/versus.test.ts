@@ -47,11 +47,25 @@ describe('違う条件（CMP-06）', () => {
     }
   });
 
-  it('8 つのどれが違っても出る。順は、いつも同じ', () => {
-    const changes: Partial<Conditions> = { capital: 0, growth: 30 * MAN, costRate: 95, receiptLag: 1, paymentLag: 1, advanceRate: 30, developmentMonths: 4, loan: { amount: 80 * MAN, borrowMonth: 2, repayMonth: 5 } };
+  it('遅れる代金は、注文と月数の両方が違っても、1 つと数える（CMP-06、設計書 8.6）', () => {
+    const delay = { deal: 1, months: 1 };
+    expect(differencesOf(company({ delay }), company({ delay: { ...delay } }))).toEqual([]);
+    for (const other of [null, { ...delay, deal: 2 }, { ...delay, months: 3 }, { deal: 12, months: 2 }]) {
+      expect(differencesOf(company({ delay }), company({ delay: other }))).toEqual([{ key: 'delay', before: delay, after: other }]);
+      expect(differencesOf(company({ delay: other }), company({ delay }))).toEqual([{ key: 'delay', before: other, after: delay }]);
+    }
+    const all = [differencesOf(FLAT, company({ delay })), differencesOf(company({ delay }), company({ delay: { deal: 6, months: 2 } }))].map(([each]) => [TEXTS.ja, TEXTS.en].map((text) => writtenDifference(each!, text)));
+    expect(all).toEqual([
+      ['遅れる代金 無し → 1 か月目（1 か月遅れ）', 'Late receipt None → month 1 (1 month late)'],
+      ['遅れる代金 1 か月目（1 か月遅れ） → 6 か月目（2 か月遅れ）', 'Late receipt month 1 (1 month late) → month 6 (2 months late)'],
+    ]);
+  });
+
+  it('9 つのどれが違っても出る。順は、いつも同じ', () => {
+    const changes: Partial<Conditions> = { capital: 0, growth: 30 * MAN, costRate: 95, receiptLag: 1, paymentLag: 1, advanceRate: 30, developmentMonths: 4, delay: { deal: 3, months: 2 }, loan: { amount: 80 * MAN, borrowMonth: 2, repayMonth: 5 } };
     for (const [key, value] of Object.entries(changes)) expect(differencesOf(FLAT, company({ [key]: value })).map((each) => each.key)).toEqual([key]);
     const all = differencesOf(FLAT, company(changes));
-    expect(all.map((each) => writtenDifference(each, TEXT))).toEqual(['伸び（月） 0 → 30', '初めの元手 200 → 0', '原価の割合 80% → 95%', '前金 0% → 30%', '入金 翌々月末 → 翌月末', '支払い 当月末 → 翌月末', '開発 1 か月 → 4 か月', '借入 無し → 80（2 か月目に借り、5 か月目に返す）']);
+    expect(all.map((each) => writtenDifference(each, TEXT))).toEqual(['伸び（月） 0 → 30', '初めの元手 200 → 0', '原価の割合 80% → 95%', '前金 0% → 30%', '入金 翌々月末 → 翌月末', '支払い 当月末 → 翌月末', '開発 1 か月 → 4 か月', '遅れる代金 無し → 3 か月目（2 か月遅れ）', '借入 無し → 80（2 か月目に借り、5 か月目に返す）']);
   });
 });
 

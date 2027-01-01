@@ -104,6 +104,13 @@ describe('表どうしが、いつも合う（ACC-03、GEN-02）', () => {
     expect(run.records.flatMap(({ position, month }) => faultsOf(statementsAt(run, position), endBefore(run, month)).map((fault) => `${position} ${fault}`))).toEqual([]);
   });
 
+  it.each([1, 6, 12])('%d か月目の代金が遅れる会社の、すべての記録。遅れた入金は、営業の「入金」に入る（BIZ-15、設計書 8.7）', (deal) => {
+    for (const changes of [{}, { growth: 30 * MAN, advanceRate: 30, developmentMonths: 3, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 } }]) {
+      const run = runOf({ ...changes, delay: { deal, months: 2 } });
+      expect(run.records.flatMap(({ position, month }) => faultsOf(statementsAt(run, position), endBefore(run, month)).map((fault) => `${position} ${fault}`))).toEqual([]);
+    }
+  });
+
   it('範囲の端の組み合わせの、すべての月末と、初めの不足', () => {
     const faults: string[] = [];
     let count = 0;

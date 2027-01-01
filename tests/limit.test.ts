@@ -95,6 +95,12 @@ describe('伸びの上限（DEF-03、要件 7.1 の数値）', () => {
     expect([limitOf({ developmentMonths: 4, advanceRate: 30 }), limitOf({ developmentMonths: 4 })]).toEqual([30, 'short-at-zero']);
   });
 
+  it('6 か月目の代金が遅れる会社の上限は 4（要件 7.1）。1 か月目の代金が遅れると、伸び 0 でも不足する。遅れの無いときの上限 20 まで伸ばすと、8 か月目に 188 不足する（EXP-08）', () => {
+    const delay = { deal: 6, months: 1 };
+    expect([limitOf({ delay }), limitOf({ delay: { deal: 1, months: 1 } })]).toEqual([4, 'short-at-zero']);
+    expect(naive(company({ growth: 20 * MAN, delay })).shortages[0]).toEqual({ month: 8, payment: 'pay-cost', short: 188 * MAN });
+  });
+
   it('36 か月の中だけを調べる。37 か月目に不足する伸びは、上限の中に入る（P2）', () => {
     expect(limitOf({ capital: 995 * MAN, costRate: 95 })).toBe(26);
   });
@@ -111,11 +117,13 @@ describe('別に書いた計算で、伸びを 1 つずつ動かした結果と�
   );
   // 開発の月数は、1 か月のほかに、2〜6 か月を順に割り当てたものも調べる
   const long = all.map((conditions, index) => company({ ...conditions, developmentMonths: (index % 5) + 2 }));
-  const found = [...all, ...long, ...EXPERIMENTS.map(({ conditions }) => conditions)].map((conditions) => ({ conditions, limit: growthLimit(conditions), shorts: shortsByGrowth(conditions) }));
+  // 遅れる代金のある会社。開発が 1 か月のものと、2〜6 か月のものを、交互にする
+  const late = all.map((conditions, index) => company({ ...conditions, developmentMonths: index % 2 === 0 ? 1 : (index % 5) + 2, delay: { deal: ((index * 5) % 12) + 1, months: (index % 3) + 1 } }));
+  const found = [...all, ...long, ...late, ...EXPERIMENTS.map(({ conditions }) => conditions)].map((conditions) => ({ conditions, limit: growthLimit(conditions), shorts: shortsByGrowth(conditions) }));
 
   it('3 種類の答えが、どれも出ている', () => {
     const count = (kind: GrowthLimit['kind']): number => found.filter(({ limit }) => limit.kind === kind).length;
-    expect(found).toHaveLength(720 + EXPERIMENTS.length);
+    expect(found).toHaveLength(1080 + EXPERIMENTS.length);
     expect(Math.min(count('limit'), count('short-at-zero'), count('none-in-range'))).toBeGreaterThan(30);
   });
 
@@ -127,7 +135,7 @@ describe('別に書いた計算で、伸びを 1 つずつ動かした結果と�
       return shorts.slice(0, limit.growth / MAN + 1).includes(true) || above[0] !== true || limit.isShortAbove !== above.every(Boolean);
     });
     expect(wrong).toEqual([]);
-    // 開発が 1 か月なら、いつも、どれも不足する。v1.0.0 の文を変えない（TST-06）
+    // 開発が 1 か月なら、いつも、どれも不足する。v1.0.0 の文を変えない（TST-06）。遅れる代金があっても同じ（設計書 8.7）
     expect(found.filter(({ conditions, limit }) => conditions.developmentMonths === 1 && limit.kind === 'limit' && !limit.isShortAbove)).toEqual([]);
   });
 });

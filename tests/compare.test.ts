@@ -8,16 +8,18 @@ import { company, ENDS, endsWith, MAN, profitOf } from './helpers';
 const VALUES: Readonly<Record<Measure, (state: State) => number>> = { cash: ({ balances }) => balances.cash, profit: ({ balances }) => profitOf(balances) };
 const MEASURES = ['cash', 'profit'] as const;
 const runOf = (id: ExperimentId): Run => createRun(EXPERIMENTS.find((each) => each.id === id)!.conditions);
+/** 1 か月目の代金の遅れと、6 か月目の代金の遅れ（要件 7.1）。実験に足すまでは、条件を直に書く */
+const [LATE_FIRST, LATE_SIXTH] = [1, 6].map((deal) => createRun(company({ delay: { deal, months: 1 } }))) as [Run, Run];
 
 /** 1 か月の取引の順。要件の BIZ-01 から、直に書く */
-const ORDER = ['order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay'];
+const ORDER = ['order', 'advance', 'work', 'deliver', 'receive-late', 'receive', 'borrow', 'pay-cost', 'repay'];
 /** 記録の順の鍵: 月、取引の順、その中の順（不足、足した元手、支払い） */
 const keyOf = ({ records }: Run, position: number): readonly [number, number, number] => {
   const { month, kind, shortage } = records[position]!;
   if (kind === 'start') return [0, 0, 0];
   if (shortage) return [month, ORDER.indexOf(shortage.payment), -2];
   if (kind === 'top-up') return [month, ORDER.indexOf(records[position - 1]!.shortage!.payment), -1];
-  return [month, ORDER.indexOf(kind), 0];
+  return [month, ORDER.indexOf(kind === 'late' ? 'receive' : kind), 0]; // 入金の遅れは、予定どおりの入金と同じ所（BIZ-14、AD-33）
 };
 const keysOf = (run: Run) => run.records.map((_, position) => keyOf(run, position));
 type Key = ReturnType<typeof keyOf>;
@@ -52,10 +54,12 @@ function slowDivergence(run: Run, before: Run, what: Measure): Omit<Divergence, 
 
 /** いつも同じ並びで、条件の組を選ぶ（乱数は使わない）。半分は、1 つの条件だけが違う組にする */
 const FIELDS = ['capital', 'growth', 'costRate', 'receiptLag', 'paymentLag', 'advanceRate', 'loan'] as const;
-const ALL_FIELDS = [...FIELDS, 'developmentMonths'] as const;
+const ALL_FIELDS = [...FIELDS, 'developmentMonths', 'delay'] as const;
 const POOL: readonly Conditions[] = [...ENDS, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[0, 7, 30].flatMap((growth) => [70, 200, 640].map((capital) => company({ growth: growth * MAN, capital: capital * MAN, loan: { amount: 80 * MAN, borrowMonth: 1, repayMonth: 2 } })))];
 /** 開発の月数も、1〜6 か月で違う会社 */
 const LONG_POOL: readonly Conditions[] = POOL.map((conditions, index) => company({ ...conditions, developmentMonths: (index % 6) + 1 }));
+/** 遅れる代金も違う会社。4 社に 1 社は、遅れが無い */
+const LATE_POOL: readonly Conditions[] = POOL.map((conditions, index) => company({ ...conditions, developmentMonths: index % 2 === 0 ? 1 : (index % 6) + 1, delay: index % 4 === 0 ? null : { deal: ((index * 5) % 12) + 1, months: (index % 3) + 1 } }));
 const pairsOf = (pool: readonly Conditions[], fields: readonly (keyof Conditions)[], length: number): readonly (readonly [Run, Run])[] =>
   Array.from({ length }, (_, index) => {
     const a = pool[(index * 89) % pool.length]!;
@@ -63,11 +67,20 @@ const pairsOf = (pool: readonly Conditions[], fields: readonly (keyof Conditions
     const others = [...pool.slice((index * 151 + 37) % pool.length), ...pool].filter((each) => JSON.stringify(each[field]) !== JSON.stringify(a[field]));
     return [createRun(a), createRun(index % 2 === 0 ? others[0]! : { ...a, [field]: others[0]![field] })];
   });
-const PAIRS = [...pairsOf(POOL, FIELDS, 240), ...pairsOf(LONG_POOL, ['developmentMonths', ...FIELDS], 240)];
+/** 遅れだけが違う組（CMP-03・04）: 「前」だけが遅れる、「後」だけが遅れる、違う月の代金が遅れる、同じ代金が違う月数だけ遅れる */
+const DELAYS: readonly (readonly [Conditions['delay'], Conditions['delay']])[] = [
+  [null, { deal: 1, months: 1 }],
+  [{ deal: 6, months: 1 }, null],
+  [{ deal: 2, months: 3 }, { deal: 5, months: 2 }],
+  [{ deal: 4, months: 1 }, { deal: 4, months: 3 }],
+  [{ deal: 1, months: 2 }, { deal: 2, months: 1 }], // 同じ月に、2 つの会社の別の代金が入る
+];
+const LATE_PAIRS: readonly (readonly [Run, Run])[] = DELAYS.flatMap(([after, before]) => [company(), ...POOL.filter((_, index) => index % 67 === 5), ...LONG_POOL.filter((_, index) => index % 67 === 9)].map((conditions) => [createRun({ ...conditions, delay: after }), createRun({ ...conditions, delay: before })] as const));
+const PAIRS = [...pairsOf(POOL, FIELDS, 240), ...pairsOf(LONG_POOL, ['developmentMonths', ...FIELDS], 240), ...pairsOf(LATE_POOL, ['delay', 'developmentMonths', ...FIELDS], 240), ...LATE_PAIRS];
 
 describe('取引の場所（AD-15、CMP-03）', () => {
-  it('範囲の端の組と実験で、開発が何か月でも、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
-    for (const conditions of [...POOL, ...LONG_POOL]) {
+  it('範囲の端の組と実験で、開発が何か月でも、遅れる代金があっても、場所は 0 から必ず増え、月と取引の順と同じ並びになる', () => {
+    for (const conditions of [...POOL, ...LONG_POOL, ...LATE_POOL]) {
       const run = createRun(conditions);
       const places = placesOf(run);
       expect([places.length, places[0]]).toEqual([run.records.length, 0]);
@@ -88,6 +101,15 @@ describe('取引の場所（AD-15、CMP-03）', () => {
     expect(kinds.map((kind) => placeOf(1, kind))).toEqual([3, 6, 7, 9, 12, 15, 18, 21]);
     expect(kinds.map((kind) => placeOf(2, kind) - placeOf(1, kind))).toEqual(kinds.map(() => 24));
     expect(placesOf(long).slice(0, 10)).toEqual([0, 3, 6, 7, 15, 18, 27, 30, 31, 33]);
+  });
+
+  it('入金の遅れは、予定どおりの入金と同じ所。遅れた入金は、そのすぐ前（AD-33）', () => {
+    expect([placeOf(1, 'late'), placeOf(1, 'receive'), placeOf(1, 'receive-late')]).toEqual([12, 12, 11]);
+    const { records } = LATE_FIRST;
+    const [late, received] = ['late', 'receive-late'].map((kind) => records.findIndex((record) => record.kind === kind));
+    const places = placesOf(LATE_FIRST);
+    // 3 か月目の入金の遅れと、4 か月目の遅れた入金・月末の入金
+    expect([places[late!], places[received!], places[received! + 1]]).toEqual([48 + 12, 72 + 11, 72 + 12]);
   });
 });
 
@@ -158,9 +180,18 @@ describe('分かれ目（CMP-04、TST-04）', () => {
     expect(['long-1', 'long-advance-1'].map((id) => EXPERIMENTS.find((each) => each.id === id)!.before)).toEqual(['flat-1', 'long-1']);
   });
 
-  it('別の書き方と同じ。前と後を入れ替えても、同じ取引で分かれ、金額と、どちらにあるかが入れ替わる', () => {
+  it('1 か月目と 6 か月目の代金の遅れ（EXP-07）。利益は分かれず、現金は、入金の遅れで分かれる', () => {
+    const brief = (found: Divergence | null) => found && [found.month, found.kind, found.before / MAN, found.after / MAN, found.who, found.position];
+    const splits = [LATE_FIRST, LATE_SIXTH].map((run) => [divergenceOf(run, runOf('flat-1'), 'profit'), divergenceOf(run, runOf('flat-1'), 'cash')].map(brief));
+    expect(splits).toEqual([
+      [null, [3, 'late', 140, 40, 'both', 9]],
+      [null, [8, 'late', 240, 140, 'both', 29]],
+    ]);
+  });
+
+  it('別の書き方と同じ。前と後を入れ替えても、同じ所で分かれ、金額と、どちらにあるかが入れ替わる', () => {
     const swapped = { both: 'both', after: 'before', before: 'after' };
-    let found = 0;
+    let [found, overdue] = [0, 0];
     for (const [run, before] of PAIRS)
       for (const what of MEASURES) {
         const divergence = divergenceOf(run, before, what);
@@ -173,9 +204,14 @@ describe('分かれ目（CMP-04、TST-04）', () => {
         const { place, ...rest } = divergence;
         expect(rest).toEqual(slow);
         const back = divergenceOf(before, run, what)!;
-        expect([back.place, back.month, back.kind, back.before, back.after, back.who]).toEqual([place, rest.month, rest.kind, rest.after, rest.before, swapped[rest.who]]);
+        expect([back.place, back.month, back.before, back.after, back.who]).toEqual([place, rest.month, rest.after, rest.before, swapped[rest.who]]);
+        // 取引の名前は、いつも「後」の側から見たもの。片方だけが遅れると、同じ所が、入金の遅れと、予定どおりの入金になる（AD-33）
+        if (rest.who === 'both' && [rest.kind, back.kind].includes('late')) {
+          expect([rest.kind, back.kind].sort()).toEqual(['late', 'receive']);
+          overdue += 1;
+        } else expect(back.kind).toBe(rest.kind);
       }
-    expect(found).toBeGreaterThan(200);
+    expect([found > 300, overdue > 20]).toEqual([true, true]);
   });
 
   it('分かれ目より手前では、どの場所でも値が同じ。差は、その取引の動きだけで説明できる。違う条件が 1 つなら、移った所で値が違う', () => {

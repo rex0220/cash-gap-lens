@@ -12,7 +12,7 @@ const nameOf = ({ month, kind, payment }) => (month === 0 ? '始まり' : `${mon
 const termsOf = ({ cash, capital, sales, costOfSales, receivable, workInProgress, payable, advances, loan }, isLong) => [cash, capital, sales - costOfSales, receivable, ...(isLong ? [workInProgress] : []), payable, advances, loan].map(man);
 /** 結末の文（UI-09・19）。エンジンを通さずに、別に書いた計算から作る */
 function endingOf([capital, firstSales, , costRate, receiptLag, paymentLag, advanceRate], { growth, months, loan: [amount, borrowMonth, repayMonth] }) {
-  const { shortages: [first], monthEndCash } = naive({ capital: capital * 10_000, firstSales: firstSales * 10_000, growth: growth * 10_000, costRate, receiptLag, paymentLag, advanceRate, developmentMonths: months, loan: amount === undefined ? null : { amount: amount * 10_000, borrowMonth, repayMonth } });
+  const { shortages: [first], monthEndCash } = naive({ capital: capital * 10_000, firstSales: firstSales * 10_000, growth: growth * 10_000, costRate, receiptLag, paymentLag, advanceRate, developmentMonths: months, delay: null, loan: amount === undefined ? null : { amount: amount * 10_000, borrowMonth, repayMonth } });
   if (first !== undefined) return `${first.month} か月目の${KINDS[first.payment]}で ${man(first.short)} 足りない`;
   const lowest = Math.min(...monthEndCash);
   return `36 か月、足りる。月末の現金の最少は ${man(lowest)}（${monthEndCash.flatMap((cash, i) => (cash === lowest ? [i + 1] : [])).join('・')} か月目）`;

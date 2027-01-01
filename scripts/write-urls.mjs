@@ -80,11 +80,10 @@ const { version, companies } = list;
 // 画面と同じコードを、Vite に読ませる
 const server = await createServer({ configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, watch: null, hmr: false, ws: false } });
 const load = (/** @type {string} */ name) => server.ssrLoadModule(`/${name}.ts`);
-const [{ encodeShare, decodeShare }, { FIGURES, SPANS, TABS }, { asFirst, readingsOf }] = [await load('src/share/url'), await load('src/share/view'), await load('tests/readings')];
-/** @param {string} text */
-/** 読み出し。v1.0.0 の一覧は、そのころの形で書いてある */
-const readings = (/** @type {string} */ text) => (version === 1 ? asFirst(readingsOf(read(text))) : readingsOf(read(text)));
-const read = (text) => {
+const [{ encodeShare, decodeShare }, { FIGURES, SPANS, TABS }, { asFirst, asSecond, readingsOf }] = [await load('src/share/url'), await load('src/share/view'), await load('tests/readings')];
+/** 読み出し。どの一覧も、その版のころの形で書いてある */
+const readings = (/** @type {string} */ text) => (version === 1 ? asFirst : asSecond)(readingsOf(read(text)));
+const read = (/** @type {string} */ text) => {
   const result = decodeShare(text);
   if (!result.ok) throw new Error(`${result.problem}: ${text}`);
   return result.shared;

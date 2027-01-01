@@ -1,4 +1,4 @@
-// 条件から、36 か月ぶんの取引の記録を作る（設計書 3.3・3.4・6.4・6.5）。金額は円の整数。
+// 条件から、36 か月ぶんの取引の記録を作る（設計書 3.3・3.4・6.4・6.5・8.4）。金額は円の整数。
 import type { Conditions } from './conditions';
 import { frozen } from './frozen';
 import { type Balances, deliverEntry, ENTRIES, type Entry, NO_BALANCES, post } from './ledger';
@@ -6,14 +6,16 @@ import { type Balances, deliverEntry, ENTRIES, type Entry, NO_BALANCES, post } f
 /** 会社が動く月の数（ENG-04） */
 const MONTHS = 36;
 
-/** 毎月の取引。額が 0 の月は飛ばす */
-type MonthlyKind = 'order' | 'advance' | 'work' | 'deliver' | 'receive' | 'borrow' | 'pay-cost' | 'repay';
+/** 1 か月の中で、順に行うこと。額が 0 の月は飛ばす */
+type Step = 'order' | 'advance' | 'work' | 'deliver' | 'receive-late' | 'receive' | 'borrow' | 'pay-cost' | 'repay';
+/** 毎月の取引。遅れる代金の予定の月には、`receive` の代わりに `late`（入金の遅れ）を記録する（BIZ-14、AD-32） */
+export type MonthlyKind = Step | 'late';
 /** 現金が足りないと、できない取引 */
 type Payment = 'pay-cost' | 'repay';
 export type Kind = 'start' | MonthlyKind | 'shortage' | 'top-up';
 
 /** 1 か月の取引の順（BIZ-01）。入金を先、支払いを後にする（BIZ-02）。順は結末を左右するので、変えるときは要件から直す */
-export const MONTH_ORDER: readonly MonthlyKind[] = frozen(['order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay']);
+export const MONTH_ORDER: readonly Step[] = frozen(['order', 'advance', 'work', 'deliver', 'receive-late', 'receive', 'borrow', 'pay-cost', 'repay']);
 
 /** 割り切れない原価を、月ごとに分けるときの単位（円） */
 const COST_STEP = 100;
@@ -40,6 +42,11 @@ export function dealOf({ firstSales, growth, costRate, advanceRate, developmentM
   return frozen({ sales, advance: (sales * advanceRate) / 100, cost, costs });
 }
 
+/** `deal` か月目に受けた注文の代金（前金を除いた残り）が、入る予定の月。納品した月から数える */
+export const dueMonthOf = ({ developmentMonths, receiptLag }: Conditions, deal: number): number => deal + developmentMonths - 1 + receiptLag;
+/** その代金が、実際に入る月（AD-31）。記録を作る所、解説、図の、どれもこれを使う。36 か月より後のこともある */
+export const receiptMonthOf = (conditions: Conditions, deal: number): number => dueMonthOf(conditions, deal) + (conditions.delay?.deal === deal ? conditions.delay.months : 0);
+
 /** 注文 1 件ぶんの額 */
 export interface Lot {
   /** 何か月目に受けた注文の分か */
@@ -54,7 +61,7 @@ export interface Cost extends Lot {
 
 export interface State {
   readonly balances: Balances;
-  /** まだ入金されていない売上。古い順 */
+  /** まだ入金されていない売上。古い順。遅れる代金があれば、入る順とは限らない */
   readonly receivables: readonly Lot[];
   /** 作りかけの注文と、そこまでにかけた原価。古い順。開発が 1 か月なら、いつも空 */
   readonly works: readonly Lot[];
@@ -82,7 +89,7 @@ export interface TransactionRecord {
   readonly amount: number;
   /** 何か月目に受けた注文の分か（AD-05）。注文によらない取引と、いくつもの注文の分をまとめた取引（開発が 2 か月以上の、開発と原価の支払い）では `null` */
   readonly deal: number | null;
-  /** 帳簿が動かない記録（受注・不足・初めの元手 0 の始まり）では `null` */
+  /** 帳簿が動かない記録（受注・入金の遅れ・不足・初めの元手 0 の始まり）では `null` */
   readonly entry: Entry | null;
   /** 不足の記録だけが持つ */
   readonly shortage: Shortage | null;
@@ -109,8 +116,8 @@ interface Happening {
 }
 
 /** 取引の順を渡して動かす。違う順を渡すのは、順が結末を左右することを確かめるテストだけ（AD-12） */
-export function runInOrder(conditions: Conditions, order: readonly MonthlyKind[]): Run {
-  const { capital, receiptLag, paymentLag, developmentMonths, loan } = conditions;
+export function runInOrder(conditions: Conditions, order: readonly Step[]): Run {
+  const { capital, receiptLag, paymentLag, developmentMonths, delay, loan } = conditions;
   const isLong = developmentMonths > 1;
   const deals = Array.from({ length: MONTHS }, (_, index) => dealOf(conditions, index + 1));
   const records: TransactionRecord[] = [];
@@ -131,7 +138,14 @@ export function runInOrder(conditions: Conditions, order: readonly MonthlyKind[]
     record(month, { kind, amount, deal, entry: ENTRIES[kind](amount), changes });
   };
 
-  const transact = (month: number, kind: MonthlyKind): void => {
+  /** `deal` か月目の代金を、全部受け取る。売掛金が無ければ（初めの入金より前の月）、何もしない */
+  const receive = (month: number, kind: 'receive' | 'receive-late', deal: number): void => {
+    const [due, rest] = split(state.receivables, (lot) => lot.deal === deal);
+    const amount = totalOf(due);
+    if (amount > 0) record(month, { kind, amount, deal, entry: ENTRIES.receive(amount), changes: { receivables: rest } });
+  };
+
+  const transact = (month: number, kind: Step): void => {
     const { sales, advance } = deals[month - 1]!;
     switch (kind) {
       case 'order':
@@ -173,11 +187,14 @@ export function runInOrder(conditions: Conditions, order: readonly MonthlyKind[]
         });
         break;
       }
+      case 'receive-late':
+        if (delay !== null && receiptMonthOf(conditions, delay.deal) === month) receive(month, kind, delay.deal);
+        break;
       case 'receive': {
-        const deal = month - receiptLag - developmentMonths + 1;
-        const [due, rest] = split(state.receivables, (lot) => lot.deal === deal);
-        const amount = totalOf(due);
-        if (amount > 0) record(month, { kind, amount, deal, entry: ENTRIES.receive(amount), changes: { receivables: rest } });
+        const deal = month - receiptLag - developmentMonths + 1; // 予定の月が、この月の注文（`dueMonthOf` の逆）
+        if (delay?.deal !== deal) receive(month, kind, deal);
+        // 遅れる代金は、入らなかったことだけを記録する。帳簿も、売掛金も動かさない（BIZ-14・16）
+        else record(month, { kind: 'late', amount: totalOf(state.receivables.filter((lot) => lot.deal === deal)), deal });
         break;
       }
       case 'borrow':
@@ -201,7 +218,7 @@ export function runInOrder(conditions: Conditions, order: readonly MonthlyKind[]
   for (let month = 1; month <= MONTHS; month += 1) for (const kind of order) transact(month, kind);
 
   const firstShortage = records.find(({ kind }) => kind === 'shortage')?.position ?? null;
-  return frozen({ conditions: { ...conditions, loan: loan && { ...loan } }, records, firstShortage });
+  return frozen({ conditions: { ...conditions, delay: delay && { ...delay }, loan: loan && { ...loan } }, records, firstShortage });
 }
 
 const totalOf = (lots: readonly Lot[]): number => lots.reduce((sum, { amount }) => sum + amount, 0);

@@ -1,6 +1,6 @@
 // 記録の列の上での、位置の移動（設計書 3.6）。計算はしない。操作のたびに新しい値を返す（AD-07）。
 import { divergenceOf, type Measure } from './compare';
-import type { Conditions, Loan } from './conditions';
+import type { Conditions } from './conditions';
 import { frozen } from './frozen';
 import { createRun, type Run } from './run';
 
@@ -79,10 +79,10 @@ export function seek(session: Session, position: number): Session {
 /** いまの条件の初めに戻す（STP-07）。「前」は残す */
 export const reset = ({ run, before }: Session): Session => opened(run, before);
 
-const isSameLoan = (a: Loan | null, b: Loan | null): boolean =>
-  a === null || b === null ? a === b : a.amount === b.amount && a.borrowMonth === b.borrowMonth && a.repayMonth === b.repayMonth;
-const isSame = (a: Conditions, b: Conditions): boolean =>
-  (Object.keys(a) as (keyof Conditions)[]).every((key) => (key === 'loan' ? isSameLoan(a.loan, b.loan) : a[key] === b[key]));
+/** 数か、「無し」か、数の組（遅れる代金、借入）。組は、中の数で比べる */
+const isSameValue = (a: Conditions[keyof Conditions], b: Conditions[keyof Conditions]): boolean =>
+  typeof a === 'object' && a !== null && typeof b === 'object' && b !== null ? (Object.keys(a) as (keyof typeof a)[]).every((key) => a[key] === b[key]) : a === b;
+const isSame = (a: Conditions, b: Conditions): boolean => (Object.keys(a) as (keyof Conditions)[]).every((key) => isSameValue(a[key], b[key]));
 
 /**
  * 条件を変え、初めの月からやり直す。変える前の結果は「前」として残す（STP-05）。`keepBefore` なら、「前」を留める（CMP-02）。

@@ -12,7 +12,9 @@ const kinds: Readonly<Record<Kind, string>> = {
   advance: '前金の入金',
   work: '開発を進める',
   deliver: '納品',
+  'receive-late': '遅れた入金',
   receive: '入金',
+  late: '入金の遅れ',
   borrow: '借入',
   'pay-cost': '原価の支払い',
   repay: '借入の返済',
@@ -149,6 +151,7 @@ export const ja = {
     receiptLag: '入金',
     paymentLag: '支払い',
     developmentMonths: '開発',
+    delay: '遅れる代金',
     loan: '借入',
     ...loan,
     lags: ['当月末', '翌月末', '翌々月末'] as readonly string[],
@@ -156,6 +159,8 @@ export const ja = {
     months: (months: number): string => `${months} か月`,
     noLoan: '無し',
     hasLoan: 'あり',
+    /** 遅れる代金の全部を、1 つに書く */
+    wholeDelay: (deal: number, months: number): string => `${deal} か月目（${months} か月遅れ）`,
     /** 借入の全部を、1 つに書く */
     wholeLoan: (amount: string, borrowMonth: number, repayMonth: number): string => `${amount}（${borrowMonth} か月目に借り、${repayMonth} か月目に返す）`,
     money: (written: string): string => `${written} 万円`,

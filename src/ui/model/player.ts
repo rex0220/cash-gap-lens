@@ -30,8 +30,8 @@ export const SPEEDS = [0.5, 1, 2] as const;
 export type Speed = (typeof SPEEDS)[number];
 export const UNITS = ['transaction', 'month'] as const satisfies readonly StepUnit[];
 
-/** 借入のほかの、変えられる条件 */
-export type ConditionKey = Exclude<keyof Conditions, 'firstSales' | 'loan'>;
+/** 遅れる代金と借入のほかの、変えられる条件 */
+export type ConditionKey = Exclude<keyof Conditions, 'firstSales' | 'delay' | 'loan'>;
 type LoanMonth = 'borrowMonth' | 'repayMonth';
 
 /** 続けて変えている条件（AD-18）。借入は、額と 2 つの月を合わせて 1 つ */

@@ -4,6 +4,8 @@ import { conditions, type Json } from './helpers';
 
 /** 借りる月と返す月がいちばん離れた借入。片方の月だけを端から端まで変えられる */
 const loan = (changes: Json = {}): Json => ({ amount: 1_000_000, borrowMonth: 1, repayMonth: 36, ...changes });
+/** 遅れる代金 */
+const delay = (changes: Json = {}): Json => ({ deal: 1, months: 1, ...changes });
 const without = (json: Json, ...keys: string[]): Json => Object.fromEntries(Object.entries(json).filter(([key]) => !keys.includes(key)));
 
 /** 知らせを「種類 場所」の並びにする。順と件数も確かめられる */
@@ -21,13 +23,15 @@ const RANGES: [where: string, min: number, max: number, step: number][] = [
   ['paymentLag', 0, 1, 1],
   ['advanceRate', 0, 50, 10],
   ['developmentMonths', 1, 6, 1],
+  ['delay.deal', 1, 12, 1],
+  ['delay.months', 1, 3, 1],
   ['loan.amount', 10_000, 3_000_000, 10_000],
   ['loan.borrowMonth', 1, 35, 1],
   ['loan.repayMonth', 2, 36, 1],
 ];
 const withValue = (where: string, value: unknown): Json => {
   const [key = '', inner] = where.split('.');
-  return conditions({ [key]: inner === undefined ? value : loan({ [inner]: value }) });
+  return conditions({ [key]: inner === undefined ? value : (key === 'delay' ? delay : loan)({ [inner]: value }) });
 };
 
 describe('読める条件（DEF-01）', () => {
@@ -39,6 +43,10 @@ describe('読める条件（DEF-01）', () => {
   it('借入のある条件を読める', () => {
     const json = conditions({ growth: 300_000, loan: { amount: 1_000_000, borrowMonth: 3, repayMonth: 12 } });
     expect(parseConditions(json)).toEqual({ ok: true, conditions: json });
+  });
+
+  it('遅れる代金のある条件を読める。借入とも、一緒に持てる（BIZ-13）', () => {
+    for (const json of [conditions({ delay: delay({ deal: 6 }) }), conditions({ delay: delay({ deal: 12, months: 3 }), loan: loan() })]) expect(parseConditions(json)).toEqual({ ok: true, conditions: json });
   });
 
   it.each(RANGES)('%s は、%d から %d まで、%d きざみの値をすべて読める', (where, min, max, step) => {
@@ -53,8 +61,8 @@ describe('読める条件（DEF-01）', () => {
   });
 
   it('CONDITION_RANGES は、要件の範囲と同じ', () => {
-    const { loan: inner, ...outer } = CONDITION_RANGES;
-    const all = [...Object.entries(outer), ...Object.entries(inner).map(([key, range]) => [`loan.${key}`, range] as const)];
+    const { delay: late, loan: inner, ...outer } = CONDITION_RANGES;
+    const all = [...Object.entries(outer), ...Object.entries(late).map(([key, range]) => [`delay.${key}`, range] as const), ...Object.entries(inner).map(([key, range]) => [`loan.${key}`, range] as const)];
     expect(all.map(([where, { min, max, step }]) => [where, min, max, step])).toEqual(RANGES);
   });
 
@@ -99,6 +107,14 @@ describe('誤りの種類（DEF-01、設計書 3.2 の表）', () => {
     ['"__proto__" という名前の項目', JSON.parse(JSON.stringify(conditions()).replace('{', '{"__proto__":{"capital":0},')), ['unknown __proto__']],
     ['項目が無い', without(conditions(), 'growth'), ['missing growth']],
     ['loan が無い', without(conditions(), 'loan'), ['missing loan']],
+    ['delay が無い', without(conditions(), 'delay'), ['missing delay']],
+    ['遅れの中の知らない項目', conditions({ delay: delay({ amount: 1 }) }), ['unknown delay.amount']],
+    ['遅れの中の項目が無い', conditions({ delay: without(delay(), 'months') }), ['missing delay.months']],
+    ['遅れの中の文字列の数', conditions({ delay: delay({ deal: '1' }) }), ['type delay.deal']],
+    ['遅れの中の null', conditions({ delay: delay({ months: null }) }), ['type delay.months']],
+    ['遅れの中の両方が 0', conditions({ delay: delay({ deal: 0, months: 0 }) }), ['range delay.deal', 'range delay.months']],
+    ['delay が数', conditions({ delay: 1 }), ['type delay']],
+    ['delay が配列', conditions({ delay: [1, 1] }), ['type delay']],
     ['借入の中の項目が無い', conditions({ loan: without(loan(), 'amount') }), ['missing loan.amount']],
     ['文字列の数', conditions({ capital: '2000000' }), ['type capital']],
     ['loan のほかの null', conditions({ growth: null }), ['type growth']],
@@ -127,11 +143,12 @@ describe('誤りの種類（DEF-01、設計書 3.2 の表）', () => {
       return Object.create(Object.defineProperties({}, Object.fromEntries(Object.keys(fields).map((key) => [key, { get }]))));
     };
     expect(faults(inheriting(conditions()))).toEqual(Object.keys(conditions()).map((key) => `missing ${key}`));
+    expect(faults(conditions({ delay: inheriting(delay()) }))).toEqual(['missing delay.deal', 'missing delay.months']);
     expect(faults(conditions({ loan: inheriting(loan()) }))).toEqual(['missing loan.amount', 'missing loan.borrowMonth', 'missing loan.repayMonth']);
   });
 
   it('2 つ以上の誤りを、型に書いた順でまとめて返す。知らない項目は最後', () => {
-    const input = { extra: 1, loan: { other: 1, repayMonth: 1, amount: 5 }, advanceRate: 15, costRate: '80', capital: 10_005_000 };
+    const input = { extra: 1, loan: { other: 1, repayMonth: 1, amount: 5 }, delay: { another: 1, months: 4 }, advanceRate: 15, costRate: '80', capital: 10_005_000 };
     expect(faults(input)).toEqual([
       'range capital',
       'missing firstSales',
@@ -141,10 +158,13 @@ describe('誤りの種類（DEF-01、設計書 3.2 の表）', () => {
       'missing paymentLag',
       'step advanceRate',
       'missing developmentMonths',
+      'missing delay.deal',
+      'range delay.months',
       'range loan.amount',
       'missing loan.borrowMonth',
       'range loan.repayMonth',
       'unknown extra',
+      'unknown delay.another',
       'unknown loan.other',
     ]);
   });
@@ -152,26 +172,28 @@ describe('誤りの種類（DEF-01、設計書 3.2 の表）', () => {
   it('知らない項目が 15 万個あっても、例外にせず、全部を知らせる', () => {
     const extra = Object.fromEntries(Array.from({ length: 150_000 }, (_, index) => [`x${index}`, 0]));
     expect(faults(conditions(extra))).toHaveLength(150_000);
-    expect(faults(conditions({ loan: loan(extra) }))).toHaveLength(150_000);
+    for (const inner of [{ delay: delay(extra) }, { loan: loan(extra) }]) expect(faults(conditions(inner))).toHaveLength(150_000);
   });
 });
 
 describe('返した値は変わらない（ENG-03）', () => {
   it('渡した値を後で書き換えても、条件は変わらない', () => {
-    const inner = loan();
-    const json = conditions({ loan: inner });
+    const [late, inner] = [delay(), loan()];
+    const json = conditions({ delay: late, loan: inner });
     const result = parseConditions(json);
+    late.deal = 5;
     inner.amount = 5;
     json.capital = 5;
-    expect(result).toEqual({ ok: true, conditions: conditions({ loan: loan() }) });
+    expect(result).toEqual({ ok: true, conditions: conditions({ delay: delay(), loan: loan() }) });
   });
 
   it('渡した値は凍結しない。返した条件・標準の値・範囲は、中まで凍結してある', () => {
-    const inner = loan();
-    const json = conditions({ loan: inner });
+    const [late, inner] = [delay(), loan()];
+    const json = conditions({ delay: late, loan: inner });
     const result = parseConditions(json);
-    expect([json, inner].some(Object.isFrozen)).toBe(false);
+    expect([json, late, inner].some(Object.isFrozen)).toBe(false);
     if (!result.ok) throw new Error('読めるはずの条件');
-    expect([result, result.conditions, result.conditions.loan, STANDARD, CONDITION_RANGES, CONDITION_RANGES.loan, CONDITION_RANGES.loan.amount].every(Object.isFrozen)).toBe(true);
+    const { delay: kept, loan: own } = result.conditions;
+    expect([result, result.conditions, kept, own, STANDARD, CONDITION_RANGES, CONDITION_RANGES.delay, CONDITION_RANGES.delay.deal, CONDITION_RANGES.loan, CONDITION_RANGES.loan.amount].every((each) => each !== null && Object.isFrozen(each))).toBe(true);
   });
 });

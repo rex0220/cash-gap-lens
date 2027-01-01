@@ -221,13 +221,14 @@ describe('同じ条件なら同じ結果で、返した値は変わらない（E
   });
 
   it('渡した条件を写して持つ。渡した値は凍結せず、後で書き換えられても変わらない', () => {
-    const inner = { ...loan };
-    const mine = conditions({ ...GROWING, loan: inner }) as unknown as { -readonly [Key in keyof Conditions]: Conditions[Key] };
+    const [late, inner] = [{ deal: 6, months: 1 }, { ...loan }];
+    const mine = conditions({ ...GROWING, delay: late, loan: inner }) as unknown as { -readonly [Key in keyof Conditions]: Conditions[Key] };
     const run = createRun(mine);
-    expect([mine, inner].some(Object.isFrozen)).toBe(false);
+    expect([mine, late, inner].some(Object.isFrozen)).toBe(false);
     mine.growth = 0;
+    late.deal = 1;
     inner.amount = 0;
-    expect(run.conditions).toEqual(company({ ...GROWING, loan }));
+    expect(run.conditions).toEqual(company({ ...GROWING, delay: { deal: 6, months: 1 }, loan }));
   });
 
   it('記録・仕訳・状態・内訳まで凍結してある', () => {

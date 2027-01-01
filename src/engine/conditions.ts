@@ -9,6 +9,14 @@ export interface Loan {
   readonly repayMonth: number;
 }
 
+/** 1 件だけ遅れて入る代金（BIZ-13） */
+export interface Delay {
+  /** 何か月目に受けた注文の代金か */
+  readonly deal: number;
+  /** 予定の月から、何か月遅れて入るか */
+  readonly months: number;
+}
+
 export interface Conditions {
   /** 初めの元手（円） */
   readonly capital: number;
@@ -26,6 +34,8 @@ export interface Conditions {
   readonly advanceRate: number;
   /** 開発の月数。注文を受けた月から、納品する月まで（1 なら、受けた月に納品する） */
   readonly developmentMonths: number;
+  /** 遅れる代金。どれも遅れなければ `null` */
+  readonly delay: Delay | null;
   readonly loan: Loan | null;
 }
 
@@ -49,12 +59,16 @@ export const CONDITION_RANGES = frozen({
   paymentLag: { min: 0, max: 1, step: 1 },
   advanceRate: { min: 0, max: 50, step: 10 },
   developmentMonths: { min: 1, max: 6, step: 1 },
+  delay: {
+    deal: { min: 1, max: 12, step: 1 },
+    months: { min: 1, max: 3, step: 1 },
+  },
   loan: {
     amount: { min: YEN_STEP, max: 3_000_000, step: YEN_STEP },
     borrowMonth: { min: 1, max: 35, step: 1 },
     repayMonth: { min: 2, max: 36, step: 1 },
   },
-} satisfies Record<Exclude<keyof Conditions, 'firstSales' | 'loan'>, Range> & { loan: Record<keyof Loan, Range> });
+} satisfies Record<Exclude<keyof Conditions, 'firstSales' | 'delay' | 'loan'>, Range> & { delay: Record<keyof Delay, Range>; loan: Record<keyof Loan, Range> });
 
 /** 標準の値（DEF-01） */
 export const STANDARD: Conditions = frozen({
@@ -66,6 +80,7 @@ export const STANDARD: Conditions = frozen({
   paymentLag: 0,
   advanceRate: 0,
   developmentMonths: 1,
+  delay: null,
   loan: null,
 });
 
@@ -93,8 +108,8 @@ const within =
     return value % step === 0 ? null : 'step';
   };
 
-/** 項目の並びは、`Conditions` と `Loan` の型と同じにする（知らせの順になる） */
-const NUMBERS: Readonly<Record<Exclude<keyof Conditions, 'loan'>, Check>> = {
+/** 項目の並びは、`Conditions`・`Delay`・`Loan` の型と同じにする（知らせの順になる） */
+const NUMBERS: Readonly<Record<Exclude<keyof Conditions, 'delay' | 'loan'>, Check>> = {
   capital: within(CONDITION_RANGES.capital),
   firstSales: (value) => (value === FIRST_SALES ? null : 'fixed'),
   growth: within(CONDITION_RANGES.growth),
@@ -103,6 +118,10 @@ const NUMBERS: Readonly<Record<Exclude<keyof Conditions, 'loan'>, Check>> = {
   paymentLag: within(CONDITION_RANGES.paymentLag),
   advanceRate: within(CONDITION_RANGES.advanceRate),
   developmentMonths: within(CONDITION_RANGES.developmentMonths),
+};
+const DELAY: Readonly<Record<keyof Delay, Check>> = {
+  deal: within(CONDITION_RANGES.delay.deal),
+  months: within(CONDITION_RANGES.delay.months),
 };
 const LOAN: Readonly<Record<keyof Loan, Check>> = {
   amount: within(CONDITION_RANGES.loan.amount),
@@ -147,27 +166,28 @@ function checkNumbers<Key extends string>(fields: Fields, parent: string, checks
   return { values, faults };
 }
 
-interface CheckedLoan {
-  readonly loan: Loan | null;
+/** 「無し」か、いくつかの数の組（遅れる代金、借入） */
+interface CheckedPart<Key extends string> {
+  /** 誤りが 1 件でもあれば、呼ぶ側は使わない。無しか、読めなければ `null` */
+  readonly values: Partial<Record<Key, number>> | null;
   readonly faults: readonly Diagnostic[];
   readonly unknown: readonly Diagnostic[];
 }
 
-function checkLoan(fields: Fields): CheckedLoan {
-  const failed = (kind: DiagnosticKind): CheckedLoan => ({ loan: null, faults: [{ where: 'loan', kind }], unknown: [] });
-  if (!Object.hasOwn(fields, 'loan')) return failed('missing');
-  const { loan } = fields;
-  if (loan === null) return { loan: null, faults: [], unknown: [] };
-  if (!isFields(loan)) return failed('type');
+function checkPart<Key extends string>(fields: Fields, name: string, checks: Readonly<Record<Key, Check>>): CheckedPart<Key> {
+  const failed = (kind: DiagnosticKind): CheckedPart<Key> => ({ values: null, faults: [{ where: name, kind }], unknown: [] });
+  if (!Object.hasOwn(fields, name)) return failed('missing');
+  const part = fields[name];
+  if (part === null) return { values: null, faults: [], unknown: [] };
+  if (!isFields(part)) return failed('type');
+  return { ...checkNumbers(part, name, checks), unknown: unknownKeys(part, name, Object.keys(checks)) };
+}
 
-  const { values, faults } = checkNumbers(loan, 'loan', LOAN);
-  const { borrowMonth, repayMonth } = values;
+function checkLoan(fields: Fields): CheckedPart<keyof Loan> {
+  const loan = checkPart(fields, 'loan', LOAN);
+  const { borrowMonth, repayMonth } = loan.values ?? {};
   const isBackward = borrowMonth !== undefined && repayMonth !== undefined && repayMonth <= borrowMonth;
-  return {
-    loan: values as Loan, // 誤りが 1 件でもあれば、呼ぶ側は使わない
-    faults: isBackward ? [...faults, { where: 'loan.repayMonth', kind: 'order' }] : faults,
-    unknown: unknownKeys(loan, 'loan', Object.keys(LOAN)),
-  };
+  return isBackward ? { ...loan, faults: [...loan.faults, { where: 'loan.repayMonth', kind: 'order' }] } : loan;
 }
 
 /** 信用しない値を検査する（DEF-01）。誤りは、まとめて返す。返す条件は写しで、渡した値を後で書き換えても変わらない */
@@ -175,9 +195,9 @@ export function parseConditions(value: unknown): ConditionsResult {
   if (!isFields(value)) return frozen({ ok: false, diagnostics: [{ where: '', kind: 'type' }] });
 
   const numbers = checkNumbers(value, '', NUMBERS);
-  const { loan, faults, unknown } = checkLoan(value);
-  const diagnostics = [...numbers.faults, ...faults, ...unknownKeys(value, '', [...Object.keys(NUMBERS), 'loan']), ...unknown];
+  const [delay, loan] = [checkPart(value, 'delay', DELAY), checkLoan(value)];
+  const diagnostics = [...numbers.faults, ...delay.faults, ...loan.faults, ...unknownKeys(value, '', [...Object.keys(NUMBERS), 'delay', 'loan']), ...delay.unknown, ...loan.unknown];
   if (diagnostics.length > 0) return frozen({ ok: false, diagnostics });
   // 誤りが無ければ、すべての項目がそろっている
-  return frozen({ ok: true, conditions: { ...numbers.values, loan } as Conditions });
+  return frozen({ ok: true, conditions: { ...numbers.values, delay: delay.values, loan: loan.values } as Conditions });
 }

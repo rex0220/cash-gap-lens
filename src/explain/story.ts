@@ -1,6 +1,6 @@
 // いま起きたことの解説（UI-03・04・16、EXP-05、設計書 5.10・6.9）。記録と条件から場面を 1 つ選び、書く値をまとめる。文は持たない。
 // 実験の名前では選ばない（AD-19）。同じ条件なら、どこから開いても、同じ解説になる。金額は円。
-import { crossingOf, type Crossing, deliveryOf, type Divergence, divergenceOf, type Entry, type Kind, type Lot, type Measure, orderOf, placesOf, type Run, type Shortage, statementsAt } from '../engine';
+import { crossingOf, type Crossing, deliveryOf, type Divergence, divergenceOf, type Entry, type Kind, type Lot, type Measure, orderOf, placesOf, receiptMonthOf, type Run, type Shortage, statementsAt } from '../engine';
 import { differencesOf } from './differences';
 
 /** どの支払いか */
@@ -34,7 +34,9 @@ export type Scene =
   | { readonly kind: 'work'; readonly month: number; readonly amount: number; readonly parts: readonly Lot[]; readonly payMonth: number }
   /** `deal` は、注文を受けた月。`rest` は、後から入る代金。`receiveMonth` と `payMonth` は、代金が入る月と、原価を払う月（開発が 1 か月のときだけ、文に書く） */
   | { readonly kind: 'deliver'; readonly isLong: boolean; readonly deal: number; readonly month: number; readonly sales: number; readonly cost: number; readonly profit: number; readonly rest: number; readonly hasAdvance: boolean; readonly receiveMonth: number; readonly payMonth: number }
-  | { readonly kind: 'receive'; readonly isLong: boolean; readonly month: number; readonly deal: number; readonly deliverMonth: number; readonly amount: number; readonly hasAdvance: boolean }
+  | { readonly kind: 'receive' | 'receive-late'; readonly isLong: boolean; readonly month: number; readonly deal: number; readonly deliverMonth: number; readonly amount: number; readonly hasAdvance: boolean }
+  /** 入金の遅れ（8.9）。`receiveMonth` は、代金が実際に入る月 */
+  | { readonly kind: 'late'; readonly deal: number; readonly amount: number; readonly receiveMonth: number }
   | { readonly kind: 'borrow'; readonly amount: number; readonly repayMonth: number }
   | {
       readonly kind: 'pay-cost';
@@ -167,6 +169,9 @@ function sceneAt(run: Run, position: number): Scene {
       const { profit } = movedAt(run, position);
       return { kind, isLong, deal: deal!, month, sales: amount, cost: amount - profit, profit, rest: state.receivables.at(-1)!.amount, hasAdvance, receiveMonth: month + receiptLag, payMonth: month + paymentLag };
     }
+    case 'late':
+      return { kind, deal: deal!, amount, receiveMonth: receiptMonthOf(conditions, deal!) };
+    case 'receive-late':
     case 'receive':
       return { kind, isLong, month, deal: deal!, deliverMonth: deal! + developmentMonths - 1, amount, hasAdvance };
     case 'borrow':

@@ -269,6 +269,15 @@ describe('やり直す（STP-05・STP-07）', () => {
     }
   });
 
+  it('遅れる代金は、注文と月数が同じなら、同じ条件とみなす。「前」も替わらない（BIZ-13）', () => {
+    const late = company({ delay: { deal: 6, months: 1 } });
+    const session = after(late, 2);
+    const again = { ...late, delay: { ...late.delay! } };
+    expect([changeConditions(session, again), changeConditions(session, again, true)].every((each) => each === session)).toBe(true);
+    const kept = openSession(late, again);
+    expect(keepAsBefore(kept)).toBe(kept);
+  });
+
   it.each<[string, Partial<Conditions>]>([
     ['元手', { capital: 201 * MAN }],
     ['伸び', { growth: 1 * MAN }],
@@ -276,12 +285,15 @@ describe('やり直す（STP-05・STP-07）', () => {
     ['入金の時期', { receiptLag: 1 }],
     ['支払いの時期', { paymentLag: 1 }],
     ['前金の割合', { advanceRate: 10 }],
+    ['遅れる代金', { delay: { deal: 7, months: 1 } }],
+    ['遅れの月数', { delay: { deal: 6, months: 2 } }],
+    ['遅れを無しにする', { delay: null }],
     ['借入の額', { loan: { amount: 101 * MAN, borrowMonth: 3, repayMonth: 12 } }],
     ['借りる月', { loan: { amount: 100 * MAN, borrowMonth: 4, repayMonth: 12 } }],
     ['返す月', { loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 13 } }],
     ['借入を無しにする', { loan: null }],
   ])('1 つだけ違っても、変えたとみなす: %s', (_, changes) => {
-    const base = { loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 } };
+    const base = { delay: { deal: 6, months: 1 }, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 } };
     const [from, to] = [company(base), company({ ...base, ...changes })];
     expect(changeConditions(openSession(from), to).run.conditions).toEqual(to);
     expect(changeConditions(openSession(to), from).run.conditions).toEqual(from);

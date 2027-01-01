@@ -102,7 +102,7 @@ function cashFlow({ records }: Run, from: number, to: number): CashFlow {
   const changeBy = (...kinds: readonly Kind[]): number =>
     records.slice(from, to + 1).reduce((sum, { kind, position }) => (kinds.includes(kind) ? sum + cashAfter(position) - cashAfter(position - 1) : sum), 0);
 
-  const [advances, receipts, costPayments] = [changeBy('advance'), changeBy('receive'), changeBy('pay-cost')];
+  const [advances, receipts, costPayments] = [changeBy('advance'), changeBy('receive', 'receive-late'), changeBy('pay-cost')];
   const [capital, borrowed, repaid] = [changeBy('start', 'top-up'), changeBy('borrow'), changeBy('repay')];
   return {
     opening: cashAfter(from - 1),

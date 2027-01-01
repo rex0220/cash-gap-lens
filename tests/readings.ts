@@ -48,7 +48,7 @@ export function readingsOf({ session: { run, before, position, reached }, isComp
 }
 
 // v1.0.0 の一覧（tests/urls/v1.0.0.txt）は、開発の月数も仕掛品も無かったころの形で書いてある。書き直さずに、いまの読み出しを、その形にそろえて比べる（設計書 6.12）
-type FirstConditions = Omit<Conditions, 'developmentMonths'>;
+type FirstConditions = Omit<Conditions, 'developmentMonths' | 'delay'>;
 type FirstPlace = Omit<Place, 'balances'> & { readonly balances: Omit<Balances, 'workInProgress'> };
 export type FirstReadings = Omit<Readings, 'now' | 'was' | 'at' | 'to' | 'before'> & {
   readonly now: FirstConditions;
@@ -58,9 +58,20 @@ export type FirstReadings = Omit<Readings, 'now' | 'was' | 'at' | 'to' | 'before
   readonly before: (FirstPlace & { readonly stopped: boolean }) | null;
 };
 
-/** 後から足した項目を、開発 1 か月・仕掛品 0 だと確かめてから外す */
+// v1.1.0 の一覧（tests/urls/v1.1.0.txt）は、入金の遅れが無かったころの形で書いてある。同じく、その形にそろえて比べる（設計書 8.12）
+type SecondConditions = Omit<Conditions, 'delay'>;
+export type SecondReadings = Omit<Readings, 'now' | 'was'> & { readonly now: SecondConditions; readonly was: SecondConditions | null };
+function withoutDelay({ delay, ...conditions }: Conditions): SecondConditions {
+  if (delay !== null) throw new Error(`遅れる代金がある: ${JSON.stringify(delay)}`);
+  return conditions;
+}
+/** 後から足した遅れを、無いことを確かめてから外す */
+export const asSecond = ({ now, was, ...rest }: Readings): SecondReadings => ({ now: withoutDelay(now), was: was && withoutDelay(was), ...rest });
+
+/** 後から足した項目を、開発 1 か月・遅れ無し・仕掛品 0 だと確かめてから外す */
 export function asFirst({ now, was, isComparing, at, to, before, view, unit }: Readings): FirstReadings {
-  const conditionsOf = ({ developmentMonths, ...conditions }: Conditions): FirstConditions => {
+  const conditionsOf = (all: Conditions): FirstConditions => {
+    const { developmentMonths, ...conditions } = withoutDelay(all);
     if (developmentMonths !== 1) throw new Error(`開発が 1 か月でない: ${developmentMonths}`);
     return conditions;
   };

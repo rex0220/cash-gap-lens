@@ -5,6 +5,7 @@ export {
   CONDITION_RANGES,
   type Conditions,
   type ConditionsResult,
+  type Delay,
   type Diagnostic,
   type DiagnosticKind,
   type Loan,
@@ -13,7 +14,7 @@ export {
   STANDARD,
 } from './conditions';
 export type { Account, Balances, Entry, Line } from './ledger';
-export { type Cost, createRun, type Deal, dealOf, type Kind, type Lot, type Run, type Shortage, type State, type TransactionRecord } from './run';
+export { type Cost, createRun, type Deal, dealOf, dueMonthOf, type Kind, type Lot, receiptMonthOf, type Run, type Shortage, type State, type TransactionRecord } from './run';
 export {
   type BalanceSheet,
   type CashFlow,

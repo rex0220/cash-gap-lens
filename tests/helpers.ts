@@ -15,6 +15,7 @@ export const conditions = (changes: Json = {}): Json => ({
   paymentLag: 0,
   advanceRate: 0,
   developmentMonths: 1,
+  delay: null,
   loan: null,
   ...changes,
 });

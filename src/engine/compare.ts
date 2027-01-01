@@ -1,14 +1,12 @@
 // 2 つの結果の、取引のそろえ方と、分かれ目（設計書 5.3）、月末の現金の入れ替わり（6.6）。そろえ方と分かれ目は、取引の「場所」だけで決める（AD-15）。
 import { frozen } from './frozen';
-import type { Kind, MONTH_ORDER, Run, State } from './run';
+import type { Kind, MonthlyKind, Run, State } from './run';
 import { monthEndsOf } from './statements';
-
-type MonthlyKind = (typeof MONTH_ORDER)[number];
 
 /** 1 か月を、いくつに分けるか。終わりの 3 つは、余白 */
 const MONTH_PARTS = 24;
-/** 月の中の場所（AD-24）。支払いの 2 つ前と 1 つ前は、不足と、足した元手に使う。公開した図の横の位置が動かないように、後から足す取引は、空いている所に入れる */
-const PARTS: Readonly<Record<MonthlyKind, number>> = { order: 3, advance: 6, work: 7, deliver: 9, receive: 12, borrow: 15, 'pay-cost': 18, repay: 21 };
+/** 月の中の場所（AD-24）。支払いの 2 つ前と 1 つ前は、不足と、足した元手に使う。公開した図の横の位置が動かないように、後から足す取引は、空いている所に入れる。入金の遅れは、予定どおりの入金と同じ所（AD-33） */
+const PARTS: Readonly<Record<MonthlyKind, number>> = { order: 3, advance: 6, work: 7, deliver: 9, 'receive-late': 11, receive: 12, late: 12, borrow: 15, 'pay-cost': 18, repay: 21 };
 
 /** 毎月の取引の場所。36 か月目より後の、まだ来ない入金の場所も、同じ式で決まる */
 export const placeOf = (month: number, kind: MonthlyKind): number => (month - 1) * MONTH_PARTS + PARTS[kind];

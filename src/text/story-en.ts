@@ -46,6 +46,9 @@ function scene(s: Scene): Told {
           s.isLong ? `The cost of ${man(s.cost)} was kept as work in progress (the cost of unfinished orders) until now. With the delivery, it became an expense (cost of goods sold).` : `The cost of ${man(s.cost)} goes out at ${monthEnd(s.payMonth, s.month)}. Until then, it is accounts payable (costs not yet paid).`,
         ],
       };
+    case 'late': // 仮の文。図と一緒に仕上げる（設計書 8.13 の 2）
+      return { title: `The money for month ${s.deal} did not come in. Profit and cash did not change`, first: `The ${man(s.amount)} comes in late, at the end of month ${s.receiveMonth}.`, rest: [] };
+    case 'receive-late':
     case 'receive': {
       const named = (month: number): string => (month === s.month ? 'this month' : `month ${month}`);
       return {

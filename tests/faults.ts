@@ -21,7 +21,7 @@ export function faultsOf({ records }: Run): string[] {
       for (const line of entry.debit) replayed[line.account] += DEBIT_SIDE.includes(line.account) ? line.amount : -line.amount;
       for (const line of entry.credit) replayed[line.account] += DEBIT_SIDE.includes(line.account) ? -line.amount : line.amount;
     }
-    check((entry === null) === (kind === 'order' || kind === 'shortage' || (kind === 'start' && amount === 0)), '仕訳の有無');
+    check((entry === null) === (kind === 'order' || kind === 'late' || kind === 'shortage' || (kind === 'start' && amount === 0)), '仕訳の有無');
     check(JSON.stringify(Object.entries(balances).sort()) === JSON.stringify(Object.entries(replayed).sort()), '仕訳を足し直した残高');
 
     const { cash, receivable, workInProgress, payable, advances, loan, capital } = balances;

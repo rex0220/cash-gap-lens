@@ -115,6 +115,9 @@ function rolesOf({ conditions, records }: Run, position: number): Roles {
       return { ...yen({ 納品の売上: sales(delivered), 納品の原価: cost(delivered), 納品の利益: sales(delivered) - cost(delivered), 納品の後に入る代金: sales(delivered) - advance(delivered), 納品した分の原価: cost(delivered) }), 納品の残り: word };
     case 'receive':
       return { ...yen({ 入金の額: sales(paid) - advance(paid) }), 入金の残り: word };
+    case 'receive-late':
+    case 'late':
+      throw new Error('ここで見る会社には、遅れる代金が無い'); // 解説を仕上げるときに、会社と一緒に足す（設計書 8.13 の 2）
     case 'borrow':
       return yen({ 借りた額: loan!.amount });
     case 'repay':

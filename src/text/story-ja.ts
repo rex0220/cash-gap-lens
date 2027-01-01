@@ -47,6 +47,9 @@ function scene(s: Scene): Told {
           s.isLong ? `原価 ${man(s.cost)} は、これまで仕掛品（作りかけのものに、かけた原価）として持っていた分。納品したので、費用（売上原価）になった。` : `原価 ${man(s.cost)} を払うのは、${monthEnd(s.payMonth, s.month)}。それまでは、買掛金（まだ払っていない代金）。`,
         ],
       };
+    case 'late': // 仮の文。図と一緒に仕上げる（設計書 8.13 の 2）
+      return { title: `${s.deal} か月目の代金が入らない。利益も現金も動かない`, first: `${man(s.amount)} 万円は、遅れて、${s.receiveMonth} か月目の月末に入る。`, rest: [] };
+    case 'receive-late':
     case 'receive': {
       const named = (month: number): string => (month === s.month ? 'この月' : `${month} か月目`);
       return {
