@@ -11,14 +11,15 @@ Cash Gap Lens is a browser teaching tool about the money of a company. You step 
 ## What you can do
 
 - **Step forward and back.** `Step ▶` moves on by one event or by one month, and `◀ Step Back` goes back, with every amount exactly as it was. `▶ Run` keeps it moving.
+- **Find out how it ends.** When you open the page or choose an experiment, a “Look for” text tells you what to check as you step, and the outcome and the limit on growth are hidden. The outcome appears when you reach the shortage, or the end of the 36 months. To see it right away, press `Show the outcome`. It also appears when you change a condition.
 - **See the gap.** In `The gap`, the space between the line of capital plus profit and the line of cash is the gap. The colors and patterns that fill it show how much of the sales has not been paid for yet, and how much the company still has to pay.
 - **Go from the shortage back to its cause.** If there is not enough cash, the payment is not made and the company stops there. Press the button of a sale that has not been paid for yet to go back to its delivery. You can also see what would happen next if the missing amount were added as capital.
 - **Change the conditions and compare.** Change the growth of the monthly order, the length of a project, when customers pay, when costs are paid, the deposit or the loan, and the lines from before the change are drawn over the figure, dashed. `To the cash split` goes to the first event where cash differs.
-- **See the limit on growth.** The screen always shows how much the monthly order can grow, under the current conditions, without running short of cash.
+- **See the limit on growth.** The screen shows how much the monthly order can grow, under the current conditions, without running short of cash. While the outcome is hidden, this is hidden too.
 - **Follow each order.** In `Flow of deals`, each order is one row. Money still owed by customers for delivered orders, and the costs of orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller.
 - **Read the books.** The `Income statement`, the `Balance sheet`, the `Cash flow` and the journal entry (how an event is recorded in the books) always show the amounts at the same point as the figure.
 - **Watch.** Press `⛶ Watch`, and the figure fills the whole page while the nine experiments play in turn.
-- **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view.
+- **Share it.** A link made with `Copy URL` opens the same conditions at the same point, with the same view. The outcome is not hidden there, even if it was hidden when you made the link.
 - **Read the guide.** The `?` at the top right opens a guide with first steps, the parts of the screen, the terms, and what is calculated. Nothing stops while it is open.
 
 You can switch the screen between English and Japanese.
@@ -27,7 +28,7 @@ You can switch the screen between English and Japanese.
 
 Every company here makes a profit on every order. The standard company starts with 200 of capital in cash. Its sales are 100 in the first month, and its costs are 80% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery, and the company pays its costs at the end of the same month. Amounts are in units of ¥10,000.
 
-| Experiment | What to look for |
+| Experiment | What it shows |
 |---|---|
 | Flat sales | Sales stay at 100 a month. Cash falls to 40 at the end of month 2 and grows after that |
 | Growing sales | Sales grow by 30 every month. **In month 3, the company is 12 short for a payment of 128.** Its total profit is 78 at that point, and 290 of its sales have not been paid for yet |

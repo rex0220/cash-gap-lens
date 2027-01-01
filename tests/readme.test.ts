@@ -55,11 +55,22 @@ describe('README（GEN-04、REL-02）', () => {
       // かぎの中は、実験の名前、図の字、「前」と「後」、この教材の言葉
       const quoted = [...text.matchAll(/「([^」]+)」|“([^”]+)”/g)].map(([, ja, en]) => (ja ?? en)!);
       const { 'growing-1': growing, 'early-receipt-1': early, 'long-1': long } = t.experiments;
-      expect(new Set(quoted)).toEqual(new Set([growing, early, long, t.gap.short('12'), t.gap.short('80'), ...(language === 'ja' ? ['すき間', '前', '後'] : ['gap', 'what if', 'before', 'after'])]));
+      expect(new Set(quoted)).toEqual(new Set([growing, early, long, t.gap.short('12'), t.gap.short('80'), t.guide.lead.replace(/: $/, ''), ...(language === 'ja' ? ['すき間', '前', '後'] : ['gap', 'what if', 'before', 'after'])]));
       expect(text).not.toMatch(/モデル|見本|初めて|唯一|おすすめ|\bmodels?\b|\bsamples?\b|for the first time|the only\b/i);
       expect(text).not.toMatch(/統計|調査によ|件数|白書|法律|税法|statistic|survey|according to|\blaws?\b|regulation/i);
       // 倒産の話は、同じではないことだけ
       expect(text.split('\n').filter((line) => /倒産|bankrupt/i.test(line))).toEqual([expect.stringMatching(/同じではありません|is not the same as bankruptcy/)]);
+    }
+  });
+
+  it('実験を選ぶと見どころが出て、結末と伸びの上限は伏せてあること、リンクでは伏せないことを書く。実験の表は、見どころでなく、分かることと書く（HLP-05、UI-18・19、SHR-01、P52）', () => {
+    const SAID: Readonly<Record<Language, readonly string[]>> = {
+      ja: ['実験を選んだときは、何を見ながら進めるかが「見どころ」として出て、結末と伸びの上限は伏せてあります', `すぐに見たいときは、\`${TEXTS.ja.veil.reveal}\` を押します。条件を変えても、出ます`, '足りるかを出します。結末を伏せている間は、これも伏せてあります', '開いた画面では、結末を伏せません', '\n| 実験 | 分かること |\n'],
+      en: ['choose an experiment, a “Look for” text tells you what to check as you step, and the outcome and the limit on growth are hidden', `press \`${TEXTS.en.veil.reveal}\`. It also appears when you change a condition`, 'While the outcome is hidden, this is hidden too', 'The outcome is not hidden there, even if it was hidden when you made the link', '\n| Experiment | What it shows |\n'],
+    };
+    for (const language of BOTH) {
+      expect(SAID[language].filter((each) => !readme(language).includes(each))).toEqual([]);
+      expect(readme(language)).not.toMatch(/いつも出します|What to look for|always shows how much/);
     }
   });
 
@@ -149,7 +160,7 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.ja}る会社が、${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`],
         'long-1': [`注文は毎月 ${first} のままで、受けてから納品まで ${months} か月かかる。月末の現金は、3 か月目までは、横ばいの会社より多い。**${stopped.month} か月目に、${man(stopped.shortage!.due)} の支払いに ${man(stopped.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(stopped))} で、作りかけの注文にかけた原価が ${man(stopped.state.balances.workInProgress)} ある`],
         'long-advance-1': [`同じ ${months} か月の開発でも、注文のときに代金の ${share}% を受け取れば足りる。月末の現金は、いちばん少ないときで ${ahead} |`],
-        rest: [`${EXPERIMENTS.length} つの実験`, '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+        rest: [`${EXPERIMENTS.length} つの実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
       },
       en: {
         short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
@@ -164,7 +175,7 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.en}. The company borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`],
         'long-1': [`Orders stay at ${first} a month, and each takes ${months} months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month ${stopped.month}, the company is ${man(stopped.shortage!.short)} short for a payment of ${man(stopped.shortage!.due)}.** Its total profit is ${man(profitOf(stopped))} at that point, and ${man(stopped.state.balances.workInProgress)} of its costs belong to orders that are still in progress`],
         'long-advance-1': [`Each order takes the same ${months} months, but there is enough cash when customers pay ${share}% with the order. The lowest month-end cash is ${ahead} |`],
-        rest: ['the nine experiments', 'Only one company runs', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+        rest: ['the nine experiments', 'the end of the 36 months', 'Only one company runs', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
       },
     };
     expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length]).toEqual([1, 80, 'repay', 9]);
