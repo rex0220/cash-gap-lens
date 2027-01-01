@@ -1,5 +1,5 @@
 import { act, fireEvent } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONDITION_RANGES, type Conditions, createRun } from '../../src/engine';
 import { limitOf } from '../../src/explain';
 import { type ExperimentId, EXPERIMENTS } from '../../src/samples';
@@ -113,7 +113,10 @@ describe('伏せている間（UI-19、TST-07）', () => {
     };
     const isOn = (element: HTMLElement): boolean => element.getAttribute('aria-pressed') === 'true';
 
+    /** 見た、図と欄の組 */
+    const pairs = new Set<string>();
     const check = (at: number): void => {
+      pairs.add([...figures, ...tabs].filter(isOn).map((each) => each.textContent).join('・'));
       const here = `${id} ${language} ${at}: ${[...tabs, ...figures].filter(isOn).map((each) => each.textContent).join('・')}`;
       expect(part('outcome'), here).toBe(t.veil.line + t.veil.reveal);
       expect(part('says'), here).toBe('');
@@ -131,7 +134,7 @@ describe('伏せている間（UI-19、TST-07）', () => {
       if (at === 0 || at === end - 1 || at % 12 === 0) {
         for (const figure of figures) {
           click(figure);
-          for (const tab of tabs.slice(1)) {
+          for (const tab of tabs) {
             click(tab);
             check(at);
           }
@@ -141,6 +144,7 @@ describe('伏せている間（UI-19、TST-07）', () => {
       click(step);
       places += 1;
     }
+    expect(pairs.size, '2 つの図と、4 つの欄の組').toBe(8);
     expect([part('outcome'), isOff(t.controls.toShortage), count('[data-part="limit"]')]).toEqual([answers.line, !isShort(id), answers.hasMark ? 1 : 0]);
     if (before !== null) expect(cells()).toEqual(before.map((cell, row) => [cell, answers.cells[row]]));
   }, 60_000);
@@ -282,14 +286,25 @@ describe('「足りなくなる直前へ」と、足りる結末の知らせ（P
 });
 
 describe('「結末を見る」のフォーカス（UI-12・19、設計書 7.3）', () => {
+  /** フォーカスが移った、そのときの、移り先の字。書き終えた後に見ると、早く移しすぎても分からない（3B-03） */
+  const heard: string[] = [];
+  const hear = ({ target }: FocusEvent): unknown => heard.push((target as HTMLElement).textContent);
+  beforeEach(() => {
+    heard.length = 0;
+    document.addEventListener('focusin', hear);
+  });
+  afterEach(() => document.removeEventListener('focusin', hear));
+
   it('押すと消えるので、出てきた結末の文へ移す。フォーカスが無ければ、動かさない', () => {
     show();
     choose('値の欄', '結末と上限');
     for (const [panel, place] of [['操作', '[data-part="outcome"]'], ['値の欄', '.scroll-pane > div > div']] as const) {
       reopenExperiment('growing-1');
       focus(button('結末を見る', panel));
+      heard.length = 0;
       press('結末を見る', 1, panel);
       const focused = document.activeElement!;
+      expect([panel, heard]).toEqual([panel, [focused.textContent]]);
       expect([panel, focused === region(panel).querySelector(place), focused.getAttribute('tabindex'), focused.textContent.includes('3 か月目の原価の支払いで 12 足りない')]).toEqual([panel, true, '-1', true]);
       reopenExperiment('growing-1');
       focus(button('使い方'));
@@ -298,12 +313,30 @@ describe('「結末を見る」のフォーカス（UI-12・19、設計書 7.3�
     }
   });
 
+  it('移すのは 1 度だけ。その後に進めても、条件を変えても、フォーカスを取らない', () => {
+    show();
+    choose('値の欄', '結末と上限');
+    for (const panel of ['操作', '値の欄']) {
+      reopenExperiment('growing-1');
+      focus(button('結末を見る', panel));
+      press('結末を見る', 1, panel);
+      focus(button('Step ▶', '操作'));
+      heard.length = 0;
+      press('Step ▶', 1, '操作');
+      slide('伸び（月）', 10 * MAN);
+      expect([panel, where(), document.activeElement === button('Step ▶', '操作'), heard]).toEqual([panel, '始まり', true, []]);
+    }
+  });
+
   it('動いていて着いたときも、ボタンは消えるので、フォーカスがあれば、結末の文へ移す', () => {
     show();
     press('▶ Run');
     focus(button('結末を見る'));
+    heard.length = 0;
     pass(20_000);
-    expect([where(), document.activeElement === document.querySelector('[data-part="outcome"]')]).toEqual(['3 か月目・原価の支払いで不足', true]);
+    const line = document.querySelector('[data-part="outcome"]')!;
+    expect([where(), document.activeElement === line, heard]).toEqual(['3 か月目・原価の支払いで不足', true, [line.textContent]]);
+    expect(line.textContent).toContain('3 か月目の原価の支払いで 12 足りない');
   });
 });
 

@@ -1,10 +1,9 @@
-import { useRef } from 'react';
 import { CONDITION_RANGES, type Run } from '../../engine';
 import { endingOf, limitOf, type Needed, neededOf } from '../../explain';
 import { man, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
 import type { Player } from '../model/player';
-import { RevealButton } from './RevealButton';
+import { RevealButton, useRevealed } from './RevealButton';
 
 function neededText(needed: Needed, { values: { needed: t } }: Text): string {
   if (needed.kind === 'enough') return t.enough;
@@ -20,13 +19,13 @@ interface LimitTabProps {
 
 /** 結末、要る初めの元手（DEF-04）、伸びの上限（DEF-03）。伏せている間は、代わりの文とボタンを出す（UI-19） */
 export function LimitTab({ player: { session, isVeiled }, act, text }: LimitTabProps) {
-  const place = useRef<HTMLDivElement>(null);
+  const { place, hadFocus } = useRevealed<HTMLDivElement>(isVeiled);
   return (
     <div ref={place} tabIndex={-1} className="flex flex-col items-start gap-1">
       {isVeiled ? (
         <>
           <p>{text.veil.tab}</p>
-          <RevealButton place={place} act={act} text={text} />
+          <RevealButton hadFocus={hadFocus} act={act} text={text} />
         </>
       ) : (
         <Limits run={session.run} text={text} />

@@ -5,22 +5,33 @@ import { reveal } from '../model/player';
 import { Button } from './Button';
 
 interface RevealButtonProps {
-  /** このボタンの代わりに、結末が出る所。`tabIndex={-1}` を付けておく */
-  readonly place: RefObject<HTMLElement | null>;
+  /** ボタンが消えたときに、フォーカスがあったか。`useRevealed` の返すもの */
+  readonly hadFocus: RefObject<boolean>;
   readonly act: Act;
   readonly text: Text;
 }
 
-/** 「結末を見る」（UI-19）。押しても、進めて着いても消える。そのときフォーカスがあれば、結末が出る所へ移す（7.3） */
-export function RevealButton({ place, act, text }: RevealButtonProps) {
+/** 「結末を見る」の代わりに、結末が出る所。`tabIndex={-1}` を付けておく。ボタンにフォーカスがあれば、結末を書き終えてから、そこへ移す（UI-19、7.3）。書く前に移すと、読み上げが、ボタンの字を読むことがある */
+export function useRevealed<Place extends HTMLElement>(isVeiled: boolean) {
+  const place = useRef<Place>(null);
+  const hadFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!isVeiled && hadFocus.current) place.current?.focus({ preventScroll: true });
+    hadFocus.current = false;
+  }, [isVeiled]);
+  return { place, hadFocus };
+}
+
+/** 「結末を見る」（UI-19）。押しても、進めて着いても消える */
+export function RevealButton({ hadFocus, act, text }: RevealButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   // 消した後では、フォーカスがあったか分からないので、画面から外れる前に見る
   useLayoutEffect(() => {
     const mine = button.current;
     return () => {
-      if (document.activeElement === mine) place.current?.focus({ preventScroll: true });
+      hadFocus.current = document.activeElement === mine;
     };
-  }, [place]);
+  }, [hadFocus]);
   return (
     <Button ref={button} tone="fix" className="reveal" onClick={() => act(reveal)}>
       {text.veil.reveal}

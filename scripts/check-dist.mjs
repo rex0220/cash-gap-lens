@@ -48,6 +48,10 @@ const PREVIEW = new Map([
   ['og:locale', 'ja_JP'],
   ['twitter:card', 'summary_large_image'],
 ]);
+/** 書いてよい `meta` の名前 */
+const NAMES = ['viewport', 'color-scheme', ...PREVIEW.keys()];
+/** タグの並び。`head` の中は、この 4 つだけ。ほかのタグや字があると、ブラウザーは、そこで `head` を終え、後ろの見出しを `body` のものとして読む */
+const SHAPE = /^html head (?:(?:meta|link|script|title) )+\/head body div \/div (?:script )?\/body \/html$/;
 /** 読んでよいファイル */
 const SCRIPT = /^assets\/[\w-]+\.js$/;
 /** `type` は、省くか、この種類。違うと、ブラウザーが読まない @type {Readonly<Record<string, { readonly form: RegExp; readonly type: string }>>} */
@@ -181,10 +185,15 @@ if (!isFilled('index.html')) {
   const charsets = [];
   /** `index.html` が読むファイルと、その種類 @type {{ readonly use: string; readonly path: string }[]} */
   const loaded = [];
+  /** タグの名前を、出てくる順に @type {string[]} */
+  const shape = [];
   const rest = read('index.html')
     .replace(/^<!doctype html>/i, '')
     .replace(TAG, (tag, script, name) => {
       const kind = script ?? name;
+      shape.push(kind ?? (tag.startsWith('<title>') ? 'title' : tag.slice(1, -1)));
+      // 文字参照は使わない。使うと、ここで比べる字と、ブラウザーが読む字が違う
+      if (tag.includes('&')) problems.push(`index.html に、文字参照がある: ${tag}`);
       if (kind === undefined) return ''; // 題と、閉じるタグ
       const attributes = [...tag.matchAll(ATTRIBUTE)].map(([, key = '', value = '']) => /** @type {const} */ ([key, value]));
       const { type, src, rel, href, id, content = '' } = Object.fromEntries(attributes);
@@ -208,6 +217,7 @@ if (!isFilled('index.html')) {
         // `og:` で始まるものは `property`、ほかは `name` で書く。違うと、貼った先が読まない
         if (key === '' || others.length > 0) problems.push(`index.html に、名前がちょうど 1 つでない meta がある: ${tag}`);
         else if (key !== (name.startsWith('og:') ? 'property' : 'name')) problems.push(`index.html の meta が、違う属性で名前を書いている: ${tag}`);
+        if (key !== '' && !NAMES.includes(name)) problems.push(`index.html に、決めていない名前の meta がある: ${tag}`);
         if (metas.has(name)) problems.push(`index.html に、同じ名前の meta が 2 つある: ${name}`);
         metas.set(name, content.trim());
       }
@@ -215,8 +225,9 @@ if (!isFilled('index.html')) {
       if (!isKnown) problems.push(`index.html に、決めていない属性がある: ${tag}`);
       return '';
     });
-  const left = rest.indexOf('<');
+  const left = rest.search(/[^ \t\n\f\r]/);
   if (left >= 0) problems.push(`index.html に、決めていない書き方がある: ${rest.slice(left, left + 80)}`);
+  if (!SHAPE.test(shape.join(' '))) problems.push(`index.html のタグの並びが、決めたものと違う: ${shape.join(' ')}`);
   for (const [use, name] of USES) {
     const paths = loaded.filter((each) => each.use === use).map(({ path }) => path);
     if (paths.length === 0 && use !== 'icon') problems.push(`index.html が${name}を読んでいない`);

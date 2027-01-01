@@ -1,10 +1,9 @@
-import { useRef } from 'react';
 import type { Run } from '../../engine';
 import { type Ending, endingOf, limitOf } from '../../explain';
 import { man, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
 import type { Player } from '../model/player';
-import { RevealButton } from './RevealButton';
+import { RevealButton, useRevealed } from './RevealButton';
 
 const endingText = (ending: Ending, { outcome: t }: Text): string => (ending.kind === 'short' ? t.short(ending.month, ending.payment, man(ending.short)) : t.enough(man(ending.lowest), ending.months));
 
@@ -16,15 +15,15 @@ interface OutcomeLineProps {
 
 /** 結末と、伸びの上限の 1 行（UI-09）。元手を足して続けても、初めの条件での結末のまま。伏せている間は、代わりの文とボタンを出す（UI-19） */
 export function OutcomeLine({ player, act, text }: OutcomeLineProps) {
-  const line = useRef<HTMLParagraphElement>(null);
   const { isVeiled, saysEnough, session } = player;
+  const { place, hadFocus } = useRevealed<HTMLParagraphElement>(isVeiled);
   return (
     <>
-      <p ref={line} tabIndex={-1} data-part="outcome" className={`outcome w-full text-[0.78rem] ${isVeiled ? 'is-veiled' : ''}`}>
+      <p ref={place} tabIndex={-1} data-part="outcome" className={`outcome w-full text-[0.78rem] ${isVeiled ? 'is-veiled' : ''}`}>
         {isVeiled ? (
           <>
             <span>{text.veil.line}</span>
-            <RevealButton place={line} act={act} text={text} />
+            <RevealButton hadFocus={hadFocus} act={act} text={text} />
           </>
         ) : (
           <Outcome run={session.run} text={text} />

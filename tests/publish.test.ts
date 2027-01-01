@@ -375,7 +375,27 @@ describe('dist の確かめ（REL-01・REL-03・REL-04）', () => {
     ['viewport の無い', () => swapped('viewport', () => ''), 'viewport が無いか、空'],
     ['viewport が空の', () => swapped('viewport', contentOf('')), 'viewport が無いか、空'],
     ['viewport が空白だけの', () => swapped('viewport', contentOf(' ')), 'viewport が無いか、空'],
+    ['決めていない名前の meta がある', () => swapped('og:title', (tag) => `${tag}<meta name="robots" content="noindex" />`), '決めていない名前の meta がある: <meta name="robots"'],
+    ['決めていない見出しがある', () => swapped('og:title', (tag) => `${tag}<meta property="og:audio" content="x" />`), '決めていない名前の meta がある: <meta property="og:audio"'],
+    // 文字参照で書くと、ここで比べる字と、ブラウザーが読む字が違う（3B-02）
+    ['見出しの名前を、文字参照で重ねた', () => swapped('og:title', (tag) => `<meta property="og:&#116;itle" content="違う題" />${tag}`), '文字参照がある: <meta property="og:&#116;itle"'],
+    ['画像の説明が、文字参照の空白だけの', () => swapped('og:image:alt', contentOf('&#32;')), '文字参照がある: <meta property="og:image:alt"'],
+    ['題に文字参照がある', () => PAGE.replace('<title>題 A', '<title>題 &#65;'), '文字参照がある: <title>'],
   ] as const)('%sページを断る', async (_, page, message) => refuses(page(), message));
+
+  // `head` の外にあると、貼った先や、ブラウザーが、読まないことがある（3B-01）
+  const SHAPES = 'タグの並びが、決めたものと違う';
+  it.concurrent.each([...LABELS, 'viewport', 'charset'])('%s の meta が、head の外にあるページを断る（REL-04）', async (name) => {
+    const tag = name === 'charset' ? '<meta charset="UTF-8" />' : metaOf(name);
+    expect(PAGE.split(tag)).toHaveLength(2);
+    for (const [from, to] of [['<body>', `<body>${tag}`], ['</head>', `</head>${tag}`], ['</body>', `${tag}</body>`]] as const) await refuses(PAGE.replace(tag, '').replace(from, to), SHAPES);
+  });
+  it.concurrent.each([
+    ['head の初めに、ほかのタグ', '<head>', '<head><div></div>', SHAPES],
+    ['head の初めに、字', '<head>', '<head>あ', '決めていない書き方がある: あ'],
+    ['head の初めに、区切らない空白', '<head>', '<head>\u00a0', '決めていない書き方がある: \u00a0'],
+    ['head が 2 つ', '</head>', '</head><head></head>', SHAPES],
+  ] as const)('%sがあるページを断る。そこで、ブラウザーは head を終える（REL-04）', async (_, from, to, message) => refuses(PAGE.replace(from, to), message));
 
   const CHARSET = '<meta charset="UTF-8" />';
   it.concurrent.each([
