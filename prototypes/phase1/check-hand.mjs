@@ -1,7 +1,7 @@
 // 製品の画面を、本物のマウス・指・キーボードの入力で確かめ、描き替えの時間を測る（設計書 5.4・5.14・5.15、AD-21）。並びは check-screen.mjs で調べる
-// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | gaze | lang | time | long]。time と long のほかは、並べて動かせる。time と long（開発が長い会社）は、ほかに何も動かさずに測る
+// 使い方: npm run build && npx vite preview --port 4531 --strictPort --host 127.0.0.1 を動かしておき、node prototypes/phase1/check-hand.mjs [hand | keys | narrow | gaze | lang | time | long]。time と long のほかは、並べて動かせる。time と long（開発が長い会社）は、ほかに何も動かさずに測る
 import { launch } from './chrome.mjs';
-const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'gaze', 'lang', 'time', 'long'].includes(what)) throw new Error(`hand・keys・gaze・lang・time・long のどれか: ${what}`);
+const what = process.argv[2] ?? 'hand'; if (!['hand', 'keys', 'narrow', 'gaze', 'lang', 'time', 'long'].includes(what)) throw new Error(`hand・keys・narrow・gaze・lang・time・long のどれか: ${what}`);
 const page = await launch(), out = {}; await page.size(1440, 900);
 // 画面なしの Chrome は、窓が選ばれていない扱いで、フォーカスの知らせが出ない。選ばれていることにする
 const inWindow = (enabled) => page.send('Emulation.setFocusEmulationEnabled', { enabled }); await inWindow(true);
@@ -77,6 +77,18 @@ await until('現金の分かれ目へ。2 か月目の原価の支払い（前 4
 
 // Run: 1 秒に 2 回、1 件ずつ。止まった所と、かかった時間
 await fresh(); out['Run（1 件ずつ、1 秒に 2 回）が止まった所と秒（1 つ目はすぐ。残り 9 回で 4.5 秒のはず）'] = await page.run(`(async () => { [...document.querySelectorAll('[role=group] button')].find((b) => b.textContent === '2').click(); await wait(); const t = performance.now(); await press('▶ Run'); while (!heading().endsWith('で不足')) await wait(10); return [heading(), Math.round(performance.now() - t) / 1000]; })()`);
+}
+if (what === 'narrow') {
+// 狭い窓の、解説の欄の Step（UI-22、設計書 7.6）。キーボードだけで不足まで進め、足して続ける。ページは動かず、フォーカスは、見えているほうの Step にある
+const inWalk = () => page.run(`[focused(), document.activeElement.closest('.walk') !== null, document.activeElement.getClientRects().length > 0]`), far = () => page.run('Math.round(scrollY)'), untilWalk = async (name) => { for (let i = 0; i < 80; i += 1) { await key('Tab'); const [now, isIn] = await inWalk(); if (isIn && now === name) return; } throw new Error(`Tab で着けない: 解説の欄の ${name}`); };
+for (const [width, height] of [[390, 664], [320, 544], [600, 500]]) {
+  await page.size(width, height); await fresh(); await untilWalk('Step ▶'); const from = await far(), seen = []; for (let i = 0; i < 10; i += 1) await key(i % 2 ? ' ' : 'Enter'); await page.run('wait(50)'); seen.push(await page.run('heading()'), ...await inWalk(), (await far()) - from);
+  for (let i = 0; i < 40 && !(await page.run('focused()')).endsWith('を元手に足して続ける'); i += 1) await key('Tab'); const at = await far(); await key('Enter'); await page.run('wait(50)'); seen.push(await page.run('heading()'), ...await inWalk(), (await far()) - at); out[`${width}×${height} 解説の欄の Step を 10 回、足して続ける（所、フォーカス、解説の欄か、見えているか、ページの動き）`] = seen;
+}
+// 幅をまたいだとき（P51）。別のボタンへは移さない。次の Tab は、解説の欄に入る
+await page.size(700, 700); await fresh(); await untilWalk('Step ▶'); await page.size(900, 700); await page.run('wait(100)'); { const seen = [await page.run('focused()')]; await key('Tab'); seen.push(await page.run(`document.activeElement.closest('.story') !== null`)); out['700 から 900 へ広げる: フォーカス、次の Tab は解説の欄か'] = seen; }
+// 広い窓では、Tab で着くものの中に、解説の欄の Step が無い
+await page.size(1366, 768); await fresh(); { let count = 0; for (let i = 0; i < 50; i += 1) { await key('Tab'); if ((await inWalk())[1]) count += 1; } out['1366×768 の Tab の順にある、解説の欄の Step'] = count; }
 }
 if (what === 'gaze') {
 // 眺める（5.11）。本物の時計のまま、1 秒に 2 回で動かす

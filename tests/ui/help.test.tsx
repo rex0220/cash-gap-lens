@@ -131,6 +131,12 @@ describe('`?` のボタンと中身（HLP-01・02）', () => {
     expect([...names].filter((name) => !seen.has(name))).toEqual([]);
   });
 
+  it.each(BOTH)('%s: [1 件] と [1 か月] の場所は、上の [Step ▶] の右、と書く。狭い窓の解説の欄にも [Step ▶] があり、その右には何も無い（UI-22、HLP-05）', (language) => {
+    const [near, place] = { ja: [/(.{0,3})\[Step ▶\] の右の/g, '上の '], en: [/To the right of \[Step ▶\](.{0,11})/g, ' at the top'] }[language] as [RegExp, string];
+    const said = HELP_TEXTS[language].start.steps.flatMap(([action], i) => [...action.matchAll(near)].map(([, words]) => [i + 1, words!.endsWith(place)]));
+    expect(said).toEqual([1, 3, 10].map((step) => [step, true]));
+  });
+
   it.each(BOTH)('%s: 「ほかの操作」に入ると書いたものが、狭い窓で畳むものと、過不足なく同じ', (language) => {
     show();
     speak(language);

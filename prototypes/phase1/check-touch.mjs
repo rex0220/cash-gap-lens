@@ -2,7 +2,7 @@
 // 使い方: 公開する形で配り（serve-site.mjs）、 node prototypes/phase1/check-touch.mjs [何組目] [組の数]
 import { launch } from './chrome.mjs';
 const SITE = process.env.SITE ?? 'http://127.0.0.1:4532/cash-gap-lens/', page = await launch(), q = JSON.stringify; let good = 0, bad = 0;
-const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 24; // 1 つの窓で見る数
+const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 28; // 1 つの窓で見る数
 if (PHONES.length === 0) throw new Error(`見る窓が無い: ${part} 組目（${parts} 組のうち、0 から数えて）`);
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
@@ -20,11 +20,16 @@ try {
     await page.open('about:blank'); await page.open(SITE); await see(`localStorage.setItem('cash-gap-lens-language', 'ja'); location.reload()`); await rest(700);
     same(`${at} 幅は端末の幅。横にはみ出さず、縮めて出ない`, await see(`return [innerWidth, document.documentElement.scrollWidth <= innerWidth, visualViewport.scale]`), [width, true, 1]);
     const isFolded = await see(`return all('.controls button[aria-expanded=false]').length > 0`); if (isFolded) await pressAt(`all('.controls button[aria-expanded=false]')[0]`, '開く');
+    // 狭い窓では、解説の欄の Step と ◀ を、ページを送らずに、続けて押せる（UI-22）。広い窓には、無い
+    const isNarrow = width < 768, walk = (n) => `[...document.querySelectorAll('.walk button')][${n}]`; same(`${at} 解説の欄の Step は、狭い窓だけ`, await see(`return all('.walk button').map((b) => [b.getAttribute('aria-label') ?? b.textContent, b.getBoundingClientRect().height >= 24])`), isNarrow ? [['◀ Step Back', true], ['Step ▶', true]] : []);
+    if (isNarrow) await see(`document.querySelector('.story').scrollIntoView({ block: 'start' })`); await rest(60);
+    { const spots = isNarrow ? await see(`return [middle(${walk(0)}), middle(${walk(1)})]`) : null, from = await see('return scrollY'); for (let i = 0; i < 3; i += 1) { if (spots) await tap(spots[1]); else await press('Step ▶'); } const gone = await see('return where()'), stay = await see('return scrollY');
+      same(`${at} 同じ所を 3 回触れると、3 件進み、ページは動かない`, [gone, !isNarrow || stay === from], ['1 か月目・原価の支払い', true]); for (let i = 0; i < 3; i += 1) { if (spots) await tap(spots[0]); else await press('◀ Step Back'); } same(`${at} ◀ を 3 回で、始まりに戻る`, [await see('return where()'), !isNarrow || (await see('return scrollY')) === from], ['始まり', true]); }
     // 1 件ずつ進めて不足まで行き、原因の納品へ戻り、足して続ける
     for (let i = 0; i < 12; i += 1) await press('Step ▶'); same(`${at} 不足で止まる`, await see('return where()'), '3 か月目・原価の支払いで不足');
     await pressAt(`all('button').find((b) => /の納品（130）へ/.test(b.textContent))`, '納品へ'); same(`${at} 原因の納品へ`, await see('return where()'), '2 か月目・納品');
     await press('足りなくなる直前へ'); same(`${at} 直前へ`, (await see('return where()')).startsWith('3 か月目'), true);
-    await press('Step ▶'); await pressAt(`all('button').find((b) => b.textContent.includes('元手に足して続ける'))`, '足して続ける'); same(`${at} 足して続ける`, await see('return where()'), '3 か月目・足した元手（原価の支払い）');
+    await press('Step ▶'); same(`${at} 狭い窓の不足では、足りない理由の 1 文が、足すボタンより先に見える`, await see(`const pane = document.querySelector('.story .scroll-pane').getBoundingClientRect(), [a, b] = [document.querySelector('.told-first [data-part=paragraph]'), document.querySelector('.entry button')].map((e) => e.getBoundingClientRect()); return [!${isNarrow} || (a.top >= pane.top && a.bottom <= pane.bottom), b.bottom <= pane.bottom, !${isNarrow} || a.bottom <= b.top]`), [true, true, true]); await pressAt(`all('button').find((b) => b.textContent.includes('元手に足して続ける'))`, '足して続ける'); same(`${at} 足して続ける`, await see('return where()'), '3 か月目・足した元手（原価の支払い）');
     // 伸びのつまみを、指で左へ動かす。結末の 1 行が変わり、始まりに戻る
     const from = await see(`const i = knob('growth'); i.scrollIntoView({ block: 'center' }); const b = i.getBoundingClientRect(), part = (i.value - i.min) / (i.max - i.min); return [b.left + 8 + (b.width - 16) * part, b.top + b.height / 2]`), end = await see(`return document.querySelector('[data-part=outcome]').textContent`); await rest(50);
     await drag(from, [-40, 0]); const growth = await see(`return Number(knob('growth').value) / 10000`);

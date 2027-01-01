@@ -2,21 +2,24 @@ import { type MouseEvent, type RefObject, useId, useLayoutEffect, useMemo, useRe
 import type { Entry, Lot } from '../../engine';
 import { explain, type Story } from '../../explain';
 import { man, signedMan, tellStory, type Text } from '../../text';
+import { useMore } from '../hooks/use-more';
 import type { Act } from '../hooks/use-player';
 import { guideOf } from '../model/guide';
 import { comparedWith, isAtNewShortage, type Player, seek, topUp } from '../model/player';
 import { Button } from './Button';
+import { MoreMark } from './MoreMark';
 import { Panel } from './Panel';
+import { StepButtons } from './StepButtons';
 
 interface StoryPanelProps {
-  /** `Step`。不足のときのボタンが消えた後に、フォーカスを移す先 */
+  /** 操作の欄の `Step`。不足のときのボタンが消えた後に、フォーカスを移す先（広い窓） */
   readonly stepButton: RefObject<HTMLButtonElement | null>;
   readonly player: Player;
   readonly act: Act;
   readonly text: Text;
 }
 
-/** いま起きたこと（UI-03・04、設計書 5.10）。題、「利益 ±／現金 ±」、見どころ（始まりだけ。UI-18）、本文、仕訳か、不足のときのボタン */
+/** いま起きたこと（UI-03・04、設計書 5.10）。題、「利益 ±／現金 ±」、見どころ（始まりだけ。UI-18）、本文、仕訳か、不足のときのボタン。狭い窓では、題の段に `Step` もある（UI-22） */
 export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   const t = text.story;
   const { session, isRunning } = player;
@@ -26,17 +29,29 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   const story = useMemo(() => explain(run, position, before), [run, position, before]);
   const { title, paragraphs } = useMemo(() => tellStory(story, text), [story, text]);
 
+  const [first, ...rest] = paragraphs;
   const guide = guideOf(player);
 
   // 取引か、見どころが替わったら、初めから見せる。言語を替えただけなら、送った所のまま
-  const pane = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
+  const [hasMore, watch] = useMore(pane);
   useLayoutEffect(() => {
     if (pane.current !== null) pane.current.scrollTop = 0;
   }, [run, position, guide?.id]);
 
+  const walkButton = useRef<HTMLButtonElement>(null);
+  /** 次に使う `Step`。狭い窓では、この欄のもの。広い窓では隠れているので（`offsetParent` が無い）、操作の欄のもの */
+  const nextStep = (): HTMLButtonElement | null => (walkButton.current?.offsetParent ? walkButton.current : stepButton.current);
+
+  // 狭い窓だけに出す。解説と図を見たまま押せる（UI-22）。広い窓では、CSS で出さない（layout.css）
+  const walk = (
+    <div className="walk ml-auto flex gap-1.5">
+      <StepButtons ref={walkButton} isShort player={player} act={act} text={text} />
+    </div>
+  );
   return (
-    <Panel title={t.title} area="story">
-      <div ref={pane} className="scroll-pane min-h-0 flex-1">
+    <Panel title={t.title} area="story" mark={hasMore ? <MoreMark text={text} /> : null} tools={walk}>
+      <div ref={watch} className="scroll-pane min-h-0 flex-1">
         <div className={`told ${guide === null ? '' : 'is-guided'} ${story.scene.kind === 'shortage' ? `is-short${isLong ? ' has-lots' : ''}` : ''}`}>
           <div className="told-head">
             <h3 className="text-sm leading-5 font-semibold">{title}</h3>
@@ -46,21 +61,27 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
               {t.unit === null ? null : <span className="text-xs leading-[1.5] font-normal text-muted">{t.unit}</span>}
             </p>
           </div>
-          <div className="told-body">
+          {/* 見どころと、1 段落目。不足のときの 1 段落目は、足りない理由の 1 文で、狭い窓では、ボタンより先に出す（UI-22） */}
+          <div className="told-first">
             {guide === null ? null : (
               <p data-part="guide" className="mt-0.5">
                 <b className="font-semibold text-here">{text.guide.lead}</b>
                 {text.guide.looks[guide.id](guide.facts)}
               </p>
             )}
-            {paragraphs.map((paragraph) => (
+            <p data-part="paragraph" className="mt-0.5">
+              {first}
+            </p>
+          </div>
+          <div className="told-body">
+            {rest.map((paragraph) => (
               <p key={paragraph} data-part="paragraph" className="mt-0.5">
                 {paragraph}
               </p>
             ))}
           </div>
           <div className="entry">
-            {story.scene.kind === 'shortage' ? <GoOn short={story.scene.short} unpaid={story.unpaid} works={story.works} isLong={isLong} isNew={isAtNewShortage(session)} stepButton={stepButton} act={act} text={text} /> : <Journal entry={story.entry} text={text} />}
+            {story.scene.kind === 'shortage' ? <GoOn short={story.scene.short} unpaid={story.unpaid} works={story.works} isLong={isLong} isNew={isAtNewShortage(session)} nextStep={nextStep} act={act} text={text} /> : <Journal entry={story.entry} text={text} />}
           </div>
         </div>
       </div>
@@ -102,7 +123,9 @@ function Journal({ entry, text: { story: t } }: { readonly entry: Entry | null; 
   );
 }
 
-interface GoOnProps extends Pick<StoryPanelProps, 'stepButton' | 'act' | 'text'> {
+interface GoOnProps extends Pick<StoryPanelProps, 'act' | 'text'> {
+  /** ここのボタンが消えた後に、フォーカスを移す先 */
+  readonly nextStep: () => HTMLButtonElement | null;
   readonly short: number;
   readonly unpaid: Story['unpaid'];
   readonly works: Story['works'];
@@ -111,10 +134,10 @@ interface GoOnProps extends Pick<StoryPanelProps, 'stepButton' | 'act' | 'text'>
   readonly isNew: boolean;
 }
 /** 不足のとき。足して続けるボタンと、原因の注文へ戻るボタン（BIZ-06、STP-04、UI-16）。開発が 2 か月以上なら多いので、短く書いて並べる（6.9） */
-function GoOn({ short, unpaid, works, isLong, isNew, stepButton, act, text: { story: t } }: GoOnProps) {
+function GoOn({ short, unpaid, works, isLong, isNew, nextStep, act, text: { story: t } }: GoOnProps) {
   /** 押すと、ここのボタンは消える。フォーカスがあれば、次に使う `Step` へ移しておく（5.14） */
   const leaving = (operate: Parameters<Act>[0]) => ({ currentTarget }: MouseEvent<HTMLButtonElement>): void => {
-    if (document.activeElement === currentTarget) stepButton.current?.focus({ preventScroll: true });
+    if (document.activeElement === currentTarget) nextStep()?.focus({ preventScroll: true });
     act(operate);
   };
   return (

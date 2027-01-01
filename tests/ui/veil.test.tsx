@@ -285,7 +285,7 @@ describe('「結末を見る」のフォーカス（UI-12・19、設計書 7.3�
   it('押すと消えるので、出てきた結末の文へ移す。フォーカスが無ければ、動かさない', () => {
     show();
     choose('値の欄', '結末と上限');
-    for (const [panel, place] of [['操作', '[data-part="outcome"]'], ['値の欄', '.scroll-pane > div']] as const) {
+    for (const [panel, place] of [['操作', '[data-part="outcome"]'], ['値の欄', '.scroll-pane > div > div']] as const) {
       reopenExperiment('growing-1');
       focus(button('結末を見る', panel));
       press('結末を見る', 1, panel);

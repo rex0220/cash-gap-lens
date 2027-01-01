@@ -13,9 +13,17 @@ export function show(): void {
     </StrictMode>,
   );
 }
+/** 狭い窓だけに出す、解説の欄の `Step Back` と `Step`（UI-22）。広い窓では、CSS で隠れる。ここでは CSS を読まないので、いつもある。下の部品は、広い窓のつもりで、これを除いて探す */
+export const walk = (name = 'Step ▶'): HTMLButtonElement => within(document.querySelector<HTMLElement>('.walk')!).getByRole('button', { name });
+const isInWalk = (element: Element): boolean => element.closest('.walk') !== null;
 /** その名前のボタン。ほかの欄にも同じ名前のものがあるとき（「結末を見る」）は、欄の名前も書く */
-export const button = (name: string, panel?: string): HTMLButtonElement => (panel === undefined ? screen : within(region(panel))).getByRole('button', { name });
-export const hasButton = (name: string | RegExp): boolean => screen.queryByRole('button', { name }) !== null;
+export function button(name: string, panel?: string): HTMLButtonElement {
+  const place = panel === undefined ? screen : within(region(panel));
+  const [found, ...others] = place.getAllByRole<HTMLButtonElement>('button', { name }).filter((each) => !isInWalk(each));
+  if (found === undefined || others.length > 0) throw new Error(`「${name}」のボタンが、${others.length + (found === undefined ? 0 : 1)} 個あります`);
+  return found;
+}
+export const hasButton = (name: string | RegExp): boolean => screen.queryAllByRole('button', { name }).some((each) => !isInWalk(each));
 export const isOff = (name: string, panel?: string): boolean => button(name, panel).getAttribute('aria-disabled') === 'true';
 /** 押す。押せないボタンなら、間違いとして止める */
 export function press(name: string, times = 1, panel?: string): void {

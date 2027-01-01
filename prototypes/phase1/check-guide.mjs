@@ -38,8 +38,8 @@ const choose = async (label, name) => { await reach(label, 'header'); const chos
 const isOpen = () => see(`return dialog !== null && dialog.open`), reading = () => see(`return dialog === null ? null : [dialog.querySelector('[aria-selected=true]').textContent, Math.round(panel.scrollTop)]`), focused = () => see(`return document.activeElement === mark ? '?' : name(document.activeElement)`);
 /** いる所の名前 */
 const where = () => see(`return document.querySelector('[data-knob=history]').getAttribute('aria-valuetext')`);
-/** 案内のほかの画面の文字と、つまみ */
-const behind = () => see(`const root = document.body.cloneNode(true); root.querySelector('dialog')?.remove(); return root.textContent + [...document.querySelectorAll('select, input')].map((e) => e.value).join()`);
+/** 案内のほかの画面の文字と、つまみ。続きの印（UI-21）は、欄を送った所で変わるので、除く。Tab で欄の中のボタンを通るだけでも、ブラウザーが送る */
+const behind = () => see(`const root = document.body.cloneNode(true); for (const e of root.querySelectorAll('dialog, [data-part=more]')) e.remove(); return root.textContent + [...document.querySelectorAll('select, input')].map((e) => e.value).join()`);
 async function start(language) { await page.size(Number(width), Number(height)); await page.open('about:blank'); await page.open(url); await see(`document.querySelector('button[lang=${language}]').click(); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } })`); /* 道具の間違いで「URL をコピー」を押しても、クリップボードに書かない */ await rest(100); await see(`document.activeElement.blur()`); }
 
 async function useGuide(language) {

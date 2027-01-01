@@ -43,6 +43,8 @@ export const en: Text = {
   space: ' ',
   comma: ', ',
   experiment: 'Experiment',
+  madeUp: 'Made-up figures. No forecast or diagnosis of your company.',
+  more: '▼ more',
   experiments: {
     'flat-1': 'Flat sales',
     'growing-1': 'Growing sales',

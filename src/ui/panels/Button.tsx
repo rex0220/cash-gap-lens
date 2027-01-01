@@ -33,17 +33,20 @@ interface ButtonProps {
   readonly opens?: 'dialog';
   /** 重ねると出す、短い説明 */
   readonly note?: string;
+  /** 読み上げの名前。省くと、見えている字 */
+  readonly name?: string | undefined;
   readonly className?: string;
   readonly children: ReactNode;
 }
 
 /** 操作のボタン。形は、ほかの Lens にそろえる（UI-12） */
-export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, className = '', children }: ButtonProps) {
+export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, name, className = '', children }: ButtonProps) {
   const id = useId();
   return (
     <button
       ref={ref}
       type="button"
+      aria-label={name}
       onClick={why === undefined ? onClick : undefined}
       aria-pressed={isOn}
       aria-haspopup={opens}

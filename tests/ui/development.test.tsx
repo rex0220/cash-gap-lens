@@ -271,6 +271,8 @@ describe('作りかけを出す所と、出さない所（UI-14、AD-27）', () 
 describe('解説の欄（UI-04・16、STP-04、設計書 6.9）', () => {
   const STORY = { ja: '解説', en: 'What happened' };
   const story = (language: Language = 'ja'): HTMLElement => region(STORY[language]);
+  /** 不足のときのボタン */
+  const goOn = (): readonly string[] => within(story().querySelector<HTMLElement>('.entry')!).getAllByRole('button').map((each) => each.textContent);
   const title = (language?: Language): string => within(story(language)).getByRole('heading', { level: 3 }).textContent;
   /** 注文の組。見出しと、中のボタンの字 */
   const lots = (language?: Language): readonly (readonly string[])[] => within(story(language)).queryAllByRole('group').map((group) => [document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent, ...within(group).getAllByRole('button').map((each) => each.textContent)]);
@@ -279,7 +281,7 @@ describe('解説の欄（UI-04・16、STP-04、設計書 6.9）', () => {
 
   it('不足のとき: 「足して続ける」がいちばん上。その下に、入金を待つ注文と、作りかけの注文を、見出しの付いた 2 つの組で並べる', () => {
     showShort(LONG);
-    expect(within(story()).getAllByRole('button')[0]!.textContent).toBe('80 を元手に足して続ける');
+    expect(goOn()[0]).toBe('80 を元手に足して続ける');
     expect(lots()).toEqual([['入金を待つ注文（納品した所へ）', '1 か月目（100）', '2 か月目（100）'], ['作りかけの注文（受けた所へ）', '3 か月目（60）', '4 か月目（40）', '5 か月目（20）']]);
     expect(story().textContent).not.toContain(TEXTS.ja.story.unpaid);
     cleanup();
@@ -312,7 +314,7 @@ describe('解説の欄（UI-04・16、STP-04、設計書 6.9）', () => {
     expect(lots().map((each) => each.length - 1)).toEqual([2, 5]);
     cleanup();
     showShort(company({ growth: 30 * MAN }));
-    expect([lots(), within(story()).getAllByRole('button').map((each) => each.textContent), story().textContent.includes(TEXTS.ja.story.unpaid)]).toEqual([[], ['12 を元手に足して続ける', '2 か月目の納品（130）へ', '3 か月目の納品（160）へ'], true]);
+    expect([lots(), goOn(), story().textContent.includes(TEXTS.ja.story.unpaid)]).toEqual([[], ['12 を元手に足して続ける', '2 か月目の納品（130）へ', '3 か月目の納品（160）へ'], true]);
   });
 
   it('入れ替わりの段落は、「比べる」の 1 行と同じ月と額。「前」だけが長くても出て、比べるのを切ると出ない（EXP-05）', () => {

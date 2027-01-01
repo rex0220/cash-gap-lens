@@ -11,6 +11,8 @@ import { button, chosen, choose, comparing, focus, hasButton, heading, openExper
 const STEP = 'Step ▶';
 const story = (): HTMLElement => region('解説');
 const parts = (name: string): string[] => [...story().querySelectorAll(`[data-part="${name}"]`)].map((each) => each.textContent.trim());
+/** 不足のときのボタン */
+const goOn = (): string[] => within(story().querySelector<HTMLElement>('.entry')!).getAllByRole('button').map((each) => each.textContent);
 const status = (): string => within(story()).getByRole('status').textContent;
 const journal = (): string[] => within(story()).queryAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent).join(' '));
 const paragraphs = (id: ExperimentId, position: number, isComparing: boolean): readonly string[] => {
@@ -58,8 +60,8 @@ describe('不足のとき（UI-04、STP-04、BIZ-06）', () => {
   it('題に足りない額を書き、まだ入金されていない売上を、月と額で並べる。押すと、その納品の直後へ移る', () => {
     toShortage();
     expect([heading(), parts('moved')]).toEqual(['3 か月目・現金が 12 足りず、支払えない', ['利益 動かない現金 動かない']]);
-    expect(within(story()).getAllByRole('button').map((each) => each.textContent)).toEqual(['12 を元手に足して続ける', '2 か月目の納品（130）へ', '3 か月目の納品（160）へ']);
-    expect(story().querySelector('.told')!.classList.contains('is-short')).toBe(true); // 狭い窓では、ボタンを題のすぐ下に置く（5.5）
+    expect(goOn()).toEqual(['12 を元手に足して続ける', '2 か月目の納品（130）へ', '3 か月目の納品（160）へ']);
+    expect(story().querySelector('.told')!.classList.contains('is-short')).toBe(true); // 狭い窓では、ボタンを、理由の 1 文のすぐ下に置く（UI-22、7.6）
     press('2 か月目の納品（130）へ');
     expect([where(), hasButton('12 を元手に足して続ける')]).toEqual(['2 か月目・納品', false]);
     expect(story().querySelector('.told')!.classList.contains('is-short')).toBe(false);
@@ -83,7 +85,7 @@ describe('不足のとき（UI-04、STP-04、BIZ-06）', () => {
     press(STEP);
     const [month] = /\d+/.exec(where())!;
     const sales = (deal: number): number => (100 + 50 * (deal - 1)) * 0.7;
-    expect(within(story()).getAllByRole('button').slice(1).map((each) => each.textContent)).toEqual([Number(month) - 1, Number(month)].map((deal) => `${deal} か月目の納品（${sales(deal)}）へ`));
+    expect(goOn().slice(1)).toEqual([Number(month) - 1, Number(month)].map((deal) => `${deal} か月目の納品（${sales(deal)}）へ`));
   });
 });
 

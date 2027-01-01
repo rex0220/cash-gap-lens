@@ -2,11 +2,12 @@ import { type Ref, useLayoutEffect, useRef, useState } from 'react';
 import { paymentAt } from '../../explain';
 import { man, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
-import { pause, type Player, recordOf, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, toFirstShortage, UNITS, whyNotStep } from '../model/player';
+import { pause, type Player, recordOf, reset, run, seek, setSpeed, setUnit, SPEEDS, toFirstShortage, UNITS } from '../model/player';
 import { Button, Segments } from './Button';
 import { Conditions } from './Conditions';
 import { OutcomeLine } from './OutcomeLine';
 import { Slider } from './Slider';
+import { StepButtons, whyStuck } from './StepButtons';
 
 const GROUP = 'flex max-w-full flex-wrap items-center gap-1.5 text-xs whitespace-nowrap text-muted';
 
@@ -26,8 +27,6 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
   const hasLoan = session.run.conditions.loan !== null;
   const { position, reached } = session;
   const { month, kind, state } = recordOf(session);
-  const stuck = whyNotStep(player);
-  const whyStuck = stuck === null ? undefined : t.why[stuck === 'at-end' ? 'atEnd' : 'needsTopUp'];
   const at = text.at(month, kind, paymentAt(session.run, position));
 
   const place = useRef<HTMLElement>(null);
@@ -52,15 +51,10 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
       className={`controls ${isOpen ? 'is-open' : ''} relative flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5`}
     >
       {/* 字が替わっても、隣がずれない幅。どちらをするかは、出ている字で決める。`p.isRunning` で決めると、時計が不足で止めたのと重なった Pause が、Run になる（5.4） */}
-      <Button tone="run" className="min-w-21" why={isRunning ? undefined : whyStuck} onClick={() => act(isRunning ? pause : run)}>
+      <Button tone="run" className="min-w-21" why={isRunning ? undefined : whyStuck(player, text)} onClick={() => act(isRunning ? pause : run)}>
         {isRunning ? t.pause : t.run}
       </Button>
-      <Button why={position === 0 ? t.why.atStart : undefined} onClick={() => act(stepBack)}>
-        {t.stepBack}
-      </Button>
-      <Button ref={stepButton} why={whyStuck} onClick={() => act(step)}>
-        {t.step}
-      </Button>
+      <StepButtons ref={stepButton} player={player} act={act} text={text} />
       <Segments label={t.unit} current={unit} choices={UNITS.map((key) => ({ key, label: t.units[key] }))} onChoose={(key) => act((p) => setUnit(p, key))} />
       <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className="rounded border border-line px-2 py-1 leading-4.5 font-semibold hover:bg-raised md:hidden">
         {t.more}

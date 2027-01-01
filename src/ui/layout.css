@@ -130,14 +130,68 @@
   }
 }
 
-/* 解説。左に題（head）と本文（body）、右に、仕訳か、不足のときのボタン（entry） */
+/* いつも出す注意の文（UI-20、設計書 7.5）。幅 1024 ピクセルからは 1 行、768 からは 2 行で、題名の帯の高さは変わらない */
+.made-up {
+  min-width: 0;
+  flex: 1 1 9.5rem;
+  font-size: 0.7rem;
+  line-height: 0.85rem;
+}
+/* 題名の段に、残りが無い幅。次の段に、1 行で出す */
+@media (width >= 30rem) and (width < 48rem) {
+  .made-up {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
+/* 続きの印（UI-21、設計書 7.5）。欄の下の枠線に重ね、下の余白と、次の欄との間に収める。欄の中の字とボタンには、かからない */
+.more-mark {
+  position: absolute;
+  z-index: 1;
+  bottom: -0.5rem;
+  left: 50%;
+  padding: 0 0.4rem;
+  border: 1px solid var(--color-here);
+  border-radius: 0.5rem;
+  background-color: var(--color-panel);
+  color: var(--color-here);
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 0.625rem;
+  pointer-events: none;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+/* 使い方の案内。下の帯の、上の余白に置く */
+.more-mark.is-inside {
+  top: 0.0625rem;
+  bottom: auto;
+}
+
+/* 狭い窓の、解説の欄の `Step Back` と `Step`（UI-22、設計書 7.6） */
+.walk button {
+  min-width: 2.75rem;
+  min-height: 1.625rem;
+  padding-block: 0;
+}
+@media (width >= 48rem) {
+  .walk {
+    display: none;
+  }
+}
+
+/* 解説。左に題（head）、見どころと 1 段落目（first）、本文の続き（body）、右に、仕訳か、不足のときのボタン（entry） */
 .told {
   display: grid;
   column-gap: 0.9rem;
-  grid-template: 'head entry' auto 'body entry' 1fr / minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template: 'head entry' auto 'first entry' auto 'body entry' 1fr / minmax(0, 1.55fr) minmax(0, 1fr);
 }
 .told-head {
   grid-area: head;
+}
+.told-first {
+  grid-area: first;
 }
 .told-body {
   grid-area: body;
@@ -252,7 +306,7 @@
     display: none;
   }
   .story {
-    height: clamp(10.5rem, 30svh, 15rem); /* 文の長さで変えない。変えると、Step のたびに、下の図が動く */
+    height: clamp(12rem, 30svh, 15rem); /* 文の長さで変えない。変えると、Step のたびに、下の図が動く */
     flex-shrink: 0;
   }
   .figure {
@@ -387,6 +441,14 @@
     height: auto;
     flex: 2 1 0;
   }
+  /* 英語の題と `Step` が 1 段に並ばないので、欄の題は、読み上げだけに残す（設計書 7.6） */
+  .story h2 {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
   .figure-note {
     height: 2.7em;
   }
@@ -502,6 +564,13 @@
   .entry {
     padding-left: 0.4rem;
     font-size: 0.7rem;
+  }
+  /* 窓のいちばん下に来るので、続きの印が窓の外へ出ないように、欄の中の下の余白に置く */
+  .values {
+    padding-bottom: 0.75rem;
+  }
+  .values > .more-mark {
+    bottom: 0;
   }
   .condition > :first-child {
     max-width: 4.8rem;
@@ -680,25 +749,25 @@
 
 /* 見どころが出ている間は、どの窓でも 1 列にし、見どころ、始まりの文、仕訳の順に読む（設計書 7.4） */
 .told.is-guided {
-  grid-template: 'head' 'body' 'entry' / minmax(0, 1fr);
+  grid-template: 'head' 'first' 'body' 'entry' / minmax(0, 1fr);
 }
 .is-guided > .entry {
   padding: 0.2rem 0;
   border: 0;
 }
 @media (width >= 48rem) and (width < 75rem) {
-  .is-guided > .told-body > :first-child {
+  .is-guided > .told-first > :first-child {
     margin-top: 0;
   }
 }
 
-/* 解説の欄が狭い窓では、仕訳を本文の下に置く。不足のときのボタンは、題のすぐ下に置き、送らずに押せるようにする */
+/* 解説の欄が狭い窓では、仕訳を本文の下に置く。不足のときは、題、足りない理由の 1 文、ボタンの順に置き、送らずに見て押せるようにする（UI-22） */
 @media (width < 30rem), (width >= 30rem) and (width < 48rem) and (height < 34rem) {
   .told {
-    grid-template: 'head' 'body' 'entry' / minmax(0, 1fr);
+    grid-template: 'head' 'first' 'body' 'entry' / minmax(0, 1fr);
   }
   .told.is-short {
-    grid-template-areas: 'head' 'entry' 'body';
+    grid-template-areas: 'head' 'first' 'entry' 'body';
   }
   .entry {
     padding: 0.2rem 0;

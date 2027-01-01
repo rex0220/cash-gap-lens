@@ -1,6 +1,8 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
-import type { Language } from '../../text';
+import { type Language, TEXTS } from '../../text';
 import { HELP_TABS, HELP_TEXTS, helpParts, type HelpSection, type HelpTab, type HelpTexts, README_URLS } from '../../text/help';
+import { useMore } from '../hooks/use-more';
+import { MoreMark } from './MoreMark';
 
 // 使い方の案内のダイアログ（HLP-01〜04、設計書 5.13）。
 // ブラウザーの `<dialog>` を `showModal()` で開く。後ろの操作を止めることと、Esc で閉じることは、ブラウザーに任せる。
@@ -123,7 +125,8 @@ export function HelpDialog({ language, start, onClose }: HelpDialogProps) {
   const id = useId();
   const [tab, setTab] = useState(start.tab);
   const dialog = useRef<HTMLDialogElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [hasMore, watch] = useMore(panel);
   /** 送った量。閉じた後は 0 と読めるので、送るたびに覚える */
   const top = useRef(start.top);
   /** 押した所も離した所も、四角の外だったか */
@@ -218,7 +221,7 @@ export function HelpDialog({ language, start, onClose }: HelpDialogProps) {
         {/* タブを替えたら、箱から作り直して、頭に戻す。キーボードでも送れるように、フォーカスを受ける */}
         <div
           key={tab}
-          ref={panel}
+          ref={watch}
           role="tabpanel"
           id={`${id}panel`}
           aria-labelledby={`${id}${tab}`}
@@ -228,9 +231,11 @@ export function HelpDialog({ language, start, onClose }: HelpDialogProps) {
           }}
           className="scroll-pane min-h-32 flex-1 overscroll-contain px-4 wrap-anywhere py-3 focus-visible:-outline-offset-2"
         >
-          {tab === 'start' ? <Start start={text.start} /> : text[tab].map((section) => <Section key={section.heading} {...section} />)}
+          <div>{tab === 'start' ? <Start start={text.start} /> : text[tab].map((section) => <Section key={section.heading} {...section} />)}</div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-4 py-2">
+        {/* 上の余白に、続きの印を置く */}
+        <div className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-4 pt-3.5 pb-2">
+          {hasMore ? <MoreMark className="is-inside" text={TEXTS[language]} /> : null}
           <a href={README_URLS[language]} target="_blank" rel="noopener noreferrer" className="text-accent underline">
             {text.readme}
             <span className="sr-only">{` ${text.newTab}`}</span>

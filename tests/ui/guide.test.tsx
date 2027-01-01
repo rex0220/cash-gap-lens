@@ -89,8 +89,8 @@ describe('見どころの並び（UI-18）', () => {
     show();
     reopenExperiment(id);
     const told = region('解説').querySelector('.told')!;
-    expect([...told.children].map(({ className }) => className)).toEqual(['told-head', 'told-body', 'entry']);
-    expect([...told.querySelectorAll('.told-body > p')].map((each) => each.getAttribute('data-part'))).toEqual(['guide', ...Array.from({ length: told.querySelectorAll('.told-body > p').length - 1 }, () => 'paragraph')]);
+    expect([...told.children].map(({ className }) => className)).toEqual(['told-head', 'told-first', 'told-body', 'entry']);
+    expect([...told.querySelectorAll('.told-first > p')].map((each) => each.getAttribute('data-part'))).toEqual(['guide', 'paragraph']);
     // いままでの始まりの文は、そのまま、いままでの順で続く
     const { run, before } = open(createPlayer(), id).session;
     expect([...told.querySelectorAll('[data-part="paragraph"]')].map((each) => each.textContent)).toEqual(tellStory(explain(run, 0, before), TEXTS.ja).paragraphs);

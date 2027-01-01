@@ -2,6 +2,7 @@ import { gapOf, type Run, type Session } from '../../engine';
 import { differencesOf } from '../../explain';
 import { type FigureKey, FIGURES, SPANS, type View } from '../../share/view';
 import { man, type Text } from '../../text';
+import { useMore } from '../hooks/use-more';
 import { chartTextOf, useSize } from '../hooks/use-size';
 import type { Act } from '../hooks/use-player';
 import { flowFigure } from '../model/flow';
@@ -12,6 +13,7 @@ import { Button, Segments } from './Button';
 import { FlowChart } from './FlowChart';
 import { GapChart } from './GapChart';
 import { GazeButton } from './Gaze';
+import { MoreMark } from './MoreMark';
 import { Panel } from './Panel';
 
 interface FiguresProps {
@@ -29,11 +31,13 @@ export function FigurePanel({ onView, ...props }: FigurePanelProps) {
   const { player, act, view, text } = props;
   const { session, isComparing } = player;
   const { figure } = view;
+  const [hasMore, watch] = useMore();
   return (
     <Panel
       title={text[figure].title}
       isTitleHidden
       area="figure"
+      mark={hasMore ? <MoreMark text={text} /> : null}
       tools={
         <>
           <Segments label={text.chooseFigure} current={figure} choices={FIGURES.map((key) => ({ key, label: text[key].title }))} onChoose={(key) => onView({ figure: key })} />
@@ -48,9 +52,11 @@ export function FigurePanel({ onView, ...props }: FigurePanelProps) {
       }
     >
       <Figure {...props} figure={figure} isSmall={false} />
-      <p className="figure-note scroll-pane text-[0.72rem] leading-[1.35] text-muted">
-        <Note session={session} before={comparedWith(player)} figure={figure} text={text} />
-      </p>
+      <div ref={watch} className="figure-note scroll-pane text-[0.72rem] leading-[1.35] text-muted">
+        <p>
+          <Note session={session} before={comparedWith(player)} figure={figure} text={text} />
+        </p>
+      </div>
     </Panel>
   );
 }
