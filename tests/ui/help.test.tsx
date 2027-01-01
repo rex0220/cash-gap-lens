@@ -72,7 +72,7 @@ describe('`?` のボタンと中身（HLP-01・02）', () => {
     const steps = content().querySelector('ol')!;
     expect([steps.getAttribute('role'), [...steps.querySelectorAll('li > span')].map((each) => each.getAttribute('aria-hidden'))]).toEqual(['list', texts.start.steps.map(() => 'true')]);
 
-    const told = (sections: readonly HelpSection[]): readonly string[] => sections.flatMap(({ heading, rows, note = '' }) => [heading, ...rows.flatMap(([name, text, more = '']) => [name, text, more]), note]);
+    const told = (sections: readonly HelpSection[]): readonly string[] => sections.flatMap(({ heading, lead = '', rows, note = '' }) => [heading, lead, ...rows.flatMap(([name, text, more = '']) => [name, text, more]), note]);
     const { start } = texts;
     for (const id of HELP_TABS) {
       fireEvent.click(tab(id, language));
@@ -576,12 +576,15 @@ describe('手順（HLP-04）', () => {
     pushGrowth(50);
     expect([outcome().includes(T.outcome.limit['none-in-range']()), experiment()]).toEqual([true, T.custom]);
     pushExperiment('loan-1');
+    expect(outcome()).not.toContain(T.outcome.lead); // 選んだばかりでは、伏せてある（UI-19）
+    pushButton(T.veil.reveal);
     expect(outcome()).toContain(T.outcome.limit.limit('30', true));
-    tells(8, x['early-receipt-1'], d.growth, x['loan-1']);
+    tells(8, x['early-receipt-1'], d.growth, x['loan-1'], T.veil.reveal);
     pushExperiment('late-payment-1');
+    pushButton(T.veil.reveal);
     expect(outcome()).toContain(T.outcome.enough('116', [3]));
     expect(document.body.textContent).toContain(T.gap.moved);
-    tells(9, x['late-payment-1']);
+    tells(9, x['late-payment-1'], T.veil.reveal);
     // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所と役目で言う。題名の右か、すぐ下にあることは、Chrome で見る（check-screen.mjs。1J-04）
     const menu = screen.getByRole('combobox', { name: T.experiment });
     expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONDITION_RANGES, createRun } from '../src/engine';
-import { explain, paymentAt } from '../src/explain';
+import { explain, type GuideFacts, paymentAt } from '../src/explain';
 import { EXPERIMENTS } from '../src/samples';
 import { isLanguage, LANGUAGES, languageFor, tellStory, TEXTS } from '../src/text';
 import { company, ENDS, endsWith, MAN } from './helpers';
@@ -9,6 +9,9 @@ import { company, ENDS, endsWith, MAN } from './helpers';
 
 const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
 const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
+
+/** 見どころに渡すもの（円）。入れた数が、文に残るかは guide.test.ts で見る */
+const FACTS: GuideFacts = { growth: 20 * MAN, advanceRate: 30, developmentMonths: 4, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 }, before: { month: 3, short: 12 * MAN } };
 
 /** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月や額の並び、`null` を受け取る */
 const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
@@ -30,6 +33,7 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.values.needed.tooMuch': [[ONE, TWO, THREE], [ONE, TWO, null]],
   '.month': [[ONE], [0]],
   '.story.heading': [[ONE, TWO], [0, TWO]],
+  ...Object.fromEntries(EXPERIMENTS.map(({ id }) => [`.guide.looks.${id}`, [[FACTS]]])),
 };
 /** 文を、すべて集める */
 const texts = (value: unknown, at = ''): readonly (readonly [at: string, text: string])[] => {

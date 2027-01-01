@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Conditions, type Loan, openSession, type Session } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
 import { FIRST_VIEW } from '../src/share/view';
-import { change, changeLoan, compare, createPlayer, experimentOf, keepBefore, open, openShared, pause, type Player, putLoan, recordOf, refresh, reset, run, seek, setSpeed, setUnit, SPEEDS, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
+import { change, changeLoan, compare, createPlayer, endingAt, experimentOf, keepBefore, open, openShared, pause, type Player, putLoan, recordOf, refresh, reset, reveal, run, seek, setSpeed, setUnit, SPEEDS, START, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
 import { company, MAN } from './helpers';
 
 // 再生と操作（STP-01〜07、CMP-02、UI-10、設計書 5.4 の表）
@@ -38,9 +38,9 @@ describe('開いたとき（5.4、EXP-02・03）', () => {
   it('共有 URL を開くと、会社・位置・「比べる」・単位が URL のものになり、止まる。速さは変えず、つまみを作り直す（SHR-01、5.12）', () => {
     const busy = run(setCost(90)(setSpeed(start, 2)));
     const session = openSession(company({ costRate: 70 }), company(), { position: 3, reached: 5 });
-    const player = openShared(busy, { session, isComparing: false, view: FIRST_VIEW, unit: 'month' });
-    expect(player).toEqual({ session, isComparing: false, isRunning: false, speed: 2, unit: 'month', editing: null, openings: busy.openings + 1, changes: busy.changes + 1 });
-    expect([createPlayer({ session, isComparing: false, view: FIRST_VIEW, unit: 'month' }).session, busy.unit]).toEqual([session, 'transaction']);
+    const player = openShared(busy, { session, isComparing: false, view: FIRST_VIEW, unit: 'month', isVeiled: false });
+    expect(player).toEqual({ session, isComparing: false, isRunning: false, speed: 2, unit: 'month', editing: null, openings: busy.openings + 1, changes: busy.changes + 1, isVeiled: false, saysEnough: false });
+    expect([createPlayer({ session, isComparing: false, view: FIRST_VIEW, unit: 'month', isVeiled: false }).session, busy.unit]).toEqual([session, 'transaction']);
   });
 
   it('`changes` は、条件を変えたときと、会社を入れ替えたときだけ増える。変えて元に戻しても増える（5.12）', () => {
@@ -98,7 +98,7 @@ const TABLE: readonly (readonly [name: string, operate: Operate, then: 'stops' |
   ['「比べる」を切る', (p) => compare(p, false), 'keeps', true],
   ['いまの条件を「前」にする', keepBefore, 'keeps', true],
   ['実験を選ぶ', (p) => open(p, 'loan-1'), 'stops', true],
-  ['共有 URL を開く', (p) => openShared(p, { session: p.session, isComparing: p.isComparing, view: FIRST_VIEW, unit: p.unit }), 'stops', true], // 中身が同じでも
+  ['共有 URL を開く', (p) => openShared(p, { session: p.session, isComparing: p.isComparing, view: FIRST_VIEW, unit: p.unit, isVeiled: false }), 'stops', true], // 中身が同じでも
   ['足りなくなる直前へ', toFirstShortage, 'stops', true],
   ['分かれ目へ', (p) => toDivergence(p, 'cash'), 'stops', true],
   ['選んである値を、もう一度選ぶ', (p) => all(p, setCost(conditionsOf(p).costRate), (q) => putLoan(q, false), (q) => compare(q, q.isComparing)), 'keeps', false],
@@ -154,9 +154,11 @@ describe('移る操作（STP-02〜04・06・07）', () => {
     expect(topUp(seek(further, 10)).session.run).toBe(further.session.run);
   });
 
-  it('不足が無ければ、直前へは移れず、動きも変えない', () => {
-    const flat = run(open(start, 'flat-1'));
+  it('不足が無ければ、直前へは移れない。伏せていなければ、続けている変更も、いる所も、そのまま', () => {
+    const flat = all(open(start, 'flat-1'), times(4, step), reveal);
     expect(toFirstShortage(flat)).toBe(flat);
+    const editing = setCost(79)(flat);
+    expect(toFirstShortage(editing)).toBe(editing);
   });
 });
 
@@ -280,4 +282,96 @@ describe('比べる（CMP-01・02、5.4）', () => {
 
 it('速さは、1 秒に ½・1・2 回（UI-10）', () => {
   expect(SPEEDS).toEqual([0.5, 1, 2]);
+});
+
+/** 7.3 の表。伏せている「横ばいの会社」と「伸びる会社」に行い、まだ伏せているか */
+const VEILS: readonly (readonly [name: string, operate: Operate, isStillVeiled: boolean])[] = [
+  ['結末を見る', reveal, false],
+  ['条件を変える', setCost(79), false],
+  ['借入を変える', (p) => putLoan(p, true), false],
+  ['いまと同じ値にする', (p) => all(p, setCost(80), (q) => putLoan(q, false)), true],
+  ['足りなくなる直前へ', toFirstShortage, false],
+  ['いまの条件を「前」にする', keepBefore, false],
+  ['共有 URL を開く', (p) => openShared(p, { session: p.session, isComparing: p.isComparing, view: FIRST_VIEW, unit: p.unit, isVeiled: false }), false],
+  ['実験を選ぶ', (p) => open(p, 'loan-1'), true],
+  ['Step と Step Back', (p) => all(p, step, step, stepBack), true],
+  ['Reset', (p) => all(p, step, reset), true],
+  ['Run と Pause', (p) => all(p, run, tick, pause), true],
+  ['着いたことのある所へ', (p) => all(p, step, step, (q) => seek(q, 1)), true],
+  ['「比べる」の入り切り', (p) => all(p, (q) => compare(q, !q.isComparing), (q) => compare(q, !q.isComparing)), true],
+  ['速さ・単位・「眺める」', (p) => all(p, (q) => setSpeed(q, 2), (q) => setUnit(q, 'month'), refresh), true],
+];
+
+describe('結末を伏せる（UI-19、TST-07、AD-28、設計書 7.3）', () => {
+  it('実験で開くと伏せる。初めの画面も同じ。どちらで開いたかは、条件ではなく、開く側が渡す', () => {
+    expect([start.isVeiled, START.isVeiled, createPlayer({ ...START, isVeiled: false }).isVeiled, openShared(start, { ...START, isVeiled: false }).isVeiled]).toEqual([true, true, false, false]);
+    for (const { id } of EXPERIMENTS) expect([id, open(reveal(start), id).isVeiled]).toEqual([id, true]);
+  });
+
+  it.each(VEILS)('%s: 7.3 の表のとおり。一度出したら、実験を選ぶまで、また伏せない', (name, operate, isStillVeiled) => {
+    for (const id of ['flat-1', 'growing-1'] as const) {
+      const veiled = open(start, id);
+      expect([id, operate(veiled).isVeiled]).toEqual([id, isStillVeiled]);
+      expect([id, operate(reveal(veiled)).isVeiled]).toEqual([id, name === '実験を選ぶ']);
+    }
+  });
+
+  it('「結末を見る」は、位置も、動きも、続けている変更も変えない。もう出ていれば、何も変えない', () => {
+    const moving = { ...run(start), editing: setCost(79)(start).editing };
+    expect(reveal(moving)).toEqual({ ...moving, isVeiled: false });
+    expect(reveal(reveal(moving))).toEqual(reveal(moving));
+    const shown = reveal(start);
+    expect(reveal(shown)).toBe(shown);
+  });
+
+  it('着いた所が、初めの不足か、36 か月の終わりになったら、伏せるのをやめる。その 1 つ手前までは、伏せたまま。戻っても、また伏せない', () => {
+    for (const { id } of EXPERIMENTS)
+      for (const unit of ['transaction', 'month'] as const) {
+        let player = setUnit(open(start, id), unit);
+        const end = endingAt(player.session.run);
+        while (player.session.reached < end) {
+          expect([id, player.session.reached, player.isVeiled]).toEqual([id, player.session.reached, true]);
+          player = step(player);
+        }
+        const { kind, month } = recordOf(player.session);
+        expect([id, player.isVeiled, kind === 'shortage' || month === 36]).toEqual([id, false, true]);
+        expect([stepBack(player), reset(player), step(reset(player))].map(({ isVeiled }) => isVeiled)).toEqual([false, false, false]);
+      }
+  });
+
+  it('分かれ目へ移って、不足を越えても、やめる。越えなければ、伏せたまま', () => {
+    expect(toDivergence(start, 'cash').isVeiled).toBe(true); // 2 か月目
+    // 「前」の無い所で、12 か月目に返すだけが違う会社と比べると、分かれ目は、初めの不足より後
+    const before = openSession(company({ ...EXPERIMENTS.find(({ id }) => id === 'flat-1')!.conditions }), company({ loan: { amount: MAN, borrowMonth: 35, repayMonth: 36 } }));
+    const late = toDivergence({ ...open(start, 'flat-1'), session: before, isComparing: true }, 'cash');
+    expect([recordOf(late.session).month, late.isVeiled]).toEqual([35, true]);
+  });
+
+  it('「足りなくなる直前へ」は、動いていれば止める。足りる会社では、移らない（P50）', () => {
+    for (const { id } of EXPERIMENTS) {
+      const moving = run(open(start, id));
+      const asked = toFirstShortage(moving);
+      const isEnough = moving.session.run.firstShortage === null;
+      expect([id, moving.isRunning, asked.isRunning, asked.isVeiled, asked.saysEnough]).toEqual([id, true, false, false, isEnough]);
+      if (isEnough) expect([asked.session, tick(asked)]).toEqual([moving.session, asked]);
+      else expect(asked.session.position).toBe(moving.session.run.firstShortage! - 1);
+    }
+  });
+
+  it('足りる結末を読み上げに知らせるのは、直前へと、36 か月の終わりの、2 つの道だけ。次に動かすか、条件か実験を変えると、やめる（P50）', () => {
+    for (const { id } of EXPERIMENTS) {
+      const veiled = setUnit(open(start, id), 'month');
+      const isEnough = veiled.session.run.firstShortage === null;
+      const told = [toFirstShortage(veiled), times(36, step)(veiled)];
+      expect(told.map(({ saysEnough }) => saysEnough), id).toEqual([isEnough, isEnough]);
+      for (const operate of [step, stepBack, reset, setCost(79), (p: Player) => open(p, 'flat-1'), (p: Player) => openShared(p, { ...START, isVeiled: false })]) {
+        const after = told.map(operate);
+        // いまいる所から動けなければ、知らせは残る（始まりの Step Back、終わりの Step）
+        for (const [index, { saysEnough, session }] of after.entries()) expect([id, saysEnough]).toEqual([id, isEnough && session.position === told[index]!.session.position && session.run === told[index]!.session.run]);
+      }
+      for (const operate of [reveal, setCost(79), keepBefore]) expect([id, operate(veiled).saysEnough]).toEqual([id, false]);
+      // もう出ていれば、着いても知らせない
+      expect(times(36, step)(reveal(veiled)).saysEnough).toBe(false);
+    }
+  });
 });

@@ -73,7 +73,8 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
       <Button className="is-more" why={reached === 0 ? t.why.notMoved : undefined} onClick={() => act(reset)}>
         {t.reset}
       </Button>
-      <Button className="is-more" why={session.run.firstShortage === null ? t.why.noShortage : undefined} onClick={() => act(toFirstShortage)}>
+      {/* 伏せている間は、足りなくならない条件でも押せる。押せないと、足りることが分かる（UI-19） */}
+      <Button className="is-more" why={session.run.firstShortage === null && !player.isVeiled ? t.why.noShortage : undefined} onClick={() => act(toFirstShortage)}>
         {t.toShortage}
       </Button>
       {/* 着いたことのある所の中を、行き来する（STP-06） */}
@@ -83,7 +84,7 @@ export function ControlPanel({ stepButton, player, act, text }: ControlPanelProp
         {t.clock(month)}
       </p>
       <Conditions player={player} act={act} text={text} />
-      <OutcomeLine run={session.run} text={text} />
+      <OutcomeLine player={player} act={act} text={text} />
     </section>
   );
 }

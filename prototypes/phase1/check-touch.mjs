@@ -2,7 +2,7 @@
 // 使い方: 公開する形で配り（serve-site.mjs）、 node prototypes/phase1/check-touch.mjs [何組目] [組の数]
 import { launch } from './chrome.mjs';
 const SITE = process.env.SITE ?? 'http://127.0.0.1:4532/cash-gap-lens/', page = await launch(), q = JSON.stringify; let good = 0, bad = 0;
-const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 22; // 1 つの窓で見る数
+const [part, parts] = [process.argv[2] ?? 0, process.argv[3] ?? 1].map(Number), PHONES = [[390, 844], [844, 390], [360, 740]].filter((_, i) => i % parts === part), EACH = 24; // 1 つの窓で見る数
 if (PHONES.length === 0) throw new Error(`見る窓が無い: ${part} 組目（${parts} 組のうち、0 から数えて）`);
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
@@ -31,6 +31,8 @@ try {
     same(`${at} つまみが、指に付いてくる`, [growth < 30 && growth >= 0, await see('return where()'), (await see(`return document.querySelector('[data-part=outcome]').textContent`)) !== end], [true, '始まり', true]);
     // 開発が長い会社: 1 か月ずつ 5 回で不足。作りかけの注文と、入金を待つ注文へ、押して移る。取引の流れの、まだ納品していない行も（STP-04、UI-15・16）
     await see(`const s = document.querySelector('header select'); s.value = 'long-1'; s.dispatchEvent(new Event('change', { bubbles: true }))`); await rest(80); same(`${at} 開発が長い会社`, await see(`return [where(), knob('developmentMonths').getAttribute('aria-valuetext')]`), ['始まり', '4 か月']);
+    // 実験を選ぶと、結末が伏せられる。「結末を見る」に触れると、その場で出る（UI-19）
+    const veiled = () => see(`return [all('button.reveal').length, document.querySelector('[data-part=outcome]').textContent.includes('足りない')]`); same(`${at} 選んだばかりは、伏せてある`, await veiled(), [1, false]); await press('結末を見る'); same(`${at} 「結末を見る」に触れると、結末が出る`, [...await veiled(), await see('return where()')], [0, true, '始まり']);
     await press('1 か月'); for (let i = 0; i < 5; i += 1) await press('Step ▶'); same(`${at} 代金が入る前に、不足で止まる`, await see('return where()'), '5 か月目・原価の支払いで不足');
     const lot = (group, name) => pressAt(`all('.entry .lots').find((e) => e.textContent.startsWith('${group}'))?.querySelectorAll('button').values().find((b) => b.textContent === '${name}')`, name);
     await lot('作りかけの注文', '4 か月目（40）'); same(`${at} 作りかけの注文を受けた所へ`, await see('return where()'), '4 か月目・受注'); await press('足りなくなる直前へ'); await press('Step ▶'); await lot('入金を待つ注文', '1 か月目（100）'); same(`${at} 入金を待つ注文の納品へ`, await see('return where()'), '4 か月目・納品');

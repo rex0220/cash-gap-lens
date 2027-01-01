@@ -18,9 +18,14 @@ function Marked({ text }: { readonly text: string }) {
 }
 
 /** 見出しと、名前と説明の並び。狭い窓では、名前の下に説明を置く */
-const Section = ({ heading, rows, note }: HelpSection) => (
+const Section = ({ heading, lead, rows, note }: HelpSection) => (
   <section className="mt-4 first:mt-0">
     <h3 className="mb-1.5 font-semibold text-muted">{heading}</h3>
+    {lead === undefined ? null : (
+      <p className="mb-1.5">
+        <Marked text={lead} />
+      </p>
+    )}
     <dl>
       {rows.map(([name, text, more]) => (
         <div key={name} className="grid gap-x-4 border-t border-raised py-1.5 sm:grid-cols-[12rem_minmax(0,1fr)]">
@@ -46,7 +51,7 @@ const Section = ({ heading, rows, note }: HelpSection) => (
   </section>
 );
 
-/** 「はじめに」: 番号の付いた手順、補足、実験の見どころ */
+/** 「はじめに」: 番号の付いた手順、補足、実験で分かること */
 const Start = ({ start: { intro, before, steps, experiments, notes } }: Pick<HelpTexts, 'start'>) => (
   <>
     <p>

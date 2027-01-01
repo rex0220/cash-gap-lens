@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useReducer, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { type Conditions, createRun, openSession } from '../../src/engine';
+import { type Conditions, createRun, openSession, type Session } from '../../src/engine';
 import { EXPERIMENTS } from '../../src/samples';
 import { FIRST_VIEW, TABS, type View } from '../../src/share/view';
 import { type Language, TEXTS } from '../../src/text';
@@ -44,10 +44,12 @@ interface Scene {
   readonly tab?: View['tab'];
   readonly language?: Language;
 }
+/** 共有 URL で開いたときと同じに、結末を伏せない */
+const playerOf = (session: Session, isComparing = false): Player => createPlayer({ session, isComparing, view: FIRST_VIEW, unit: 'transaction', isVeiled: false });
 /** 状態を直に渡して描く。「前」があれば、比べる */
 function showAt(after: Conditions, position: number, { before, isComparing = before !== undefined, figure = 'gap', tab = 'versus', language = 'ja' }: Scene = {}): void {
   const session = openSession(after, before ?? null, { position, reached: position });
-  render(<Panels first={createPlayer({ session, isComparing, view: FIRST_VIEW, unit: 'transaction' })} figure={figure} tab={tab} language={language} />);
+  render(<Panels first={playerOf(session, isComparing)} figure={figure} tab={tab} language={language} />);
 }
 /** 図の、作りかけの塗りの形。塗っていなければ空 */
 const work = (): string => drawn('workInProgress').flatMap((each) => [...each.querySelectorAll('path')].map((path) => path.getAttribute('d'))).join('');
@@ -333,7 +335,7 @@ describe('結末の 1 行の、上限の言い方（DEF-03、設計書 6.7）', 
     expect([1, 2, 3].map((growth) => createRun({ ...uneven, growth: growth * MAN }).firstShortage === null)).toEqual([true, false, true]);
     for (const [conditions, said] of [[uneven, ['伸びの上限は 1。それより上にも、足りる所がある', 'Limit on growth: 1. Some growth above it also has enough cash']], [FLAT, ['伸びの上限は 20。それより上は、50 まで、どれも不足する', 'Limit on growth: 20. Anything above it, up to 50, runs short']]] as const)
       for (const [index, language] of (['ja', 'en'] as const).entries()) {
-        render(<OutcomeLine run={createRun(conditions)} text={TEXTS[language]} />);
+        render(<OutcomeLine player={playerOf(openSession(conditions, null))} act={() => {}} text={TEXTS[language]} />);
         expect(document.body.textContent).toContain(said[index]);
         cleanup();
       }

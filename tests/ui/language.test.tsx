@@ -2,7 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EXPERIMENTS } from '../../src/samples';
 import { TEXTS } from '../../src/text';
-import { button, chosen, choose, focus, hasButton, openExperiment, part, pass, press, show, slide, slider, where } from './page';
+import { button, chosen, choose, focus, hasButton, part, pass, press, reopenExperiment, show, slide, slider, where } from './page';
 
 // 2 つの言語（UI-06、設計書 5.10）
 
@@ -24,15 +24,19 @@ describe('言語を替える（UI-06）', () => {
     expect(localStorage).toHaveLength(1); // 残すのは、これだけ
   });
 
-  // 始まりと進めた所（「伸びる会社」は不足して、足した所）で、値の欄の 4 つのタブと、2 つの図のすべての組を見る
+  // 始まり（結末を伏せている）と、進めて結末を出した所（「伸びる会社」は不足して、足した所）で、値の欄の 4 つのタブと、2 つの図のすべての組を見る
   it.each(EXPERIMENTS.flatMap(({ id }) => [false, true].map((isMoved) => ({ id, isMoved }))))('画面のすべての文が替わり、同じ数が出る: $id、進めた後 $isMoved', ({ id, isMoved }) => {
     show();
-    openExperiment(id);
+    reopenExperiment(id);
     if (isMoved && id === 'growing-1') {
       press('足りなくなる直前へ');
       press('Step ▶');
       press('12 を元手に足して続ける');
-    } else if (isMoved) press('Step ▶', 14);
+    } else if (isMoved) {
+      press('Step ▶', 14);
+      press(ja.veil.reveal);
+    }
+    expect(hasButton(ja.veil.reveal)).toBe(!isMoved);
     for (const tab of ['tables', 'versus', 'history', 'limit'] as const)
       for (const figure of ['gap', 'flow'] as const) {
         choose(ja.values.title, ja.values.tabs[tab]);
@@ -53,7 +57,6 @@ describe('言語を替える（UI-06）', () => {
 
   it('違う条件が 2 つ以上でも、その言語の区切りで並べる', () => {
     show();
-    openExperiment('growing-1');
     slide('初めの元手', 190 * 10_000);
     expect(part('differences')).toContain('伸び（月） 0 → 30、初めの元手 200 → 190');
     press('English');

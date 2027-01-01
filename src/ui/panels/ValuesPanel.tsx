@@ -29,7 +29,7 @@ export function ValuesPanel({ player, act, view: { tab }, onView, text }: Values
         {tab === 'tables' ? <StatementsTab session={session} isWorkShown={hasWork(session.run, comparedWith(player))} text={text} /> : null}
         {tab === 'versus' ? <VersusTab player={player} act={act} text={text} /> : null}
         {tab === 'history' ? <HistoryTab session={session} act={act} text={text} /> : null}
-        {tab === 'limit' ? <LimitTab run={session.run} text={text} /> : null}
+        {tab === 'limit' ? <LimitTab player={player} act={act} text={text} /> : null}
       </div>
     </Panel>
   );

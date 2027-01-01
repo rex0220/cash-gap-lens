@@ -9,7 +9,7 @@ const fresh = async (language = 'JA') => { await page.open(process.env.URL_OF_PA
   const wait = window.wait = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
   window.knob = (k) => document.querySelector('[data-knob="' + k + '"]'); window.press = async (text) => { [...document.querySelectorAll('button')].find((b) => b.firstChild?.textContent === text).click(); await wait(); };
   window.set = (e, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, String(v)); e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
-  window.open_ = async (id) => { set(document.querySelector('header select'), id); await wait(); };
+  window.open_ = async (id) => { const e = document.querySelector('header select'); if (e.value !== id) set(e, id); await wait(); }; // 同じ実験を選んでも、ブラウザーは何も知らせない（設計書 7.3、P48）
   window.focused = () => { const e = document.activeElement; return e.dataset.knob ?? e.getAttribute('aria-label') ?? (e === document.body ? 'BODY' : e.firstChild?.textContent ?? e.tagName); };
   window.heading = () => knob('history').getAttribute('aria-valuetext'); // いる所の名前。解説の題には、起きたことを書く
   await wait(50); ${language === null ? '' : `await press('${language}');`}

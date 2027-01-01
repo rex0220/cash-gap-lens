@@ -57,6 +57,14 @@ export interface Player {
   readonly openings: number;
   /** 条件を変えたか、実験か共有 URL を開いた回数。変えて元に戻しても増える。替わったら、画面は、共有 URL の知らせを消す（5.12） */
   readonly changes: number;
+  /** 結末を伏せているか（UI-19、AD-28）。共有 URL には書かない */
+  readonly isVeiled: boolean;
+  /** 足りる会社で、「足りなくなる直前へ」を押したか、36 か月の終わりに着いて、伏せるのをやめたところ。結末を読み上げに知らせる（7.3） */
+  readonly saysEnough: boolean;
+}
+/** 開くもの。結末を伏せるかは、実験か共有 URL かで決まる。条件からは分からないので、開く側が渡す（7.3） */
+export interface Opening extends Shared {
+  readonly isVeiled: boolean;
 }
 
 export const recordOf = ({ run, position }: Session): TransactionRecord => run.records[position]!;
@@ -83,10 +91,16 @@ export const experimentOf = (conditions: Conditions): ExperimentId | null => EXP
 
 const isSameSession = (a: Session, b: Session): boolean => a.run === b.run && a.before === b.before && a.position === b.position && a.reached === b.reached;
 
-/** 止めて、移る。どこも変わらなければ、続けている変更を区切らない（STP-05） */
+/** 結末が分かる記録の番号。初めの不足か、足りれば 36 か月の終わり（UI-19） */
+export const endingAt = ({ firstShortage, records }: Run): number => firstShortage ?? records.length - 1;
+/** 伏せるのをやめる。位置、動き、続けている変更は変えない */
+export const reveal = (player: Player): Player => (player.isVeiled ? { ...player, isVeiled: false } : player);
+
+/** 止めて、移る。結末が分かる所に着いたら、伏せるのをやめる。どこも変わらなければ、続けている変更を区切らない（STP-05） */
 function movedTo(player: Player, session: Session): Player {
-  if (!isSameSession(player.session, session)) return { ...player, session, isRunning: false, editing: null };
-  return player.isRunning ? { ...player, isRunning: false } : player;
+  if (isSameSession(player.session, session)) return pause(player);
+  const isVeiled = player.isVeiled && session.reached < endingAt(session.run);
+  return { ...player, session, isRunning: false, editing: null, isVeiled, saysEnough: player.isVeiled && !isVeiled && session.run.firstShortage === null };
 }
 /** 動けなければ、何も変えない */
 const moved = (player: Player, move: Move<string>): Player => (move.ok ? movedTo(player, move.session) : player);
@@ -94,15 +108,19 @@ const moved = (player: Player, move: Move<string>): Player => (move.ok ? movedTo
 /** 何も書かれていない URL で開く実験（5.4） */
 export const FIRST_EXPERIMENT: ExperimentId = 'growing-1';
 /** 何も書かれていない URL で開くもの: 「伸びる会社」の始まり */
-export const START: Shared = { session: sessionOf(FIRST_EXPERIMENT), isComparing: true, view: FIRST_VIEW, unit: 'transaction' };
+export const START: Opening = { session: sessionOf(FIRST_EXPERIMENT), isComparing: true, view: FIRST_VIEW, unit: 'transaction', isVeiled: true };
 /** ページを開いたとき */
-export const createPlayer = ({ session, isComparing, unit }: Shared = START): Player => ({ session, isComparing, isRunning: false, speed: 1, unit, editing: null, openings: 0, changes: 0 });
+export const createPlayer = ({ session, isComparing, unit, isVeiled }: Opening = START): Player => ({ session, isComparing, isRunning: false, speed: 1, unit, editing: null, openings: 0, changes: 0, isVeiled, saysEnough: false });
 
 export const step = (player: Player): Player => moved(player, stepSession(player.session, player.unit));
 export const stepBack = (player: Player): Player => moved(player, stepBackSession(player.session, player.unit));
 export const reset = (player: Player): Player => movedTo(player, resetSession(player.session));
 export const topUp = (player: Player): Player => moved(player, topUpSession(player.session));
-export const toFirstShortage = (player: Player): Player => moved(player, toFirstShortageSession(player.session));
+/** 足りない会社では、そこへ移る。足りる会社では、移らずに止め、足りることを知らせる（7.3） */
+export function toFirstShortage(player: Player): Player {
+  const next = reveal(pause(moved(player, toFirstShortageSession(player.session))));
+  return player.isVeiled && player.session.run.firstShortage === null ? { ...next, saysEnough: true } : next;
+}
 export const toDivergence = (player: Player, what: Measure): Player => moved(player, toDivergenceSession(player.session, what));
 /** 着いたことのある記録へ移る。履歴と、原因の納品へ移るときに使う */
 export const seek = (player: Player, position: number): Player => movedTo(player, seekSession(player.session, position));
@@ -124,30 +142,30 @@ export const setUnit = (player: Player, unit: StepUnit): Player => ({ ...player,
 /** 「比べる」の入り切り（CMP-01）。「後」は変えない */
 export const compare = (player: Player, isComparing: boolean): Player =>
   isComparing === player.isComparing || (isComparing && player.session.before === null) ? player : { ...player, isComparing, editing: null };
-/** いまの条件を「前」にして、「比べる」を入れる（CMP-02） */
+/** いまの条件を「前」にして、「比べる」を入れる（CMP-02）。「前」の結末は出すので、伏せるのもやめる */
 export function keepBefore(player: Player): Player {
   const session = keepAsBefore(player.session);
-  return session === player.session && player.isComparing ? player : { ...player, session, isComparing: true, editing: null };
+  return reveal(session === player.session && player.isComparing ? player : { ...player, session, isComparing: true, editing: null });
 }
 
 /** 会社を丸ごと入れ替えた後。止めて、続けている変更を区切り、つまみを作り直す */
-const opened = (player: Player): Player => ({ ...player, isRunning: false, editing: null, openings: player.openings + 1, changes: player.changes + 1 });
-/** 実験を開く。「前」がある実験は「比べる」を入れ、無い実験は切る（EXP-02・03）。速さと単位は変えない */
+const opened = (player: Player): Player => ({ ...player, isRunning: false, editing: null, openings: player.openings + 1, changes: player.changes + 1, saysEnough: false });
+/** 実験を開き、結末を伏せる。「前」がある実験は「比べる」を入れ、無い実験は切る（EXP-02・03）。速さと単位は変えない */
 export function open(player: Player, id: ExperimentId): Player {
   const session = sessionOf(id);
-  return opened({ ...player, session, isComparing: session.before !== null });
+  return opened({ ...player, session, isComparing: session.before !== null, isVeiled: true });
 }
-/** 共有 URL を開く（SHR-01）。速さは変えない。見え方は、画面の側で替える */
-export const openShared = (player: Player, { session, isComparing, unit }: Shared): Player => opened({ ...player, session, isComparing, unit });
+/** アドレスに書かれたものを開く（SHR-01）。速さは変えない。見え方は、画面の側で替える */
+export const openShared = (player: Player, { session, isComparing, unit, isVeiled }: Opening): Player => opened({ ...player, session, isComparing, unit, isVeiled });
 
 /** 「眺める」に入るときと、終えるとき。止めて、押さえたままかもしれないつまみを作り直す（AD-21）。続けている変更は、区切らない */
 export const refresh = (player: Player): Player => ({ ...player, isRunning: false, openings: player.openings + 1 });
 
-/** 変え始める前の状態から、作り直す。元の値に戻れば、元の位置に戻る */
+/** 変え始める前の状態から、作り直す。元の値に戻れば、元の位置に戻る。伏せるのは、やめる */
 function edited(player: Player, editing: Editing, conditions: Conditions): Player {
   const result = parseConditions(conditions);
   if (!result.ok) return player; // 範囲の外の値は、受け取らない
-  return { ...player, session: changeConditions(editing.base, result.conditions, player.isComparing), isRunning: false, editing, changes: player.changes + 1 };
+  return { ...player, session: changeConditions(editing.base, result.conditions, player.isComparing), isRunning: false, editing, changes: player.changes + 1, isVeiled: false, saysEnough: false };
 }
 function editingOf({ editing, session }: Player, key: Editing['key']): Editing {
   return editing?.key === key ? editing : { key, base: session, loan: session.run.conditions.loan, moved: 'borrowMonth' };

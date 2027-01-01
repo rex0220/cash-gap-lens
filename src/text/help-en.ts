@@ -21,8 +21,8 @@ export const helpEn: HelpTexts = {
       ['Press [Just before shortage].', 'This goes to just before the payment, when the 100 for month 1 has come in. In the figure, the fill reaches 12 below 0. If the company now tries to pay 128, it is 12 short.'],
       ['To the right of [Statements], choose [Compare], and press [To the cash split].', 'This goes to where cash splits from the company with the same sales every month (“before”). It is just after the cost payment of month 2. Total profit is 46, more than the 40 of “before”. But the payment is larger too, so cash is 16, less than the 40 of “before”.'],
       ['Move the [Growth / month] slider down to 20, where the ▼ is.', 'The ▼ marks the limit on growth. The company goes back to its start, and now it has enough cash for 36 months. Its lowest month-end cash is exactly 0, in months 5 and 6. With growth of 21, it runs short in month 5.'],
-      ['In the Experiment menu next to the title, choose [Getting paid sooner], and move the [Growth / month] slider up to 50. Then, in the same menu, choose [Borrowing].', 'When customers pay 1 month sooner, the company does not run short even with growth of 50. For the company that borrows 100, the limit on growth goes up from 20 to 30.'],
-      ['In the Experiment menu next to the title, choose [Paying later].', 'When the company pays its costs 1 month later, it has enough cash. But the part of the gap that the suppliers wait for has only moved to them. They get their money 1 month later. This is not a recommendation.'],
+      ['In the Experiment menu next to the title, choose [Getting paid sooner], and move the [Growth / month] slider up to 50. Then, in the same menu, choose [Borrowing], and press [Show the outcome].', 'When customers pay 1 month sooner, the company does not run short even with growth of 50. For the company that borrows 100, the limit on growth goes up from 20 to 30.'],
+      ['In the Experiment menu next to the title, choose [Paying later], and press [Show the outcome].', 'When the company pays its costs 1 month later, it has enough cash. But the part of the gap that the suppliers wait for has only moved to them. They get their money 1 month later. This is not a recommendation.'],
       ['In the Experiment menu next to the title, choose [Long projects]. To the right of [Step ▶], choose [1 month]. Then press [Step ▶] 5 times.', 'For this company, each order takes 4 months from the order to the delivery. Up to month 3, its month-end cash is higher than the dashed “before”, but it is the other way round in month 4. Orders in progress pile up, and the cost payments keep growing up to month 4, while no money comes in until month 6. In month 5, the company stops, 80 short for a payment of 80. Its total profit is 40, so it is still profitable.'],
       ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 9 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
     ],
@@ -31,17 +31,18 @@ export const helpEn: HelpTexts = {
       'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Project], [Pay costs in] and [Loan].',
     ],
     experiments: {
-      heading: 'What to look for in the 9 experiments',
+      heading: 'What the 9 experiments show',
+      lead: 'This list also gives the results. To find out for yourself, leave it for later: choose an experiment, and follow the “Look for” text under [What happened].',
       rows: [
-        ['[Flat sales]', 'Sales are 100 every month.', 'Look for: cash falls to 40 at the end of month 2, but money starts to come in from month 3, and cash grows after that. The gap at the end of each month stays at 200 from month 2, and does not widen.'],
-        ['[Growing sales]', 'Sales grow by 30 every month.', 'Look for: in month 3, the company is 12 short for a payment of 128. Its total profit is 78 at that point, and 290 of its sales have not been paid for yet.'],
-        ['[The limit on growth]', 'Sales grow by 20 every month. This is the fastest growth that still has enough cash.', 'Look for: cash is exactly 0 at the end of months 5 and 6, but every payment is made.'],
-        ['[Getting paid sooner]', 'Sales grow by 30 every month, and customers pay 1 month sooner, at the end of the next month.', 'Look for: profit is the same, yet now there is enough cash. The lowest month-end cash is 116, in month 2.'],
-        ['[Taking a deposit]', 'Sales grow by 30 every month, and customers pay 30% in the month they order.', 'Look for: the gap is smaller by the amount received early. The lowest month-end cash is 71, in month 4.'],
-        ['[Paying later]', 'Sales grow by 30 every month, and the company pays its costs 1 month later, at the end of the next month.', 'Look for: the lowest month-end cash is 116, in month 3. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation.'],
-        ['[Borrowing]', 'Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12.', 'Look for: 6 of cash is left after the repayment. If it repays 1 month sooner, in month 11, it is 20 short.'],
-        ['[Long projects]', 'Orders stay at 100 a month, and each takes 4 months from the order to the delivery.', 'Look for: month-end cash is higher than for [Flat sales] up to month 3, but it is the other way round in month 4. No money comes in until month 6, so in month 5 the company is 80 short for a payment of 80. Its total profit is 40 at that point.'],
-        ['[Long, with a deposit]', 'Each order takes the same 4 months, and customers pay 30% in the month they order.', 'Look for: a deposit is money received early from customers who are still waiting for the delivery. The gap is smaller by that amount, and now there is enough cash. The lowest month-end cash is 70, in month 5.'],
+        ['[Flat sales]', 'Sales are 100 every month.', 'What it shows: cash falls to 40 at the end of month 2, but money starts to come in from month 3, and cash grows after that. The gap at the end of each month stays at 200 from month 2, and does not widen.'],
+        ['[Growing sales]', 'Sales grow by 30 every month.', 'What it shows: in month 3, the company is 12 short for a payment of 128. Its total profit is 78 at that point, and 290 of its sales have not been paid for yet.'],
+        ['[The limit on growth]', 'Sales grow by 20 every month. This is the fastest growth that still has enough cash.', 'What it shows: cash is exactly 0 at the end of months 5 and 6, but every payment is made.'],
+        ['[Getting paid sooner]', 'Sales grow by 30 every month, and customers pay 1 month sooner, at the end of the next month.', 'What it shows: profit is the same, yet now there is enough cash. The lowest month-end cash is 116, in month 2.'],
+        ['[Taking a deposit]', 'Sales grow by 30 every month, and customers pay 30% in the month they order.', 'What it shows: the gap is smaller by the amount received early. The lowest month-end cash is 71, in month 4.'],
+        ['[Paying later]', 'Sales grow by 30 every month, and the company pays its costs 1 month later, at the end of the next month.', 'What it shows: the lowest month-end cash is 116, in month 3. But the part of the gap that the suppliers wait for has only moved to them. This is not a recommendation.'],
+        ['[Borrowing]', 'Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12.', 'What it shows: 6 of cash is left after the repayment. If it repays 1 month sooner, in month 11, it is 20 short.'],
+        ['[Long projects]', 'Orders stay at 100 a month, and each takes 4 months from the order to the delivery.', 'What it shows: month-end cash is higher than for [Flat sales] up to month 3, but it is the other way round in month 4. No money comes in until month 6, so in month 5 the company is 80 short for a payment of 80. Its total profit is 40 at that point.'],
+        ['[Long, with a deposit]', 'Each order takes the same 4 months, and customers pay 30% in the month they order.', 'What it shows: a deposit is money received early from customers who are still waiting for the delivery. The gap is smaller by that amount, and now there is enough cash. The lowest month-end cash is 70, in month 5.'],
       ],
       note: 'Choosing an experiment goes back to the start of the company. [Growing sales] and [Long projects] open compared with [Flat sales]. [Getting paid sooner], [Taking a deposit], [Paying later] and [Borrowing] open compared with [Growing sales]. [Long, with a deposit] opens compared with [Long projects].',
     },
@@ -49,14 +50,17 @@ export const helpEn: HelpTexts = {
   screen: [
     {
       heading: 'The last line of the controls',
-      rows: [['How it ends with these conditions', 'It always shows when and by how much the company runs short within 36 months (or, if it does not, its lowest month-end cash), and the limit on growth. Stepping forward, or adding the missing amount as capital, does not change it.']],
+      rows: [
+        ['How it ends with these conditions', 'It shows when and by how much the company runs short within 36 months (or, if it does not, its lowest month-end cash), and the limit on growth. Stepping forward, or adding the missing amount as capital, does not change it.'],
+        ['While the outcome is hidden', 'On the opening screen, and after you choose an experiment, the outcome and the limit on growth are hidden, so that you can find out for yourself. They appear when you reach the shortage, or the end of the 36 months. To see them right away, press [Show the outcome]. They also appear when you change a condition, or press [Show ahead], [Just before shortage] or [Use the current conditions as “before”].', 'After that, they stay, even when you go back to the start. To hide them again for the current experiment, choose another experiment and then come back to it. They are not hidden when you open a shared URL.'],
+      ],
     },
     {
       heading: 'The explanation and the figures',
       rows: [
-        ['[What happened]', 'At each step, it tells you what happened, and how much [Profit] and [Cash] moved. The [Journal entry (what is recorded)] for the event is shown with it.', 'When cash runs short, the journal entry gives way to a button that goes on, and buttons that go back to the deliveries in [Sales not yet paid for]. If there are orders in progress, there are also buttons that go back to where they came in.'],
+        ['[What happened]', 'At each step, it tells you what happened, and how much [Profit] and [Cash] moved. The [Journal entry (what is recorded)] for the event is shown with it. At the start of an experiment, a “Look for” text also tells you what to check as you go. It disappears when you move on or change a condition, and comes back when you return to where you were.', 'When cash runs short, the journal entry gives way to a button that goes on, and buttons that go back to the deliveries in [Sales not yet paid for]. If there are orders in progress, there are also buttons that go back to where they came in.'],
         ['[The gap]', 'The pale purple line is capital plus total profit, and the thick white line is cash. In between, accounts receivable and work in progress are filled in the direction that lowers cash. Accounts payable, unearned revenue and loans are filled in the direction that raises it. Work in progress appears only for a company with projects of 2 months or more. The colors and patterns are the same as the marks in the equation.', 'If the fill reaches below 0, that is what would be missing if everything owed, such as accounts payable, were paid back now. A ✕ marks a payment that really cannot be made.'],
-        ['[Show ahead]', 'Draws faint lines for what is still to come, up to the next shortage.'],
+        ['[Show ahead]', 'Draws faint lines for what is still to come, up to the next shortage.', 'It is off while the outcome is hidden. Pressing it shows the outcome too.'],
         ['6, 12, 24, 36 [months]', 'The range shown in [The gap]. It widens by itself when the current month no longer fits.'],
         ['[Flow of deals]', 'Each order is drawn as one row. The upper bar runs until the customer pays, and the lower bar until the cost is paid. Money still owed by customers for delivered orders, and the costs of orders in progress, make the gap larger. Costs that the company has not paid yet make it smaller. Select a row that has been delivered to go to just after its delivery.', 'With projects of 2 months or more, the upper bar also shows the time in progress, and the lower bar is filled only while some of the cost is unpaid. Select a row whose delivery you have not reached yet to go to where the order came in. Where the monthly costs do not fit in the figure, they are left out. You can read them order by order in [What happened], at “Work went on”. A [Loan] does not belong to any order, so it is not shown here.'],
       ],
@@ -70,9 +74,9 @@ export const helpEn: HelpTexts = {
       heading: 'The values',
       rows: [
         ['[Statements]', '[Income statement]: how much the company earned. [Balance sheet]: what it has now, and how that was funded. [Cash flow]: how much came in, and how much went out.'],
-        ['[Compare]', 'Shows [Cash], [Total profit], [Accounts receivable] and [Work in progress] for “before” and “after”, with the [Lowest cash] and the [Limit on growth] over 36 months.', 'When the projects of the companies differ in length, a line above the table also tells in which month the one with more month-end cash changes.'],
+        ['[Compare]', 'Shows [Cash], [Total profit], [Accounts receivable] and [Work in progress] for “before” and “after”, with the [Lowest cash] and the [Limit on growth] over 36 months.', 'When the projects of the companies differ in length, a line above the table also tells in which month the one with more month-end cash changes. While the outcome is hidden, this line is left out, and the [Lowest cash] and the [Limit on growth] of “after” say “hidden”.'],
         ['[History]', 'Lists the events reached so far, one per row. Select a row to go to that event.'],
-        ['[Outcome and limit]', 'How it ends with the current conditions, the starting capital it takes to have enough cash for 36 months, and the limit on growth.'],
+        ['[Outcome and limit]', 'How it ends with the current conditions, the starting capital it takes to have enough cash for 36 months, and the limit on growth.', 'While the outcome is hidden, the [Show the outcome] button is here instead.'],
       ],
     },
   ],
@@ -87,7 +91,7 @@ export const helpEn: HelpTexts = {
         ['[◀ Step Back]', 'Goes back by the same amount. Every amount is exactly what you saw on the way forward.'],
         ['The [History] slider', 'Goes straight to any point you have reached.'],
         ['[Reset]', 'Goes back to the start of the company, with the same conditions.'],
-        ['[Just before shortage]', 'Goes to just before the earliest payment that cannot be made, even if you have not come that far yet. It cannot be pressed if cash does not run short with these conditions.'],
+        ['[Just before shortage]', 'Goes to just before the earliest payment that cannot be made, even if you have not come that far yet. It cannot be pressed if cash does not run short with these conditions.', 'While the outcome is hidden, it can be pressed with any conditions. If cash does not run short, you stay where you are, and the line of the outcome tells you that there is enough cash.'],
       ],
     },
     {
@@ -101,7 +105,7 @@ export const helpEn: HelpTexts = {
     {
       heading: 'Changing the conditions',
       rows: [
-        ['[Growth / month]', 'How much larger the order of each month is than the order of the month before. Choose from 0 to 50. The ▼ marks the limit on growth.'],
+        ['[Growth / month]', 'How much larger the order of each month is than the order of the month before. Choose from 0 to 50. The ▼ marks the limit on growth. It is not shown while the outcome is hidden.'],
         ['[Starting capital]', 'The cash the company starts with. Choose from 0 to 1,000.'],
         ['[Cost ratio]', 'The part of the order that is paid to the suppliers. Choose from 50 to 95%.'],
         ['[Deposit]', 'The part of the order that is received in the month it comes in. Choose from 0 to 50%, in steps of 10%.'],
@@ -127,7 +131,7 @@ export const helpEn: HelpTexts = {
     },
     {
       heading: 'Showing it to others',
-      rows: [['[Copy URL]', 'Copies a URL that opens the same conditions and the same “before”, at the same point, with the same view of the figures. In a narrow window, it is the button with a chain on it. The page opens stopped. The language and the [Speed] stay as they are for the person who opens it.']],
+      rows: [['[Copy URL]', 'Copies a URL that opens the same conditions and the same “before”, at the same point, with the same view of the figures. In a narrow window, it is the button with a chain on it. The page opens stopped. The language and the [Speed] stay as they are for the person who opens it.', 'Even if the outcome is hidden when you copy, it is shown when the URL is opened. The lines of [Show ahead] are missing only if you had turned them off before the outcome was hidden.']],
     },
     {
       heading: 'What reloading clears',

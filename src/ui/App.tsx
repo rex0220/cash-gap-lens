@@ -4,7 +4,7 @@ import { TEXTS } from '../text';
 import { useLanguage } from './hooks/use-language';
 import { usePlayer } from './hooks/use-player';
 import { openPage, useShare } from './hooks/use-share';
-import { experimentOf, open } from './model/player';
+import { experimentOf, open, reveal } from './model/player';
 import { ControlPanel } from './panels/ControlPanel';
 import { CopyButton } from './panels/CopyButton';
 import { EquationPanel } from './panels/EquationPanel';
@@ -23,7 +23,12 @@ export function App() {
   /** 見え方。会社の状態と分けて持ち、`Step Back` でも実験を選んでも変えない（5.4） */
   const [view, setView] = useState<View>(opened.view);
   const stepButton = useRef<HTMLButtonElement>(null);
-  const look = (change: Partial<View>): void => setView((now) => ({ ...now, ...change }));
+  const look = (change: Partial<View>): void => {
+    setView((now) => ({ ...now, ...change }));
+    if (change.isAhead === true) act(reveal);
+  };
+  /** 図に渡す見え方。伏せている間は、「先も見せる」が切れている。選んである入り切り（view）は、そのまま持ち、共有 URL にも書く（UI-19） */
+  const shown: View = player.isVeiled ? { ...view, isAhead: false } : view;
   const share = useShare({ player, act, view, first: notice, onOpen: setView });
   const copyButton = useRef<HTMLButtonElement>(null);
   const closeNotice = (): void => {
@@ -41,9 +46,9 @@ export function App() {
       <main className="screen">
         <div className="lead">
           <StoryPanel stepButton={stepButton} player={player} act={act} text={text} />
-          <FigurePanel player={player} act={act} view={view} onView={look} text={text} />
+          <FigurePanel player={player} act={act} view={shown} onView={look} text={text} />
         </div>
-        <MiniFigure player={player} act={act} view={view} text={text} />
+        <MiniFigure player={player} act={act} view={shown} text={text} />
         <ValuesPanel player={player} act={act} view={view} onView={look} text={text} />
         <EquationPanel player={player} text={text} />
       </main>

@@ -8,10 +8,12 @@ import { helpJa } from './help-ja';
 export const HELP_TABS = ['start', 'screen', 'moving', 'words', 'about'] as const;
 export type HelpTab = (typeof HELP_TABS)[number];
 
-/** 名前と説明。3 つ目は、見どころや補足 */
+/** 名前と説明。3 つ目は、実験で分かることや、補足 */
 export type HelpRow = readonly [name: string, text: string, more?: string];
 export interface HelpSection {
   readonly heading: string;
+  /** 見出しのすぐ下の断り */
+  readonly lead?: string;
   readonly rows: readonly HelpRow[];
   readonly note?: string;
 }

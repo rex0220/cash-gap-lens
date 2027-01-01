@@ -130,7 +130,7 @@ describe('案内の文（HLP-04）', () => {
 });
 
 describe('案内の中身（HLP-02、GEN-04・05）', () => {
-  it('タブは 5 つ。すべての実験の見どころが、選ぶ欄と同じ順にある', () => {
+  it('タブは 5 つ。すべての実験で分かることが、選ぶ欄と同じ順にある', () => {
     expect(HELP_TABS).toHaveLength(5);
     for (const language of BOTH) {
       const { rows } = HELP_TEXTS[language].start.experiments;
@@ -349,7 +349,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     says('.start.steps.9', ['を 5 回押します', `納品まで、${months1} か月かかる`, '3 か月目までは、点線の「前」より多いのに、4 か月目に逆', '原価が 4 か月目まで増えていく', `入り始めるのは ${incomeAt} か月目`, `${halted.month} か月目に、${man(owed)} の支払いに ${man(lacks)} 足りず`, `利益の累計は ${profitAt(halted)} で`], ['5 times', `takes ${months1} months from the order to the delivery`, 'Up to month 3, its month-end cash is higher than the dashed “before”, but it is the other way round in month 4', 'keep growing up to month 4', `no money comes in until month ${incomeAt}`, `In month ${halted.month}, the company stops, ${man(lacks)} short for a payment of ${man(owed)}`, `total profit is ${profitAt(halted)}`]);
     says('.start.steps.10', [`${EXPERIMENTS.length} つの実験`], [`the ${EXPERIMENTS.length} experiments`]);
   },
-  '実験の見どころ（EXP-02〜06）': () => {
+  '実験で分かること（EXP-02〜06）': () => {
     const row = (index: number, ja: readonly string[], en: readonly string[]): void => says(`.start.experiments.rows.${index}`, ja, en);
     says('.start.experiments.heading', [`${EXPERIMENTS.length} つの実験`], [`the ${EXPERIMENTS.length} experiments`]);
     const [flat, growing] = [runOf('flat-1'), runOf('growing-1')];
@@ -416,6 +416,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
   '画面の見かた、動かし方（DEF-01、UI-08・10・11）': () => {
     const months = runOf('growing-1', { growth: 0 }).records.at(-1)!.month;
     says('.screen.0', [`${months} か月進める`], [`within ${months} months`]);
+    says('.screen.0.rows.1', [`${months} か月の終わりまで`], [`the end of the ${months} months`]);
     says('.screen.1.rows.3', [SPANS.join('・')], [SPANS.join(', ')]);
     says('.screen.3.rows.1', [`${months} か月の中`], [`over ${months} months`]);
     says('.screen.3.rows.3', [`${months} か月、足りる`], [`for ${months} months`]);

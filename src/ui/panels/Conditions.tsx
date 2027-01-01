@@ -15,7 +15,7 @@ interface ConditionsProps {
 }
 
 /** 会社の条件（DEF-01）。渡すのは、動かした項目と値だけ（5.4）。`is-more` は、狭い窓では「ほかの操作」を開くまで隠す（layout.css） */
-export function Conditions({ player: { session, openings }, act, text }: ConditionsProps) {
+export function Conditions({ player: { session, openings, isVeiled }, act, text }: ConditionsProps) {
   const { conditions } = session.run;
   const { loan } = conditions;
   const limit = limitOf(conditions);
@@ -25,7 +25,7 @@ export function Conditions({ player: { session, openings }, act, text }: Conditi
     const value = conditions[key];
     const isMoney = key === 'growth' || key === 'capital';
     const written = isMoney ? man(value) : key === 'developmentMonths' ? t.months(value) : `${value}%`;
-    return <Slider key={`${key}${openings}`} knob={key} label={t[key]} range={CONDITION_RANGES[key]} value={value} written={written} spoken={isMoney ? t.money(written) : written} limit={key === 'growth' && limit.kind === 'limit' ? limit.growth : null} onSlide={(next) => act((p) => change(p, key, next))} className={className} />;
+    return <Slider key={`${key}${openings}`} knob={key} label={t[key]} range={CONDITION_RANGES[key]} value={value} written={written} spoken={isMoney ? t.money(written) : written} limit={key === 'growth' && !isVeiled && limit.kind === 'limit' ? limit.growth : null} onSlide={(next) => act((p) => change(p, key, next))} className={className} />;
   };
   const lag = (key: 'receiptLag' | 'paymentLag', className: string) => (
     <div className={`condition ${className}`}>

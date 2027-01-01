@@ -18,8 +18,10 @@ const SPEED = '1 秒に進む回数';
 const toShortage = (): void => press(STEP, 10);
 
 describe('開いたとき（UI-01、EXP-01）', () => {
-  it('「伸びる会社」の始まり。結末と伸びの上限は、進める前から出ている', () => {
+  it('「伸びる会社」の始まり。結末と伸びの上限は伏せてあり、「結末を見る」を押すと、進める前でも出る（UI-09・19）', () => {
     show();
+    expect(part('outcome')).toBe('結末は、まだ伏せてある。進めて確かめるか、結末を見る');
+    press('結末を見る');
     expect([experiment(), clock(), where(), hasButton(RUN)]).toEqual(['伸びる会社', '0 / 36 か月目', '始まり', true]);
     expect(part('outcome')).toBe('この条件では（単位: 万円）: 3 か月目の原価の支払いで 12 足りない ／ 伸びの上限は 20。それより上は、50 まで、どれも不足する（36 か月の中で調べた結果）');
     expect(equation()).toEqual({ 現金: '200（+200）', 元手: '200（+200）', 利益の累計: '0', 売掛金: '0', 買掛金: '0', 前受金: '0', 借入金: '0' });
@@ -68,9 +70,10 @@ describe('進める・戻す（STP-01〜07、UI-09・10）', () => {
     press('Reset');
     expect([where(), whyOf('Reset')]).toEqual(['始まり', 'まだ 1 つも進めていない。']);
     openExperiment('flat-1');
-    expect(whyOf(TO_SHORTAGE)).toBe('この条件では、36 か月の中で、足りなくなることは無い。');
+    expect(whyOf(TO_SHORTAGE)).toBeNull(); // 伏せている間は、押せないことで、足りると分かってしまわないようにする（UI-19）
     press(STEP, 36);
     expect([clock(), whyOf(STEP), whyOf(RUN)]).toEqual(['36 / 36 か月目', '36 か月の終わり。', '36 か月の終わり。']);
+    expect(whyOf(TO_SHORTAGE)).toBe('この条件では、36 か月の中で、足りなくなることは無い。');
   });
 
   it('履歴のつまみは、着いたことのある所だけを行き来する', () => {
@@ -246,6 +249,8 @@ describe('条件と実験（DEF-01、EXP-01、AD-18・19）', () => {
   it('伸びの上限の ▼ は、上限があるときだけ付く', () => {
     show();
     const at = (): string | undefined => document.querySelector<HTMLElement>('[data-part="limit"]')?.style.getPropertyValue('--at');
+    expect(at()).toBeUndefined(); // 結末を伏せている間は、上限があっても付けない（UI-19）
+    press('結末を見る');
     expect(at()).toBe('0.4');
     slide('初めの元手', 0);
     expect([at(), part('outcome')!.includes('伸び 0 でも不足する')]).toEqual([undefined, true]);
@@ -267,9 +272,9 @@ describe('つまみの作り直し（AD-21、設計書 5.14）', () => {
 
   it('フォーカスは、同じつまみに戻す。借入のつまみが消えていれば「無し」へ。ほかの所にあれば、動かさない', () => {
     show();
-    for (const name of ['伸び（月）', '履歴']) {
+    for (const [name, id] of [['伸び（月）', 'advance-1'], ['履歴', 'flat-1']] as const) {
       focus(slider(name));
-      openExperiment('loan-1');
+      openExperiment(id);
       expect(document.activeElement).toBe(slider(name));
     }
     fireEvent.blur(slider('履歴')); // 窓から外れただけ。ページの中の位置は変わらない
@@ -326,11 +331,13 @@ describe('つまみの作り直し（AD-21、設計書 5.14）', () => {
 describe('すき間の図（UI-02・08）', () => {
   it('「先も見せる」を切ると、先の線と ✕ が消える。Step でも実験を選んでも、切ったまま', () => {
     show();
+    press('結末を見る'); // 伏せている間は、切れている（veil.test.tsx）
     expect([linesAhead(), drawn('shortage').length]).toEqual([2, 1]);
     press('先も見せる');
     expect([linesAhead(), drawn('shortage').length]).toEqual([0, 0]);
     press(STEP);
     openExperiment('limit-1');
+    press('結末を見る');
     expect([linesAhead(), button('先も見せる').getAttribute('aria-pressed')]).toEqual([0, 'false']);
   });
 
@@ -491,6 +498,7 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
 
   it('結末と上限: 足りない額、要る初めの元手、伸びの上限。元手を足して進んでも、変わらない（DEF-03・04）', () => {
     show();
+    press('結末を見る');
     choose(TAB, '結末と上限');
     const written = (): readonly string[] => [...region(TAB).querySelectorAll('p')].map((each) => each.textContent);
     const growing = ['単位: 万円', '3 か月目の原価の支払いで 12 足りない', '初めの元手が 264 あれば、36 か月、足りる。', '伸びの上限は 20。それより上は、50 まで、どれも不足する（36 か月の中で調べた結果）'];
@@ -506,6 +514,8 @@ describe('値の欄（UI-09、設計書 5.8）', () => {
     slide('原価の割合', 95);
     expect(part('needed')).toBe('36 か月、足りるには、初めの元手が 1,895 要る。この画面で選べる 1,000 より多い。');
     openExperiment('flat-1');
+    expect(written()).toEqual(['結末と上限は、まだ伏せてある。']); // 実験を選ぶと、また伏せる（UI-19）
+    press('結末を見る', 1, TAB);
     expect(written().slice(1, 3)).toEqual(['36 か月、足りる。月末の現金の最少は 40（2 か月目）', 'いまの初めの元手で足りる。']);
   });
 
@@ -543,7 +553,6 @@ describe('専門の言葉の説明（GEN-05、設計書 5.8・5.10）', () => {
 
   it('比べていなければ、式の欄に説明が見えて、読み上げに 2 度は出ない。足した元手の内訳を出すときは、読み上げに残す', () => {
     show();
-    openExperiment('growing-1');
     fireEvent.click(comparing());
     const said = (): readonly (readonly [string | undefined, string | undefined])[] => [...document.querySelectorAll('.term')].map((term) => [term.querySelector('[data-part="hint"]')?.textContent, term.querySelector('.sr-only')?.textContent] as const);
     expect(said().every(([seen, spokenOnly]) => seen !== undefined && spokenOnly === undefined)).toBe(true);

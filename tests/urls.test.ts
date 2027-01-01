@@ -41,7 +41,7 @@ const read = (text: string): Shared => {
 function opens(text: string, readings: unknown, readAs: (shared: Shared) => unknown): void {
   const shared = read(text);
   expect(readAs(shared), text).toStrictEqual(readings);
-  const player = openShared(createPlayer(), shared);
+  const player = openShared(createPlayer(), { ...shared, isVeiled: false });
   expect([encodeShare({ ...player, view: shared.view }), player.isRunning], text).toEqual([text, false]);
   const { run, before, position, reached } = reset(player).session;
   expect([run === shared.session.run, before === shared.session.before, position, reached], text).toEqual([true, true, 0, 0]);

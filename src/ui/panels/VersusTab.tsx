@@ -39,7 +39,7 @@ export function VersusTab({ player, act, text }: VersusTabProps) {
 
 function Compared({ player, act, text }: VersusTabProps) {
   const t = text.versus;
-  const { session } = player;
+  const { session, isVeiled } = player;
   const before = comparedWith(player)!;
   const { rows, endings, limits, divergences, crossing, isCut, stoppedAt } = versusAt(session, before);
   const { topUps } = recordOf(session).state;
@@ -47,8 +47,8 @@ function Compared({ player, act, text }: VersusTabProps) {
   const limit = (each: GrowthLimit): string => (each.kind === 'limit' ? man(each.growth) : t.limits[each.kind]);
   return (
     <>
-      {/* 表の下では、低い窓で、送らないと読めない（設計書 6.8） */}
-      {crossing === null ? null : <p data-part="crossing">{crossing === 'none' ? t.noCrossing(isCut) : t.crossing(crossing.month, crossing.since, crossing.first, man(crossing.before), man(crossing.after))}</p>}
+      {/* 表の下では、低い窓で、送らないと読めない（設計書 6.8）。先の月のことなので、伏せている間は出さない（UI-19） */}
+      {crossing === null || isVeiled ? null : <p data-part="crossing">{crossing === 'none' ? t.noCrossing(isCut) : t.crossing(crossing.month, crossing.since, crossing.first, man(crossing.before), man(crossing.after))}</p>}
       <table aria-label={t.name} className="sheet is-stacked versus">
         <thead>
           <tr>
@@ -70,13 +70,13 @@ function Compared({ player, act, text }: VersusTabProps) {
           <tr>
             <th scope="row">{t.lowest}</th>
             <td>{lowest(endings.before)}</td>
-            <td>{lowest(endings.after)}</td>
+            <td>{isVeiled ? text.veil.cell : lowest(endings.after)}</td>
             <td />
           </tr>
           <tr>
             <th scope="row">{t.limit}</th>
             <td>{limit(limits.before)}</td>
-            <td>{limit(limits.after)}</td>
+            <td>{isVeiled ? text.veil.cell : limit(limits.after)}</td>
             <td />
           </tr>
         </tbody>

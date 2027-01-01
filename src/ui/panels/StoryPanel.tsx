@@ -3,6 +3,7 @@ import type { Entry, Lot } from '../../engine';
 import { explain, type Story } from '../../explain';
 import { man, signedMan, tellStory, type Text } from '../../text';
 import type { Act } from '../hooks/use-player';
+import { guideOf } from '../model/guide';
 import { comparedWith, isAtNewShortage, type Player, seek, topUp } from '../model/player';
 import { Button } from './Button';
 import { Panel } from './Panel';
@@ -15,7 +16,7 @@ interface StoryPanelProps {
   readonly text: Text;
 }
 
-/** いま起きたこと（UI-03・04、設計書 5.10）。題、「利益 ±／現金 ±」、本文、仕訳か、不足のときのボタン */
+/** いま起きたこと（UI-03・04、設計書 5.10）。題、「利益 ±／現金 ±」、見どころ（始まりだけ。UI-18）、本文、仕訳か、不足のときのボタン */
 export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   const t = text.story;
   const { session, isRunning } = player;
@@ -25,16 +26,18 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
   const story = useMemo(() => explain(run, position, before), [run, position, before]);
   const { title, paragraphs } = useMemo(() => tellStory(story, text), [story, text]);
 
-  // 取引が替わったら、初めから見せる。言語を替えただけなら、送った所のまま
+  const guide = guideOf(player);
+
+  // 取引か、見どころが替わったら、初めから見せる。言語を替えただけなら、送った所のまま
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (pane.current !== null) pane.current.scrollTop = 0;
-  }, [run, position]);
+  }, [run, position, guide?.id]);
 
   return (
     <Panel title={t.title} area="story">
       <div ref={pane} className="scroll-pane min-h-0 flex-1">
-        <div className={`told ${story.scene.kind === 'shortage' ? `is-short${isLong ? ' has-lots' : ''}` : ''}`}>
+        <div className={`told ${guide === null ? '' : 'is-guided'} ${story.scene.kind === 'shortage' ? `is-short${isLong ? ' has-lots' : ''}` : ''}`}>
           <div className="told-head">
             <h3 className="text-sm leading-5 font-semibold">{title}</h3>
             <p data-part="moved" className="flex flex-wrap gap-x-4 font-semibold">
@@ -44,6 +47,12 @@ export function StoryPanel({ stepButton, player, act, text }: StoryPanelProps) {
             </p>
           </div>
           <div className="told-body">
+            {guide === null ? null : (
+              <p data-part="guide" className="mt-0.5">
+                <b className="font-semibold text-here">{text.guide.lead}</b>
+                {text.guide.looks[guide.id](guide.facts)}
+              </p>
+            )}
             {paragraphs.map((paragraph) => (
               <p key={paragraph} data-part="paragraph" className="mt-0.5">
                 {paragraph}

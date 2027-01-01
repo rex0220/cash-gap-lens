@@ -114,6 +114,7 @@ describe('「前」が不足して止まった後（CMP-05）', () => {
   it('止まった月と支払いを書き、「前」の数は、その手前の額のまま。図には、丸で囲んだ ✕ が付く', () => {
     show();
     openExperiment('early-receipt-1');
+    press('結末を見る');
     choose(TAB, '比べる');
     expect([drawn('before-shortage').length, sentences().length]).toEqual([1, 2]); // 「先も見せる」なので、着く前から
     press('先も見せる');

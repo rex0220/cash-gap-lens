@@ -1,6 +1,10 @@
+import { useRef } from 'react';
 import { CONDITION_RANGES, type Run } from '../../engine';
 import { endingOf, limitOf, type Needed, neededOf } from '../../explain';
 import { man, type Text } from '../../text';
+import type { Act } from '../hooks/use-player';
+import type { Player } from '../model/player';
+import { RevealButton } from './RevealButton';
 
 function neededText(needed: Needed, { values: { needed: t } }: Text): string {
   if (needed.kind === 'enough') return t.enough;
@@ -8,13 +12,35 @@ function neededText(needed: Needed, { values: { needed: t } }: Text): string {
   return needed.isSelectable ? t.more(man(needed.capital), exact) : t.tooMuch(man(needed.capital), man(CONDITION_RANGES.capital.max), exact);
 }
 
-/** 結末、要る初めの元手（DEF-04）、伸びの上限（DEF-03） */
-export function LimitTab({ run, text }: { readonly run: Run; readonly text: Text }) {
+interface LimitTabProps {
+  readonly player: Player;
+  readonly act: Act;
+  readonly text: Text;
+}
+
+/** 結末、要る初めの元手（DEF-04）、伸びの上限（DEF-03）。伏せている間は、代わりの文とボタンを出す（UI-19） */
+export function LimitTab({ player: { session, isVeiled }, act, text }: LimitTabProps) {
+  const place = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={place} tabIndex={-1} className="flex flex-col items-start gap-1">
+      {isVeiled ? (
+        <>
+          <p>{text.veil.tab}</p>
+          <RevealButton place={place} act={act} text={text} />
+        </>
+      ) : (
+        <Limits run={session.run} text={text} />
+      )}
+    </div>
+  );
+}
+
+function Limits({ run, text }: { readonly run: Run; readonly text: Text }) {
   const t = text.outcome;
   const ending = endingOf(run);
   const limit = limitOf(run.conditions);
   return (
-    <div className="flex flex-col gap-1">
+    <>
       <p className="text-xs text-muted">
         {text.unitIs}: {text.unit}
       </p>
@@ -24,6 +50,6 @@ export function LimitTab({ run, text }: { readonly run: Run; readonly text: Text
         {limit.kind === 'limit' ? t.limit.limit(man(limit.growth), limit.isShortAbove) : t.limit[limit.kind]()}
         {t.within}
       </p>
-    </div>
+    </>
   );
 }

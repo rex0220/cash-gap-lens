@@ -1,6 +1,7 @@
 // 英語の文。項目と、受け取る値は、日本語（ja.ts）と同じ。金額は、日本語と同じ数で書く（単位は ¥10,000。UI-06）。
 import type { Account, Kind } from '../engine';
-import type { Payment } from '../explain';
+import type { GuideFacts, Payment } from '../explain';
+import { man } from './format';
 import type { Text } from './ja';
 import { storyEn } from './story-en';
 
@@ -34,6 +35,8 @@ const accounts: Readonly<Record<Account, string>> = {
   sales: 'Sales',
 };
 
+const shortBefore = ({ before }: GuideFacts): string => `“Before” was ${man(before!.short)} short in month ${before!.month}.`;
+
 export const en: Text = {
   title: 'Cash Gap Lens',
   language: 'Language',
@@ -64,7 +67,7 @@ export const en: Text = {
 
   share: {
     copy: 'Copy URL',
-    copyNote: 'Copies a URL that opens these conditions at this point, with the same view.',
+    copyNote: 'Copies a URL that opens these conditions at this point, with the same view. The outcome is shown too.',
     copied: 'Copied',
     manual: 'The URL could not be copied automatically. Select it here and copy it.',
     address: 'URL to copy',
@@ -154,6 +157,27 @@ export const en: Text = {
     waiting: 'Orders waiting for payment (to the delivery)',
     works: 'Orders in progress (to where they came in)',
     toLot: (month, amount) => `Month ${month} (${amount})`,
+  },
+
+  guide: {
+    lead: 'Look for: ',
+    looks: {
+      'flat-1': () => 'Sales and profit are the same every month. Press “Step ▶” and see how long month-end cash falls and when it starts to rise.',
+      'growing-1': () => 'Sales and profit grow every month. Press “Step ▶” and compare cash with the dashed “before” line, where sales stay the same.',
+      'limit-1': (f) => `Sales grow by ${man(f.growth)} every month. Press “Step ▶” to find the lowest month-end cash. Then raise “Growth / month” to ${man(f.growth + 10_000)} and step through again.`,
+      'early-receipt-1': (f) => `${shortBefore(f)} Is there enough cash if customers pay one month sooner? See whether total profit up to month ${f.before!.month} differs too.`,
+      'advance-1': (f) => `${shortBefore(f)} Is there enough cash if ${f.advanceRate}% is paid with the order? Compare the gaps too.`,
+      'late-payment-1': (f) => `${shortBefore(f)} Is there enough cash if costs are paid one month later? The gap for those costs moves to the suppliers.`,
+      'loan-1': (f) => `${shortBefore(f)} Is there enough cash with a loan of ${man(f.loan!.amount)} in month ${f.loan!.borrowMonth}? See what is left after repaying it in month ${f.loan!.repayMonth}.`,
+      'long-1': (f) => `Each order takes ${f.developmentMonths} months. At first, month-end cash is above the dashed “before” line. See how long that lasts and how much work in progress builds up.`,
+      'long-advance-1': (f) => `${shortBefore(f)} Is there enough cash if ${f.advanceRate}% is paid early, before anything is delivered?`,
+    },
+  },
+  veil: {
+    line: 'The outcome is hidden. Step on to find out, or ',
+    reveal: 'Show the outcome',
+    cell: 'hidden',
+    tab: 'The outcome and the limit are still hidden.',
   },
 
   chooseFigure: 'Large figure',

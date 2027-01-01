@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { decodeShare, encodeShare, type Shared, type ShareProblem } from '../../share/url';
+import { decodeShare, encodeShare, type ShareProblem } from '../../share/url';
 import type { View } from '../../share/view';
-import { openShared, type Player, START } from '../model/player';
+import { type Opening, openShared, type Player, START } from '../model/player';
 import { addressText, addressWith, clearAddress, useAddressChange } from './use-address';
 import type { Act } from './use-player';
 
@@ -14,15 +14,15 @@ export type Notice =
   /** 自動でコピーできなかった */
   | { readonly kind: 'manual'; readonly address: string };
 
-/** `#` の後ろの文字を開く。だめなら、そのわけ */
-function sharedIn(text: string): Shared | ShareProblem {
+/** `#` の後ろの文字を開く。だめなら、そのわけ。共有 URL なら、始まりでも、結末を伏せない（UI-19） */
+function openingIn(text: string): Opening | ShareProblem {
   if (text === '') return START;
   const result = decodeShare(text);
-  return result.ok ? result.shared : result.problem;
+  return result.ok ? { ...result.shared, isVeiled: false } : result.problem;
 }
 /** ページを開いたときの画面 */
-export function openPage(): { readonly opened: Shared; readonly notice: Notice | null } {
-  const opened = sharedIn(addressText());
+export function openPage(): { readonly opened: Opening; readonly notice: Notice | null } {
+  const opened = openingIn(addressText());
   return typeof opened === 'string' ? { opened: START, notice: { kind: 'problem', problem: opened, isStart: true } } : { opened, notice: null };
 }
 
@@ -70,7 +70,7 @@ export function useShare({ player, act, view, first, onOpen }: ShareOptions): Sh
   }, [changes]);
   useAddressChange((text) => {
     turn.current += 1;
-    const opened = sharedIn(text);
+    const opened = openingIn(text);
     if (typeof opened === 'string') {
       written.current = { session, isComparing, text };
       tell({ kind: 'problem', problem: opened, isStart: false });

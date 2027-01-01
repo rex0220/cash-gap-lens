@@ -43,7 +43,8 @@ const put = (element, value, type) => act(() => { Object.getOwnPropertyDescripto
 export const slider = (name) => all('input[type=range]').find((each) => (each.getAttribute('aria-label') ?? each.closest('label')?.firstElementChild.textContent) === name);
 /** つまみを動かす。金額は円（伸び 30 万円は 300000） */
 export const slide = (name, value) => put(slider(name), value, 'input');
-export const choose = (experiment) => put(document.querySelector('select'), experiment, 'change');
+/** 実験を選ぶ。ブラウザーは、いまと同じ項目を選んでも何も知らせないので、選ぼうとしたら止める。また伏せるには、ほかの実験を先に選ぶ（P48） */
+export const choose = (experiment) => { const menu = document.querySelector('select'); if (menu.value === experiment) throw new Error(`いまと同じ実験: ${experiment}`); put(menu, experiment, 'change'); };
 /** 開いたまま、アドレスの `#` の後ろを替える。空の文字なら、消す */
 export const visit = (text) => act(() => { location.hash = text; window.dispatchEvent(Object.assign(new window.Event('hashchange'), { newURL: location.href })); });
 /** 時計を進める */

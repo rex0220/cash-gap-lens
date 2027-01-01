@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conditions, StepUnit } from '../../src/engine';
@@ -5,9 +7,10 @@ import { openSession } from '../../src/engine';
 import { encodeShare } from '../../src/share/url';
 import { FIRST_VIEW, type View } from '../../src/share/view';
 import { TEXTS } from '../../src/text';
+import { openPage } from '../../src/ui/hooks/use-share';
 import { company, MAN } from '../helpers';
 import { naive } from '../naive';
-import { button, choose, chosen, clock, comparing, equation, experiment, focus, goTo, hasButton, hasSlider, isOff, moveTo, openExperiment, part, pass, press, region, show, showAt, slide, slider, spoken, where } from './page';
+import { button, choose, chosen, clock, comparing, equation, experiment, focus, goTo, hasButton, hasSlider, isOff, moveTo, openExperiment, part, pass, press, region, reopenExperiment, show, showAt, slide, slider, spoken, where } from './page';
 
 // 共有 URL の画面（SHR-01〜04、設計書 5.12・5.14・6.10）。クリップボードは、ここで作ったものに替える。本物のブラウザーの動きは、Chrome で見る。
 
@@ -263,7 +266,7 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
       借入: () => choose('借入', 'あり'),
       借りる月: () => slide('借りる月', 5),
       実験: () => openExperiment('advance-1'),
-      同じ実験を選び直す: () => openExperiment('advance-1'),
+      'ほかの実験を経て、同じ実験に戻す': () => reopenExperiment('advance-1'),
       '読める URL': () => goTo(textFor({})),
       '同じ条件の、読める URL': () => goTo(textFor({})),
       '`#` の後ろが無くなる': () => goTo(''),
@@ -321,7 +324,7 @@ describe('アドレスの `#` の後ろ（5.12）', () => {
     ['「比べる」を切る', () => void fireEvent.click(comparing())],
     ['いまの条件を「前」にする', () => press('いまの条件を「前」にする')],
     ['実験を選ぶ', () => openExperiment('flat-1')],
-    ['同じ実験を選び直す', () => openExperiment('limit-1')],
+    ['ほかの実験を経て、同じ実験に戻す', () => reopenExperiment('limit-1')],
   ])('%s と消す。`?` の後ろと、履歴の数は変えない。見え方は残る', (_, move) => {
     history.replaceState(null, '', `/cash-gap-lens/?from=note#${TEXT}`);
     show();
@@ -504,7 +507,7 @@ describe('「URL をコピー」（SHR-01・03）', () => {
     const TEXT = textFor({ now: GROWING, was: {}, isComparing: true, at: 3 });
     const moves: Readonly<Record<string, () => void>> = {
       実験を選ぶ: () => openExperiment('flat-1'),
-      同じ実験を選び直す: () => openExperiment('growing-1'),
+      'ほかの実験を経て、同じ実験に戻す': () => reopenExperiment('growing-1'),
       条件を変える: () => slide('原価の割合', 70),
       '条件を変えて、元に戻す': () => void (slide('原価の割合', 70), slide('原価の割合', 80)),
       '借入を「あり」にして、「無し」に戻す': () => void (choose('借入', 'あり'), choose('借入', '無し')),
@@ -557,4 +560,32 @@ it('知らせは、題名のすぐ下に 1 つだけ出る（5.14）', async () 
   goTo('v=8');
   expect([alert() === null, address(), document.querySelectorAll('.notice').length]).toEqual([false, null, 1]);
   expect(document.querySelector('.notice')!.previousElementSibling).toBe(screen.getByRole('banner'));
+});
+
+describe('結末を伏せているか（UI-19、SHR-01・03、設計書 7.3）', () => {
+  const PUBLISHED = ['v1.0.0', 'v1.1.0'].flatMap((version) => readFileSync(join(import.meta.dirname, `../urls/${version}.txt`), 'utf8').trimEnd().split('\n').slice(1).map((row) => row.split('\t')[0]!));
+  it('公開した URL の 413 件は、どれも、伏せずに開く。始まりのものも同じ', () => {
+    const starts = PUBLISHED.filter((text) => {
+      history.replaceState(null, '', `/#${text}`);
+      const { opened, notice } = openPage();
+      expect([text, opened.isVeiled, notice]).toEqual([text, false, null]);
+      return opened.session.position === 0;
+    });
+    expect([PUBLISHED.length, starts.length > 0]).toEqual([413, true]);
+  });
+  it('伏せているかどうかは、URL に入れない。伏せている間も、「先も見せる」は、選んであるほうを書く', async () => {
+    show();
+    await copy();
+    const text = last();
+    expect([document.querySelector('.is-veiled') !== null, isPressed(button('先も見せる'))]).toEqual([true, false]);
+    expect(text).toBe(textFor({ now: GROWING, was: {}, isComparing: true })); // 入れてあるので、何も書かない
+    press('結末を見る');
+    await copy();
+    expect(last()).toBe(text);
+    press('先も見せる');
+    openExperiment('flat-1');
+    expect(document.querySelector('.is-veiled')).not.toBeNull();
+    await copy();
+    expect(last()).toBe(textFor({}, { isAhead: false }));
+  });
 });

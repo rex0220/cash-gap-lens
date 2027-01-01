@@ -1,8 +1,9 @@
 // 日本語の文。数は、呼ぶ側が書いた文字（format.ts）で受け取る。
 import type { Account, Kind, Loan } from '../engine';
-import type { Payment } from '../explain';
+import type { GuideFacts, Payment } from '../explain';
 import type { ExperimentId } from '../samples';
 import type { ShareProblem } from '../share/url';
+import { man } from './format';
 import { storyJa } from './story-ja';
 
 const kinds: Readonly<Record<Kind, string>> = {
@@ -48,6 +49,21 @@ const accounts: Readonly<Record<Account, string>> = {
   sales: '売上',
 };
 
+/** 見どころに書く、「前」の会社の初めの不足 */
+const shortBefore = ({ before }: GuideFacts): string => `「前」は、${before!.month} か月目に ${man(before!.short)} 足りなかった。`;
+/** 実験の見どころ（UI-18）。結末は書かない。数は、文ごとに要るものが違うので、円のままで受け取る */
+const looks: Readonly<Record<ExperimentId, (facts: GuideFacts) => string>> = {
+  'flat-1': () => '売上は毎月同じで、毎月、利益が出る。「Step ▶」で進めて、月末の現金が、いつまで減り、いつから増えるかを見る。',
+  'growing-1': () => '売上も利益も、毎月増える。「Step ▶」で進めて、現金がどう動くかを、点線の「前」（売上が毎月同じ会社）と見比べる。',
+  'limit-1': (f) => `売上が毎月 ${man(f.growth)} ずつ増える。「Step ▶」で進めて、月末の現金が、いちばん少ない月を見る。次に「伸び（月）」を ${man(f.growth + 10_000)} に上げて、もう一度進める。`,
+  'early-receipt-1': (f) => `${shortBefore(f)}代金が 1 か月早く入ると、足りるか。${f.before!.month} か月目までの利益の累計が、「前」と違うかも見る。`,
+  'advance-1': (f) => `${shortBefore(f)}売上の ${f.advanceRate}% を、注文のときに受け取ると、足りるか。すき間の大きさも見比べる。`,
+  'late-payment-1': (f) => `${shortBefore(f)}原価を 1 か月遅く払うと、足りるか。待ってもらった分のすき間は、取引先へ移る。`,
+  'loan-1': (f) => `${shortBefore(f)}${f.loan!.borrowMonth} か月目に ${man(f.loan!.amount)} を借りると、足りるか。${f.loan!.repayMonth} か月目に返した後の現金も見る。`,
+  'long-1': (f) => `注文を受けてから納品まで ${f.developmentMonths} か月。初めは、月末の現金が、点線の「前」より多い。「Step ▶」で進めて、いつまで続くか、作りかけがいくらたまるかを見る。`,
+  'long-advance-1': (f) => `${shortBefore(f)}まだ納品していない相手から、代金の ${f.advanceRate}% を先に受け取ると、足りるか。`,
+};
+
 export const ja = {
   title: 'Cash Gap Lens',
   /** 言語を選ぶボタンの組の、読み上げの名前 */
@@ -76,7 +92,7 @@ export const ja = {
   /** 共有 URL（設計書 5.12・5.14） */
   share: {
     copy: 'URL をコピー',
-    copyNote: 'いまの条件と、いる所を、図の見え方ごと開ける URL をコピーする。',
+    copyNote: 'いまの条件と、いる所を、図の見え方ごと開ける URL をコピーする。開くと、結末も出る。',
     copied: 'コピーしました',
     manual: '自動でコピーできなかった。この URL を選んで、コピーする。',
     address: 'コピーする URL',
@@ -174,6 +190,18 @@ export const ja = {
     waiting: '入金を待つ注文（納品した所へ）',
     works: '作りかけの注文（受けた所へ）',
     toLot: (month: number, amount: string): string => `${month} か月目（${amount}）`,
+  },
+
+  guide: {
+    lead: '見どころ: ',
+    looks,
+  },
+  /** 結末を伏せている間（UI-19） */
+  veil: {
+    line: '結末は、まだ伏せてある。進めて確かめるか、',
+    reveal: '結末を見る',
+    cell: '伏せてある',
+    tab: '結末と上限は、まだ伏せてある。',
   },
 
   /** 図を選ぶボタンの組の、読み上げの名前 */
