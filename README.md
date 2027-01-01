@@ -57,7 +57,7 @@ Every company here makes a profit on every order. The standard company starts wi
 
 This is not a tool for forecasting or diagnosing the finances of your own company, and it gives no business or lending advice. The figures and all the numbers on the screen come from one and the same calculation.
 
-Everything runs in your browser, and your conditions are not sent to a server. Only your choice of language is remembered in the browser. It has been tested in Chrome on macOS.
+Everything runs in your browser, and your conditions are not sent to a server. Only your choice of language is remembered in the browser. It has been tested in Chrome 159 and Safari 27 on macOS 27. It has not been tested on an actual phone yet.
 
 ## Development
 

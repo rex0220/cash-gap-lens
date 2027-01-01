@@ -24,6 +24,12 @@ const sectionOf = (language: Language, index: number): string => readme(language
 /** 画面の文字。関数の文は入れない */
 const stringsOf = (value: unknown): readonly string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsOf) : []);
 
+/** 動作を確かめたもの。オーナーが見た版と、見ていないもの（REL-05、P53） */
+const TESTED: Readonly<Record<Language, string>> = {
+  ja: '動作を確かめたのは、macOS 27 の Chrome 159 と Safari 27 です。スマートフォンの実機では、まだ確かめていません。',
+  en: 'It has been tested in Chrome 159 and Safari 27 on macOS 27. It has not been tested on an actual phone yet.',
+};
+
 describe('README（GEN-04、REL-02）', () => {
   it('2 つの言語で、組み立てと、リンクの先がそろう', () => {
     expect(shapeOf(readme('ja'))).toEqual(shapeOf(readme('en')));
@@ -72,6 +78,10 @@ describe('README（GEN-04、REL-02）', () => {
       expect(SAID[language].filter((each) => !readme(language).includes(each))).toEqual([]);
       expect(readme(language)).not.toMatch(/いつも出します|What to look for|always shows how much/);
     }
+  });
+
+  it('動作を確かめたものと、スマートフォンの実機では確かめていないことを書く（REL-05、P53）', () => {
+    for (const language of BOTH) expect(readme(language)).toContain(TESTED[language]);
   });
 
   it('本物の会社との違い（要件 2.2、BIZ-01・06）と、仮の値であること、予測・診断・助言をしないことを書く（GEN-04）', () => {
@@ -160,7 +170,7 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.ja}る会社が、${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`],
         'long-1': [`注文は毎月 ${first} のままで、受けてから納品まで ${months} か月かかる。月末の現金は、3 か月目までは、横ばいの会社より多い。**${stopped.month} か月目に、${man(stopped.shortage!.due)} の支払いに ${man(stopped.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(stopped))} で、作りかけの注文にかけた原価が ${man(stopped.state.balances.workInProgress)} ある`],
         'long-advance-1': [`同じ ${months} か月の開発でも、注文のときに代金の ${share}% を受け取れば足りる。月末の現金は、いちばん少ないときで ${ahead} |`],
-        rest: [`${EXPERIMENTS.length} つの実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+        rest: [TESTED.ja, `${EXPERIMENTS.length} つの実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
       },
       en: {
         short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
@@ -175,7 +185,7 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.en}. The company borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`],
         'long-1': [`Orders stay at ${first} a month, and each takes ${months} months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month ${stopped.month}, the company is ${man(stopped.shortage!.short)} short for a payment of ${man(stopped.shortage!.due)}.** Its total profit is ${man(profitOf(stopped))} at that point, and ${man(stopped.state.balances.workInProgress)} of its costs belong to orders that are still in progress`],
         'long-advance-1': [`Each order takes the same ${months} months, but there is enough cash when customers pay ${share}% with the order. The lowest month-end cash is ${ahead} |`],
-        rest: ['the nine experiments', 'the end of the 36 months', 'Only one company runs', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+        rest: [TESTED.en, 'the nine experiments', 'the end of the 36 months', 'Only one company runs', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
       },
     };
     expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length]).toEqual([1, 80, 'repay', 9]);
