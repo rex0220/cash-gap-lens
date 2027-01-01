@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Conditions, createRun, divergenceOf, type Kind, type Run } from '../src/engine';
 import { explain } from '../src/explain';
 import { company, MAN, profitOf } from './helpers';
-import { at, both, check, FLAT, GROWING, LANGUAGES, LOAN, LONGS, told, written } from './stories';
+import { at, both, check, FLAT, GROWING, LANGUAGES, LOAN, LATES, LONGS, told, written } from './stories';
 
 // 開発が 2 か月以上の会社の解説（UI-16、EXP-05、STP-04、BIZ-10、設計書 6.9）。どの会社でも同じ決まりは story.test.ts
 
@@ -105,7 +105,7 @@ describe('開発が 2 か月以上の会社の、場面ごとの文（UI-16、EX
 
 describe('開発が 2 か月以上の会社の、どの取引でも（UI-16、BIZ-07・10、設計書 6.9・6.12）', () => {
   it('1 か月の会社だけの文は、出ない。「黒字のまま」と「まだ 1 件も納品していない」は、そのとおりの不足だけに書く。文の中の月は story-months.test.ts', () => {
-    for (const conditions of LONGS) {
+    for (const conditions of [...LONGS, ...LATES.filter(({ developmentMonths }) => developmentMonths > 1)]) {
       const run = createRun(conditions);
       for (const { kind, position, state } of run.records) {
         const [ja, en] = LANGUAGES.map((language) => written(explain(run, position, null), language)) as [string, string];

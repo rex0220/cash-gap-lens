@@ -4,10 +4,11 @@ import { explain, type GuideFacts, paymentAt } from '../src/explain';
 import { EXPERIMENTS } from '../src/samples';
 import { isLanguage, LANGUAGES, languageFor, tellStory, TEXTS } from '../src/text';
 import { company, ENDS, endsWith, MAN } from './helpers';
+import { LATES } from './stories';
 
 // 2 つの言語の文（UI-06、設計書 5.8・5.10）。解説の、場面ごとの文は story.test.ts
 
-const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
+const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'late', 'receive-late', 'borrow', 'pay-cost', 'repay', 'shortage', 'top-up'] as const;
 const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
 
 /** 見どころに渡すもの（円）。入れた数が、文に残るかは guide.test.ts で見る */
@@ -27,7 +28,9 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   '.versus.noSplit.profit': [[true], [false]],
   '.versus.noSplit.cash': [[true], [false]],
   '.gaze.short': [[ONE, 'pay-cost', TWO], [ONE, 'repay', TWO]],
-  '.flow.longRow': [[ONE, TWO, [THREE, FOUR], true], [ONE, TWO, [THREE, FOUR], false]],
+  '.flow.longRow': [[ONE, TWO, [THREE], FOUR, true], [ONE, TWO, [THREE], FOUR, false]],
+  '.story.toDelivery': [[ONE, TWO, true], [ONE, TWO, false]],
+  '.story.toLot': [[ONE, TWO, true], [ONE, TWO, false]],
   '.gap.name': [[ONE, TWO, THREE, FOUR, true], [ONE, TWO, THREE, null, false]],
   '.values.needed.more': [[ONE, TWO], [ONE, null]],
   '.values.needed.tooMuch': [[ONE, TWO, THREE], [ONE, TWO, null]],
@@ -38,7 +41,7 @@ const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
 /** 文を、すべて集める */
 const texts = (value: unknown, at = ''): readonly (readonly [at: string, text: string])[] => {
   if (typeof value === 'string') return [[at, value]];
-  if (value === null || at === '.story.scene' || at === '.story.split' || at === '.story.turn') return [];
+  if (value === null || at === '.story.scene' || at === '.story.split' || at === '.story.turn' || at === '.story.managed') return [];
   if (typeof value !== 'function') return Object.entries(value as object).flatMap(([key, inner]) => texts(inner, `${at}.${key}`));
   const write = value as (...values: readonly unknown[]) => string;
   return (ARGUMENTS[at] ?? [[ONE, TWO, THREE, FOUR]]).map((values, index) => [`${at}/${index}`, write(...values)]);
@@ -121,9 +124,9 @@ describe('2 つの言語の文（UI-06）', () => {
     ]);
   });
 
-  it('開発が 2 か月以上の会社でも、いる所の名前と、解説の題は、1 つの会社の中で重ならない', () => {
+  it('開発が 2 か月以上の会社でも、遅れる代金のある会社でも、いる所の名前と、解説の題は、1 つの会社の中で重ならない', () => {
     for (const developmentMonths of [2, 4, 6])
-      for (const conditions of endsWith(developmentMonths).filter((_, index) => index % 11 === developmentMonths)) {
+      for (const conditions of [...endsWith(developmentMonths).filter((_, index) => index % 11 === developmentMonths), ...LATES.filter((each) => each.developmentMonths === developmentMonths - 1)]) {
         const run = createRun(conditions);
         for (const text of [TEXTS.ja, TEXTS.en]) {
           expect(new Set(run.records.map(({ month, kind }, position) => text.at(month, kind, paymentAt(run, position)))).size).toBe(run.records.length);

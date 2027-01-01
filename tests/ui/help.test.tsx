@@ -554,10 +554,10 @@ describe('手順（HLP-04）', () => {
     expect([here(), isOff(c.step), money(terms.cash), money(terms.profit)]).toEqual([at(3, 'shortage', 'pay-cost'), true, '116', '78']);
     expect(region(T.story.title).textContent).toContain('128');
     tells(3, `~${c.step}`, c.units.month, c.step);
-    pushButton(T.story.toDelivery(2, '130'));
+    pushButton(T.story.toDelivery(2, '130', false));
     expect(here()).toBe(at(2, 'deliver'));
     expect(region(T.story.title).textContent).toMatch(language === 'ja' ? /4 か月目の月末/ : /end of month 4/);
-    tells(4, `~${T.story.title}`, T.story.toDelivery(2, '130'));
+    tells(4, `~${T.story.title}`, T.story.toDelivery(2, '130', false));
     pushButton(c.toShortage);
     expect([here(), money(terms.cash)]).toEqual([at(3, 'receive'), '116']);
     tells(5, c.toShortage);

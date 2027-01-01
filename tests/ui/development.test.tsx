@@ -1,18 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { useReducer, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { type Conditions, createRun, openSession, type Session } from '../../src/engine';
+import { type Conditions, createRun, openSession } from '../../src/engine';
 import { EXPERIMENTS } from '../../src/samples';
-import { FIRST_VIEW, TABS, type View } from '../../src/share/view';
+import { TABS, type View } from '../../src/share/view';
 import { type Language, TEXTS } from '../../src/text';
-import { createPlayer, type Player } from '../../src/ui/model/player';
-import { EquationPanel } from '../../src/ui/panels/EquationPanel';
-import { FigurePanel, MiniFigure } from '../../src/ui/panels/FigurePanel';
 import { OutcomeLine } from '../../src/ui/panels/OutcomeLine';
-import { StoryPanel } from '../../src/ui/panels/StoryPanel';
-import { ValuesPanel } from '../../src/ui/panels/ValuesPanel';
 import { company, MAN } from '../helpers';
 import { choose, clock, comparing, drawn, equation, figure, focus, hintsIn, isOff, openExperiment, part, pass, press, region, show, table, where } from './page';
+import { playerOf, showAt } from './panels';
 
 // 開発が長い会社の、2 つの図・式の欄・表・「比べる」・解説（UI-02・04・14・15・16、STP-04、EXP-05、CMP-06、設計書 6.8・6.9）。
 // どの条件の、どの所も描けるように、状態を直に渡す。画面で選んで動かすところは、いちばん下。解説の文の中身は story-long.test.ts
@@ -21,36 +16,6 @@ const [FLAT, LONG] = [company(), company({ developmentMonths: 4 })];
 const TAB = '値の欄';
 const NAME = /^「前」と「後」の/;
 
-function Panels({ first, figure, tab, language }: { readonly first: Player; readonly figure: View['figure']; readonly tab: View['tab']; readonly language: Language }) {
-  const [player, act] = useReducer((now: Player, operate: (player: Player) => Player) => operate(now), first);
-  const [view, setView] = useState<View>({ ...FIRST_VIEW, figure, tab });
-  const step = useRef<HTMLButtonElement>(null);
-  const props = { player, act, view, onView: (change: Partial<View>) => setView((now) => ({ ...now, ...change })), text: TEXTS[language] };
-  return (
-    <>
-      <FigurePanel {...props} />
-      <MiniFigure {...props} />
-      <ValuesPanel {...props} />
-      <EquationPanel player={player} text={TEXTS[language]} />
-      <StoryPanel stepButton={step} player={player} act={act} text={TEXTS[language]} />
-      <button ref={step}>Step</button>
-    </>
-  );
-}
-interface Scene {
-  readonly before?: Conditions;
-  readonly isComparing?: boolean;
-  readonly figure?: View['figure'];
-  readonly tab?: View['tab'];
-  readonly language?: Language;
-}
-/** 共有 URL で開いたときと同じに、結末を伏せない */
-const playerOf = (session: Session, isComparing = false): Player => createPlayer({ session, isComparing, view: FIRST_VIEW, unit: 'transaction', isVeiled: false });
-/** 状態を直に渡して描く。「前」があれば、比べる */
-function showAt(after: Conditions, position: number, { before, isComparing = before !== undefined, figure = 'gap', tab = 'versus', language = 'ja' }: Scene = {}): void {
-  const session = openSession(after, before ?? null, { position, reached: position });
-  render(<Panels first={playerOf(session, isComparing)} figure={figure} tab={tab} language={language} />);
-}
 /** 図の、作りかけの塗りの形。塗っていなければ空 */
 const work = (): string => drawn('workInProgress').flatMap((each) => [...each.querySelectorAll('path')].map((path) => path.getAttribute('d'))).join('');
 /** 画面のどこかに、作りかけ（仕掛品）が出ているか。読み上げの名前も見る */

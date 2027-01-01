@@ -4,7 +4,7 @@ import { explain, type Scene } from '../src/explain';
 import { EXPERIMENTS } from '../src/samples';
 import { man } from '../src/text';
 import { company, ENDS, MAN, profitOf } from './helpers';
-import { amounts, at, both, check, FLAT, GROWING, LANGUAGES, LOAN, LONGS, positionOf, told, written } from './stories';
+import { amounts, at, both, check, FLAT, GROWING, LANGUAGES, LOAN, LATES, LONGS, positionOf, told, written } from './stories';
 
 // 解説（UI-03・04、EXP-01、GEN-04・05、BIZ-07、設計書 5.10）。文の中の数を、記録から別に求めたものと比べる。分かれ目の段落は story-split.test.ts、開発が 2 か月以上の会社だけの文は story-long.test.ts
 
@@ -106,12 +106,12 @@ describe('場面ごとの文（UI-03・04、設計書 5.10）', () => {
     ]);
   });
 });
-/** 総当たりに使う会社。範囲の端の組、実験、端でない組、開発が 2 か月以上の会社 */
-const COMPANIES: readonly Conditions[] = [...ENDS, ...LONGS, ...EXPERIMENTS.map(({ conditions }) => conditions), company({ growth: 17 * MAN, costRate: 83, advanceRate: 20, receiptLag: 1, paymentLag: 1, loan: LOAN })];
+/** 総当たりに使う会社。範囲の端の組、実験、端でない組、開発が 2 か月以上の会社、遅れる代金のある会社 */
+const COMPANIES: readonly Conditions[] = [...ENDS, ...LONGS, ...LATES, ...EXPERIMENTS.map(({ conditions }) => conditions), company({ growth: 17 * MAN, costRate: 83, advanceRate: 20, receiptLag: 1, paymentLag: 1, loan: LOAN })];
 
 describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-07、EXP-01）', () => {
-  it('題に、動いたほうだけを書く（UI-03）。動いた額、月の合計、まだ入金されていない売上、作りかけの注文が、記録と合う。不足のときの注文は、多くて 7 件', () => {
-    let most = 0;
+  it('題に、動いたほうだけを書く（UI-03）。動いた額、月の合計、まだ入金されていない売上、作りかけの注文が、記録と合う。不足のときの注文は、多くて 7 件。代金が遅れている会社では、8 件', () => {
+    const most = { usual: 0, late: 0 };
     for (const conditions of COMPANIES) {
       const run = createRun(conditions);
       run.records.forEach((record, position) => {
@@ -130,17 +130,19 @@ describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-
         if (record.kind !== 'shortage') return check([unpaid, works], [[], []]);
         // STP-04: 納品したのに、まだ入金の記録が無い注文と、受けたのに、まだ納品の記録が無い注文を、別に数える
         const upTo = run.records.slice(0, position + 1);
-        const waiting = upTo.filter(({ kind, deal }) => kind === 'deliver' && !upTo.some((other) => other.kind === 'receive' && other.deal === deal));
-        expect(unpaid.map(({ deal, delivery }) => [deal, delivery])).toEqual(waiting.map(({ deal, position: delivery }) => [deal, delivery]));
+        const waiting = upTo.filter(({ kind, deal }) => kind === 'deliver' && !upTo.some((other) => (other.kind === 'receive' || other.kind === 'receive-late') && other.deal === deal));
+        // UI-26: 「入金の遅れ」の記録がもうある注文だけが、予定の月を過ぎている
+        expect(unpaid.map(({ deal, delivery, isOverdue }) => [deal, delivery, isOverdue])).toEqual(waiting.map(({ deal, position: delivery }) => [deal, delivery, upTo.some((other) => other.kind === 'late' && other.deal === deal)]));
         const making = conditions.developmentMonths === 1 ? [] : upTo.filter(({ kind, month }) => kind === 'order' && !upTo.some((other) => other.kind === 'deliver' && other.deal === month));
         expect(works.map(({ deal, order }) => [deal, order])).toEqual(making.map(({ month, position: order }) => [month, order]));
         expect(works.reduce((sum, { amount }) => sum + amount, 0)).toBe(record.state.balances.workInProgress);
         expect(unpaid.length + works.length).toBeGreaterThan(0);
-        most = Math.max(most, unpaid.length + works.length);
+        const key = conditions.delay === null ? 'usual' : 'late';
+        most[key] = Math.max(most[key], unpaid.length + works.length);
         expect(unpaid.reduce((sum, { amount }) => sum + amount, 0)).toBe(record.state.balances.receivable);
       });
     }
-    expect(most).toBe(7);
+    expect(most).toEqual({ usual: 7, late: 8 });
   });
 
   it('2 つの言語で、同じ数が、同じだけ出る（UI-06）。日本語の文には、金額の単位が必ずある', () => {
@@ -158,10 +160,10 @@ describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-
         if (numbers(ja).join(' ') !== [...numbers(en), ...later].sort().join(' ')) throw new Error(`${ja}\n${en}`);
         check([ja.includes('万円'), /[ぁ-んァ-ヶ一-龠、。（）「」]/.test(en)], [true, false]);
         if (/ {2}| [.,]|[a-z)]\.[A-Z]/.test(en)) throw new Error(`文と文の間が空いていない: ${en}`);
-        if (/倒産|破産|bankrupt|insolven|おすすめ|べき|ましょう|ください|良い|よい方法|should|recommend|please/i.test(`${ja}\n${en}`)) throw new Error(`言い切り、勧め、良し悪し: ${ja}\n${en}`); // BIZ-07、GEN-04・EXP-01
+        if (/倒産|破産|bankrupt|insolven|おすすめ|べき|ましょう|ください|良い|よい方法|せいで|遅れのせい|守らな|約束|should|recommend|please|because of the delay|fault|promise/i.test(`${ja}\n${en}`)) throw new Error(`言い切り、勧め、良し悪し: ${ja}\n${en}`); // BIZ-07、GEN-04・EXP-01。遅れのせいとも、取引先が悪いとも書かない（EXP-08、UI-26）
       });
     }
-    expect(scenes.size).toBe(12);
+    expect(scenes.size).toBe(14);
   });
 
   it('支払いが翌月末なら、どの支払いでも、取引先の入金が遅くなることを書く。待ってもらっている額は、当月末に払うときとの、すき間の差と同じ（EXP-01）', () => {
@@ -177,7 +179,10 @@ describe('どの会社の、どの取引でも（UI-03・04、GEN-04・05、BIZ-
         if (!('waiting' in story.scene)) throw new Error('原価の支払いの場面でない');
         const { waiting } = story.scene;
         const text = written(story, 'ja');
-        check([text.includes('取引先の入金は 1 か月遅くなる'), text.includes('その分が取引先へ移っただけ')], [conditions.paymentLag === 1, conditions.paymentLag === 1 && (conditions.receiptLag > 0 || conditions.developmentMonths > 1)]); // 開発が 1 か月で、当月末に入る会社では、すき間が無いか、前金の分だけマイナス
+        // 開発が 1 か月で、当月末に入る会社では、すき間が無いか、前金の分だけマイナス。代金が遅れている間だけは、すき間がある（8.9）
+        const { receiptLag, developmentMonths, paymentLag, delay } = conditions;
+        const isWaiting = delay !== null && record.month >= delay.deal && record.month < delay.deal + delay.months;
+        check([text.includes('取引先の入金は 1 か月遅くなる'), text.includes('その分が取引先へ移っただけ')], [paymentLag === 1, paymentLag === 1 && (receiptLag > 0 || developmentMonths > 1 || isWaiting)]);
         if (waiting === null) continue;
         const paidSooner = sooner.records.find(({ month, kind }) => month === record.month && kind === 'pay-cost')!;
         check([waiting.amount, text.includes(`待ってもらっている ${man(waiting.amount)}（買掛金）の分だけ`)], [gap(paidSooner) - gap(record), true]);

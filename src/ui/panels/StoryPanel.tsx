@@ -148,14 +148,14 @@ function GoOn({ short, unpaid, works, isLong, isNew, nextStep, act, text: { stor
       {isLong ? (
         <>
           <Lots name={t.waiting} lots={unpaid.map(({ delivery, ...lot }) => ({ ...lot, goal: delivery }))} write={t.toLot} go={(goal) => leaving((p) => seek(p, goal))} />
-          <Lots name={t.works} lots={works.map(({ order, ...lot }) => ({ ...lot, goal: order }))} write={t.toLot} go={(goal) => leaving((p) => seek(p, goal))} />
+          <Lots name={t.works} lots={works.map(({ order, ...lot }) => ({ ...lot, isOverdue: false, goal: order }))} write={t.toLot} go={(goal) => leaving((p) => seek(p, goal))} />
         </>
       ) : (
         <>
           <p className="text-muted">{t.unpaid}</p>
-          {unpaid.map(({ deal, amount, delivery }) => (
+          {unpaid.map(({ deal, amount, isOverdue, delivery }) => (
             <Button key={deal} tone="long" onClick={leaving((p) => seek(p, delivery))}>
-              {t.toDelivery(deal, man(amount))}
+              {t.toDelivery(deal, man(amount), isOverdue)}
             </Button>
           ))}
         </>
@@ -166,9 +166,9 @@ function GoOn({ short, unpaid, works, isLong, isNew, nextStep, act, text: { stor
 
 interface LotsProps {
   readonly name: string;
-  /** `goal` は、押して移る記録の番号 */
-  readonly lots: readonly (Lot & { readonly goal: number })[];
-  readonly write: (month: number, amount: string) => string;
+  /** `isOverdue` は、代金の入る予定の月を過ぎているか（UI-26）。`goal` は、押して移る記録の番号 */
+  readonly lots: readonly (Lot & { readonly isOverdue: boolean; readonly goal: number })[];
+  readonly write: (month: number, amount: string, isOverdue: boolean) => string;
   readonly go: (goal: number) => (event: MouseEvent<HTMLButtonElement>) => void;
 }
 /** 注文の組。ボタンの字だけでは、何の月か分からないので、読み上げでも、見出しの付いた組にする。無ければ、見出しも出さない */
@@ -181,9 +181,9 @@ function Lots({ name, lots, write, go }: LotsProps) {
         {name}
       </p>
       <div className="mt-0.5 flex flex-wrap gap-1">
-        {lots.map(({ deal, amount, goal }) => (
+        {lots.map(({ deal, amount, isOverdue, goal }) => (
           <Button key={deal} tone="long" onClick={go(goal)}>
-            {write(deal, man(amount))}
+            {write(deal, man(amount), isOverdue)}
           </Button>
         ))}
       </div>

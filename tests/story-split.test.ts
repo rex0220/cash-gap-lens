@@ -52,7 +52,7 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
   });
 
   /** 分かれ目が、いろいろな形で出る組 */
-  const COMPARED = [FLAT, GROWING, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[{ costRate: 95 }, { costRate: 50, growth: 50 * MAN }, { capital: 70 * MAN }, { capital: 70 * MAN, growth: 30 * MAN, advanceRate: 10 }, { receiptLag: 0, paymentLag: 1 }, { receiptLag: 1, advanceRate: 50, costRate: 60 }, { loan: LOAN }, { loan: { ...LOAN, amount: 50 * MAN }, costRate: 81 }, { capital: 1000 * MAN, growth: 5 * MAN, paymentLag: 1 }, { costRate: 78, paymentLag: 1 }, { growth: 20 * MAN, paymentLag: 1 }, { developmentMonths: 4 }, { developmentMonths: 3, paymentLag: 1 }, { developmentMonths: 6, growth: 20 * MAN, advanceRate: 30 }, { developmentMonths: 2, receiptLag: 0, costRate: 60 }].map(company)];
+  const COMPARED = [FLAT, GROWING, ...EXPERIMENTS.map(({ conditions }) => conditions), ...[{ costRate: 95 }, { costRate: 50, growth: 50 * MAN }, { capital: 70 * MAN }, { capital: 70 * MAN, growth: 30 * MAN, advanceRate: 10 }, { receiptLag: 0, paymentLag: 1 }, { receiptLag: 1, advanceRate: 50, costRate: 60 }, { loan: LOAN }, { loan: { ...LOAN, amount: 50 * MAN }, costRate: 81 }, { capital: 1000 * MAN, growth: 5 * MAN, paymentLag: 1 }, { costRate: 78, paymentLag: 1 }, { growth: 20 * MAN, paymentLag: 1 }, { developmentMonths: 4 }, { developmentMonths: 3, paymentLag: 1 }, { developmentMonths: 6, growth: 20 * MAN, advanceRate: 30 }, { developmentMonths: 2, receiptLag: 0, costRate: 60 }, { delay: { deal: 1, months: 1 } }, { delay: { deal: 6, months: 1 } }, { capital: 400 * MAN, growth: 20 * MAN, advanceRate: 30, delay: { deal: 1, months: 3 } }].map(company)];
 
   it('どの組でも、書いた額が、その取引の動きと合う。書くのは、起きたことだけ', () => {
     const [forms, comparisons] = [new Set<string>(), new Set<string>()];
@@ -71,6 +71,11 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
           const { position, who, kind } = divergence;
           const split = stories[position]!.splits.find((each) => each.what === what)!;
           forms.add(kind === 'start' ? 'start' : who);
+          // 代金が片方だけに入った所（8.9）。入ったほうの額は、そこでの入金の記録と同じ
+          const [mine, theirs] = [run, other].map(({ records }) => records.find((record) => record.month === divergence.month && record.kind === 'receive')?.amount ?? 0);
+          const isOneIn = what === 'cash' && who === 'both' && (kind === 'late' || kind === 'receive') && (mine === 0 || theirs === 0);
+          expect(split.received).toEqual(isOneIn ? { who: mine === 0 ? 'before' : 'after', amount: mine! + theirs!, hasAdvance: after.advanceRate > 0 } : null);
+          if (isOneIn) forms.add('received');
           /** 分かれる前の、2 つに共通の値 */
           const common = amounts(run.records[who === 'before' ? position : position - 1])[what === 'profit' ? 0 : 1];
           const sign = kind === 'pay-cost' || kind === 'repay' ? -1 : 1;
@@ -105,7 +110,7 @@ describe('分かれ目の段落（CMP-04・06、設計書 5.10）', () => {
           expect(added.split(unsure[LANGUAGES.indexOf(language)]!).length - 1).toBe(differing > 1 && story.month > 0 ? 1 : 0); // CMP-06。2 つの分かれ目が重なっても 1 回
         }
       }
-    expect([forms, comparisons]).toEqual([new Set(['start', 'both', 'after', 'before']), new Set(['always', 'so-far', 'now', 'more', 'none'])]);
+    expect([forms, comparisons]).toEqual([new Set(['start', 'both', 'after', 'before', 'received']), new Set(['always', 'so-far', 'now', 'more', 'none'])]);
   });
 
   it('同じ所へ移る 2 つの分かれ目は、利益、現金の順に、続けて書く', () => {

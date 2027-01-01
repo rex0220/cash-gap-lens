@@ -2,4 +2,4 @@
 export { type Difference, differencesOf } from './differences';
 export { type GuideFacts, guideFactsOf } from './guide';
 export { type Ending, endingOf, limitOf, type Needed, neededOf } from './outcome';
-export { explain, type Moved, type Pair, type Payment, paymentAt, type Scene, type Split, type Story, type Turn } from './story';
+export { explain, type Managed, type Moved, type Pair, type Payment, paymentAt, type Scene, type Split, type Story, type Turn } from './story';

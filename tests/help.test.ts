@@ -30,7 +30,7 @@ const NAMES = Object.fromEntries(
     const names = new Map<string, Set<string>>();
     const add = (path: string, text: string): void => void names.set(text, (names.get(text) ?? new Set<string>()).add(path));
     for (const [path, text] of stringsOf(t)) add(path, text);
-    add('toDelivery', t.story.toDelivery(2, '130'));
+    add('toDelivery', t.story.toDelivery(2, '130', false));
     add('topUp', t.story.topUp('12'));
     add('whatIf', t.controls.whatIf('12'));
     return [language, names];

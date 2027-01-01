@@ -1,14 +1,22 @@
-// 取引の流れの形（UI-01・15、設計書 5.7・6.8）。注文 1 件が 1 行。上の段は代金が入るまで、下の段は原価を払うまで。
+// 取引の流れの形（UI-01・15・25、設計書 5.7・6.8・8.8）。注文 1 件が 1 行。上の段は代金が入るまで、下の段は原価を払うまで。
 // 横の位置は、取引の場所（AD-15）。額は、記録を作るのと同じ関数で求める（AD-26）。まだ起きていない月の分も要るため。
-import { type Deal, dealOf, placeOf, placesOf, type Run, type Session } from '../../engine';
+import { type Conditions, type Deal, dealOf, dueMonthOf, placeOf, placesOf, receiptMonthOf, type Run, type Session } from '../../engine';
 import { man, type Text } from '../../text';
 import type { FigureSize } from './gap';
 import { widthOf } from './scale';
 
 const MONTH = 24;
-/** 一度に見せる注文と月の数。まだ納品していない注文と、まだ入金されていない売上は、いつも中にある（入金は、遅くて納品の 2 か月後） */
-const rowsFor = (development: number): number => (development === 1 ? 4 : development + 2);
-const columnsFor = (development: number): number => (development === 1 ? 6 : 2 * development + 3);
+/**
+ * 一度に見せる注文と月の数。条件だけで決まるので、進めても変わらない。まだ納品していない注文と、まだ入金されていない売上は、いつも中にある。
+ * 入金は、遅くて納品の 2 か月後。遅れる代金のある会社では、その月数だけ増やす（UI-25）
+ */
+function shapeOf({ developmentMonths: d, receiptLag, delay }: Conditions): { readonly rowCount: number; readonly columnCount: number } {
+  const [rows, columns] = d === 1 ? [4, 6] : [d + 2, 2 * d + 3];
+  if (delay === null) return { rowCount: rows, columnCount: columns };
+  const wait = receiptLag + delay.months;
+  const rowCount = Math.max(rows, d + wait);
+  return { rowCount, columnCount: Math.max(columns, rowCount + d + 1, rowCount + d - 1 + wait) };
+}
 
 /** 塗る所 1 つ */
 export interface FlowSpan {
@@ -52,6 +60,8 @@ export interface FlowRow {
   /** 前金。無ければ `null` */
   readonly advance: { readonly x: number; readonly isDone: boolean } | null;
   readonly bars: readonly FlowBar[];
+  /** 遅れる代金の、予定の月の線。棒と丸より、上下に長い（P66）。遅れない注文では `null` */
+  readonly due: { readonly x: number; readonly top: number; readonly bottom: number } | null;
   /** 売上の額を、月の下に書く場所があるか */
   readonly hasSales: boolean;
   /** 注文を受けた月を書くか。小さい図の低い行では、重ならないように、いちばん新しい行から数えて、間をあける */
@@ -87,7 +97,7 @@ function dealsOf(run: Run): readonly Known[] {
   if (found !== undefined) return found;
   // 原価の支払いは月ごとに 1 回で、何件かの注文の分をまとめて払う。ほかは、注文ごと
   const positions = new Map(run.records.map(({ kind, month, deal, position }) => [`${kind} ${kind === 'pay-cost' ? month : deal}`, position]));
-  const find = (kind: 'order' | 'advance' | 'deliver' | 'receive' | 'pay-cost', of: number): number | null => positions.get(`${kind} ${of}`) ?? null;
+  const find = (kind: 'order' | 'advance' | 'deliver' | 'receive' | 'receive-late' | 'pay-cost', of: number): number | null => positions.get(`${kind} ${of}`) ?? null;
   const deals = Array.from({ length: 36 }, (_, index): Known => {
     const deal = index + 1;
     const amounts = dealOf(run.conditions, deal);
@@ -95,7 +105,7 @@ function dealsOf(run: Run): readonly Known[] {
       ...amounts,
       order: find('order', deal)!,
       delivery: find('deliver', deal),
-      receive: find('receive', deal),
+      receive: find('receive', deal) ?? find('receive-late', deal),
       advanced: find('advance', deal),
       pays: amounts.costs.map((_, passed) => find('pay-cost', deal + passed + run.conditions.paymentLag)),
     };
@@ -105,9 +115,9 @@ function dealsOf(run: Run): readonly Known[] {
 }
 
 export function flowFigure({ run, position, reached }: Session, { width, height, fontSize, isSmall }: FigureSize, text: Text): FlowFigure {
-  const { receiptLag, paymentLag, developmentMonths } = run.conditions;
+  const { receiptLag, paymentLag, developmentMonths, delay } = run.conditions;
   const isLong = developmentMonths > 1;
-  const [rowCount, columnCount] = [rowsFor(developmentMonths), columnsFor(developmentMonths)];
+  const { rowCount, columnCount } = shapeOf(run.conditions);
   const here = run.records[position]!;
   const now = placesOf(run)[position]!;
   const thisMonth = Math.max(1, here.month);
@@ -125,13 +135,16 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
   const widest = (texts: readonly string[], size = fontSize): number => Math.max(...texts.map((each) => widthOf(each, size)));
   box.left = widest([text.month(36), ...(hasSales ? all.map(({ sales }) => man(sales)) : [])]) + 8;
   const received = ({ sales, advance }: Deal): string => `+${man(sales - advance)}`;
+  const receivedLate = (each: Deal): string => `${received(each)} ${text.flow.late}`;
   const paid = ({ cost }: Deal): string => `−${man(cost)}`;
   const room = box.right - box.left;
   const last = rowCount + developmentMonths - 1; // いちばん新しい注文を納品する月。左の端の月から数える
-  const scale = Math.min(
-    room / (columnCount * MONTH),
-    ...[[received, placeOf(last + receiptLag, 'receive')] as const, [paid, placeOf(last + paymentLag, 'pay-cost')] as const].map(([write, end]) => (room - 9 - (hasText ? widest(all.map(write)) : 0)) / end),
-  );
+  const ends = [
+    { end: placeOf(last + receiptLag, 'receive'), texts: all.map(received) },
+    { end: placeOf(last + paymentLag, 'pay-cost'), texts: all.map(paid) },
+    ...(delay === null ? [] : [{ end: placeOf(last + receiptLag + delay.months, 'receive-late'), texts: [receivedLate(all[delay.deal - 1]!)] }]),
+  ];
+  const scale = Math.min(room / (columnCount * MONTH), ...ends.map(({ end, texts }) => (room - 9 - (hasText ? widest(texts) : 0)) / end));
   const xOf = (place: number): number => box.left + scale * (place - (first - 1) * MONTH);
   const shortest = scale * (placeOf(1, 'pay-cost') - placeOf(1, 'work'));
   const radius = Math.min(isSmall ? 4 : 5, (barHeight + between) / 2, isLong ? shortest * 0.4 : Infinity);
@@ -142,8 +155,9 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
   const spanOf = (from: number, to: number, isDone: boolean): FlowSpan => ({ from: xOf(from), to: xOf(to), filled: now >= from ? xOf(Math.min(now, to)) : null, isDone });
   const isPast = (record: number | null): boolean => record !== null && record <= position;
 
-  // 間をあけない高さは、字の大きさの 9 割から。数字と短い言葉だけなので、上と下の空きは、少し重なってよい
-  const rowsPerLabel = Math.max(1, Math.ceil((fontSize * 0.9) / rowHeight));
+  // 間をあけない高さは、字の大きさの 9 割から。数字と短い言葉だけなので、上と下の空きは、少し重なってよい。
+  // 遅れる代金のある会社では、行が 9〜11 に増えると、9 割では上と下が触れて見えるので、字の大きさより少し広くする（8.8）
+  const rowsPerLabel = Math.max(1, Math.ceil((fontSize * (delay === null ? 0.9 : 1.05)) / rowHeight));
 
   const rowOf = (deal: number, top: number, hasMonth: boolean): FlowRow => {
     const each = all[deal - 1]!;
@@ -153,7 +167,10 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
     const start = { x: xOf(delivered), isDone: now >= delivered };
     const advance = advanced === null ? null : { x: xOf(placeOf(deal, 'advance')), isDone: isPast(advanced) };
 
-    const waiting = spanOf(delivered, placeOf(deal + developmentMonths - 1 + receiptLag, 'receive'), isPast(receive));
+    const isLate = deal === delay?.deal;
+    const waiting = spanOf(delivered, placeOf(receiptMonthOf(run.conditions, deal), isLate ? 'receive-late' : 'receive'), isPast(receive));
+    const [middle, reach] = [upper + barHeight / 2, Math.max(barHeight / 2, radius) + 3];
+    const due = isLate ? { x: xOf(placeOf(dueMonthOf(run.conditions, deal), 'receive')), top: middle - reach, bottom: middle + reach } : null;
     // 月ごとの、原価が出てから払うまで。翌月末の支払いでは、払う前に次の月の分が出るので、1 本につながる（P38）
     const unpaid = costs.map((_, index) => ({ from: isLong ? placeOf(deal + index, 'work') : delivered, to: placeOf(deal + index + paymentLag, 'pay-cost'), isDone: isPast(pays[index]!) }));
     const final = unpaid.at(-1)!;
@@ -178,7 +195,7 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
       advance,
       bars: [
         ...(isLong ? [making] : []),
-        { ...common, key: 'receivable', y: upper, spans: [waiting], start, ends: [{ x: waiting.to, isDone: waiting.isDone, text: null }], isDone: waiting.isDone, text: hasText ? received(each) : null },
+        { ...common, key: 'receivable', y: upper, spans: [waiting], start, ends: [{ x: waiting.to, isDone: waiting.isDone, text: null }], isDone: waiting.isDone, text: hasText ? (isLate ? receivedLate : received)(each) : null },
         {
           ...common,
           key: 'payable',
@@ -190,6 +207,7 @@ export function flowFigure({ run, position, reached }: Session, { width, height,
           text: hasText ? paid(each) : null,
         },
       ],
+      due,
       hasSales,
       hasMonth,
       goal: delivery !== null && delivery <= reached ? { kind: 'deliver', position: delivery } : isLong ? { kind: 'order', position: order } : null,

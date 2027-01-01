@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { man, type Text } from '../../text';
-import type { FlowBar, FlowFigure } from '../model/flow';
+import type { FlowBar, FlowFigure, FlowRow } from '../model/flow';
 import type { FigureSize } from '../model/gap';
 import { fillOf } from './Fills';
 
@@ -12,7 +12,7 @@ interface FlowChartProps {
 /** 地の色の縁取り。線の上でも読めるようにする */
 const HALO = { strokeWidth: 3, paintOrder: 'stroke', strokeLinejoin: 'round' } as const;
 
-/** 取引の流れ（UI-01・15、5.7・6.8）。計算は、model/flow.ts */
+/** 取引の流れ（UI-01・15・25、5.7・6.8・8.8）。計算は、model/flow.ts */
 export function FlowChart({ figure: { box, months, rows, now, radius, partSize }, size: { width, height, fontSize, isSmall }, text }: FlowChartProps) {
   const small = fontSize * 0.35; // 文字の中心を、線の高さに合わせる分
   return (
@@ -33,7 +33,7 @@ export function FlowChart({ figure: { box, months, rows, now, radius, partSize }
         </text>
       )}
       <path data-part="now" d={`M${now} ${box.top}V${box.bottom}`} strokeWidth="1.6" className="stroke-here" />
-      {rows.map(({ deal, sales, top, height: rowHeight, advance, bars, hasSales, hasMonth }) => {
+      {rows.map(({ deal, sales, top, height: rowHeight, advance, bars, due, hasSales, hasMonth }) => {
         const middle = top + rowHeight / 2;
         return (
           <g key={deal} data-part="deal" data-deal={deal}>
@@ -51,11 +51,23 @@ export function FlowChart({ figure: { box, months, rows, now, radius, partSize }
             {bars.map((bar) => (
               <Bar key={bar.key} bar={bar} radius={radius} small={small} partSize={partSize} />
             ))}
+            {due === null ? null : <Due {...due} />}
             {advance === null ? null : <circle data-part="advance" data-done={advance.isDone} cx={advance.x} cy={bars[0]!.y + bars[0]!.height / 2} r={radius} strokeWidth="1.6" className={advance.isDone ? 'fill-advances stroke-ink' : 'fill-panel stroke-advances'} />}
           </g>
         );
       })}
     </svg>
+  );
+}
+
+/** 遅れる代金の、予定の月の線。納品の丸がすぐ左にあっても隠れないように、丸と棒の後に描いて、地の色で縁取る（P66） */
+function Due({ x, top, bottom }: NonNullable<FlowRow['due']>) {
+  const line = `M${x} ${top}V${bottom}`;
+  return (
+    <g data-part="due">
+      <path d={line} strokeWidth="4" className="stroke-panel" />
+      <path d={line} strokeWidth="2" className="stroke-ink" />
+    </g>
   );
 }
 

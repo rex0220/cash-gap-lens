@@ -194,11 +194,11 @@ export const ja = {
     topUp: (short: string): string => `${short} を元手に足して続ける`,
     goOn: (short: string): string => `${short} を足した続きへ`,
     unpaid: 'まだ入金されていない売上',
-    toDelivery: (month: number, amount: string): string => `${month} か月目の納品（${amount}）へ`,
+    toDelivery: (month: number, amount: string, isOverdue: boolean): string => `${month} か月目の納品（${amount}${isOverdue ? '、遅れ' : ''}）へ`,
     /** 開発が 2 か月以上の会社の、2 つの組の見出しと、その中のボタン（設計書 6.9）。月は、どちらも注文を受けた月 */
     waiting: '入金を待つ注文（納品した所へ）',
     works: '作りかけの注文（受けた所へ）',
-    toLot: (month: number, amount: string): string => `${month} か月目（${amount}）`,
+    toLot: (month: number, amount: string, isOverdue: boolean): string => `${month} か月目（${amount}${isOverdue ? '、遅れ' : ''}）`,
   },
 
   guide: {
@@ -243,11 +243,11 @@ export const ja = {
     title: '取引の流れ',
     /** 読み上げの名前。数は、まだ入金されていない売上と、まだ払っていない原価 */
     name: (receivables: number, receivable: string, payables: number, payable: string): string => `取引の流れ。まだ入金されていない売上 ${receivables} 件、${receivable} 万円。まだ払っていない原価 ${payables} 件、${payable} 万円`,
-    /** 行のボタンの、読み上げの名前 */
-    row: (month: number, sales: string): string => `${month} か月目の注文 ${sales} 万円。納品の直後へ`,
+    /** 行のボタンの、読み上げの名前。`late` は、代金の遅れる注文だけに足す文（下の `lateRow`）。ほかでは空 */
+    row: (month: number, sales: string, late: string): string => `${month} か月目の注文 ${sales} 万円。${late}納品の直後へ`,
     /** 開発が 2 か月以上の会社（UI-15）。読み上げの名前に足す文と、行のボタンの名前 */
     works: (works: number, spent: string): string => `。作りかけの注文 ${works} 件、そこまでの原価 ${spent} 万円`,
-    longRow: (month: number, sales: string, costs: readonly string[], isDelivered: boolean): string => `${month} か月目の注文 ${sales} 万円。月ごとの原価は ${costs.join('、')} 万円。${isDelivered ? '納品の直後へ' : 'まだ納品していない。注文を受けた所へ'}`,
+    longRow: (month: number, sales: string, costs: readonly string[], late: string, isDelivered: boolean): string => `${month} か月目の注文 ${sales} 万円。月ごとの原価は ${costs.join('、')} 万円。${late}${isDelivered ? '納品の直後へ' : 'まだ納品していない。注文を受けた所へ'}`,
     /** 作りかけの棒の中の字 */
     work: (spent: string): string => `作りかけ ${spent}`,
     none: '注文が入ると、1 件が 1 行で出る。',
@@ -259,6 +259,11 @@ export const ja = {
       advance: '注文を受けた所の丸は、前金。上の段の額は、前金を除いた残り。',
     },
     loan: '借入と返済は、注文につながらないので、ここには出ない。',
+    /** 遅れる代金（UI-25、設計書 8.8）。棒の右の額に添える字、図の下の説明、図の読み上げの名前と、行の名前に足す文。`due` は予定の月、`receipt` は入る月 */
+    late: '遅れ',
+    lateNote: (month: number, due: number, receipt: number): string => `白い縦の線は、${month} か月目の代金の予定（${due} か月目の月末）。入るのは ${receipt} か月目。`,
+    lateName: (month: number, amount: string, due: number, receipt: number): string => `。入金の遅れ: ${month} か月目の代金 ${amount} 万円。予定は ${due} か月目、入るのは ${receipt} か月目`,
+    lateRow: (due: number, receipt: number): string => `代金の予定は ${due} か月目、入るのは ${receipt} か月目。`,
   },
 
   values: {

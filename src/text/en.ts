@@ -159,10 +159,10 @@ export const en: Text = {
     topUp: (short) => `Add ${short} as capital and go on`,
     goOn: (short) => `Go on with ${short} added`,
     unpaid: 'Sales not yet paid for',
-    toDelivery: (month, amount) => `To the month ${month} delivery (${amount})`,
+    toDelivery: (month, amount, isOverdue) => `To the month ${month} delivery (${amount}${isOverdue ? ', overdue' : ''})`,
     waiting: 'Orders waiting for payment (to the delivery)',
     works: 'Orders in progress (to where they came in)',
-    toLot: (month, amount) => `Month ${month} (${amount})`,
+    toLot: (month, amount, isOverdue) => `Month ${month} (${amount}${isOverdue ? ', overdue' : ''})`,
   },
 
   guide: {
@@ -209,9 +209,9 @@ export const en: Text = {
   flow: {
     title: 'Flow of deals',
     name: (receivables, receivable, payables, payable) => `Flow of deals (unit: ¥10,000). Sales not yet paid for: ${receivables}, ${receivable} in total. Costs not yet paid: ${payables}, ${payable} in total`,
-    row: (month, sales) => `Order of month ${month}, ${sales}. To just after its delivery`,
+    row: (month, sales, late) => `Order of month ${month}, ${sales}. ${late}To just after its delivery`,
     works: (works, costs) => `. Orders in progress: ${works}, costs so far ${costs}`,
-    longRow: (month, sales, costs, isDelivered) => `Order of month ${month}, ${sales}. Monthly costs: ${costs.join('; ')}. ${isDelivered ? 'To just after its delivery' : 'Not delivered yet. To where the order came in'}`,
+    longRow: (month, sales, costs, late, isDelivered) => `Order of month ${month}, ${sales}. Monthly costs: ${costs.join('; ')}. ${late}${isDelivered ? 'To just after its delivery' : 'Not delivered yet. To where the order came in'}`,
     work: (costs) => `Work in progress ${costs}`,
     none: 'Each order appears here as one row.',
     note: 'The upper bar runs until the customer pays, the lower bar until the cost is paid. Select a row that has been delivered to go to just after its delivery. The pale purple dot is the delivery. The dots at the right ends are the receipt and the payment; hollow ones are still to come.',
@@ -221,6 +221,10 @@ export const en: Text = {
       advance: 'The dot where the order comes in is the deposit. The upper bar shows the amount without it.',
     },
     loan: 'The loan does not belong to any order, so it is not shown here.',
+    late: 'late',
+    lateNote: (month, due, receipt) => `White vertical line: the month ${month} money is due (end of month ${due}). It comes in month ${receipt}.`,
+    lateName: (month, amount, due, receipt) => `. Receipt overdue: ${amount} for month ${month}, due in month ${due}, comes in month ${receipt}`,
+    lateRow: (due, receipt) => `The money is due in month ${due} and comes in month ${receipt}. `,
   },
 
   values: {

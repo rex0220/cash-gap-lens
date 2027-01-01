@@ -1,4 +1,4 @@
-import { gapOf, type Run, type Session } from '../../engine';
+import { type Conditions, dueMonthOf, gapOf, receiptMonthOf, type Run, type Session } from '../../engine';
 import { differencesOf } from '../../explain';
 import { type FigureKey, FIGURES, SPANS, type View } from '../../share/view';
 import { man, type Text } from '../../text';
@@ -96,6 +96,12 @@ function GapTools({ month, view, onView, text: { gap: t } }: Pick<FigurePanelPro
 /** 小さい図の、押せる行の高さ。これより低いと、狙って押せない（設計書 6.8） */
 const LEAST_ROW = 8;
 
+/** 遅れる代金の、どの注文かと、予定の月と、入る月（UI-25）。無ければ `null` */
+const lateOf = (conditions: Conditions): { readonly deal: number; readonly due: number; readonly receipt: number } | null => {
+  const deal = conditions.delay?.deal;
+  return deal === undefined ? null : { deal, due: dueMonthOf(conditions, deal), receipt: receiptMonthOf(conditions, deal) };
+};
+
 /** 図 1 つ。大きさを測って描く。取引の流れの行と、分かれ目の ◇ のボタンを上に重ねる */
 function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { readonly figure: FigureKey; readonly isSmall: boolean }) {
   const [measured, measure] = useSize();
@@ -105,6 +111,8 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
   const { receivables, payables, works, balances } = state;
   const isLong = session.run.conditions.developmentMonths > 1;
   const { capitalAndProfit, cash, gap } = gapOf(state);
+  const late = lateOf(session.run.conditions);
+  const waiting = late && receivables.find(({ deal }) => deal === late.deal);
   // 出していない図（狭い窓の、小さい図）は、大きさが 0 になる
   const size = measured === null || measured.width === 0 || measured.height === 0 ? null : { width: measured.width, height: measured.height, fontSize: chartTextOf(measured, isSmall), isSmall };
   const gapDrawn = figure === 'gap' && size !== null ? gapFigure(session, before, view, size, text) : null;
@@ -112,7 +120,11 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
   const name =
     figure === 'gap'
       ? text.gap.name(man(capitalAndProfit), man(cash), man(gap), shortage && man(shortage.short), before !== null)
-      : text.flow.name(receivables.length, man(balances.receivable), new Set(payables.map(({ deal }) => deal)).size, man(balances.payable)) + (isLong ? text.flow.works(works.length, man(balances.workInProgress)) : '');
+      : text.flow.name(receivables.length, man(balances.receivable), new Set(payables.map(({ deal }) => deal)).size, man(balances.payable)) + (isLong ? text.flow.works(works.length, man(balances.workInProgress)) : '') + (waiting ? text.flow.lateName(waiting.deal, man(waiting.amount), late.due, late.receipt) : '');
+  const rowName = (deal: number, sales: string, costs: readonly string[], isDelivered: boolean): string => {
+    const lateRow = deal === late?.deal ? text.flow.lateRow(late.due, late.receipt) : '';
+    return isLong ? text.flow.longRow(deal, sales, costs, lateRow, isDelivered) : text.flow.row(deal, sales, lateRow);
+  };
   return (
     <div ref={measure} className="stage relative min-h-0 flex-1 overflow-hidden">
       {/* 読み上げでは、図の中身は 1 つの名前になるので、ボタンは外に置く */}
@@ -128,7 +140,7 @@ function Figure({ figure, player, act, view, isSmall, text }: FiguresProps & { r
             type="button"
             data-part="row"
             data-low={!isSmall && height < 24 ? true : undefined}
-            aria-label={isLong ? text.flow.longRow(deal, man(sales), costs.map(man), goal.kind === 'deliver') : text.flow.row(deal, man(sales))}
+            aria-label={rowName(deal, man(sales), costs.map(man), goal.kind === 'deliver')}
             onClick={() => act((p) => seek(p, goal.position))}
             style={{ top, height }}
             className="absolute inset-x-0 rounded-xs hover:bg-ink/8 focus-visible:-outline-offset-2"
@@ -147,6 +159,7 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
   const { capitalAndProfit, cash, gap } = gapOf(recordOf(session).state);
   const t = text.gap;
   const flow = developmentMonths === 1 ? text.flow : text.flow.long;
+  const late = figure === 'flow' ? lateOf(session.run.conditions) : null;
   return (
     <>
       {/* 取引先への影響は、どちらの図でも、いつも先頭に書く（EXP-01） */}
@@ -156,6 +169,8 @@ function Note({ session, before, figure, text }: { readonly session: Session; re
           <br />
         </>
       )}
+      {/* 「遅れ」の字が入らない図でも、予定の月と、入る月が分かるように、読み方より先に書く（P66） */}
+      {late === null ? null : <span data-part="late-note">{text.flow.lateNote(late.deal, late.due, late.receipt) + text.space}</span>}
       {figure === 'gap' ? t.now(man(gap), man(capitalAndProfit), man(cash)) + text.space : null}
       {before === null ? null : <Compared session={session} before={before} figure={figure} text={text} />}
       {(figure === 'gap' ? [t.note, ...(developmentMonths === 1 ? [] : [t.covered])] : [flow.note, ...(advanceRate === 0 ? [] : [flow.advance]), ...(loan === null ? [] : [text.flow.loan])]).join(text.space)}
