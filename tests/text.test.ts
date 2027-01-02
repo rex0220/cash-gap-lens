@@ -12,7 +12,7 @@ const KINDS = ['start', 'order', 'advance', 'work', 'deliver', 'receive', 'late'
 const [ONE, TWO, THREE, FOUR] = ['〈1〉', '〈2〉', '〈3〉', '〈4〉'];
 
 /** 見どころに渡すもの（円）。入れた数が、文に残るかは guide.test.ts で見る */
-const FACTS: GuideFacts = { growth: 20 * MAN, advanceRate: 30, developmentMonths: 4, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 }, before: { month: 3, short: 12 * MAN } };
+const FACTS: GuideFacts = { growth: 20 * MAN, advanceRate: 30, developmentMonths: 4, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 }, late: { deal: 6, amount: 100 * MAN, due: 8, receipt: 9 }, before: { month: 3, short: 12 * MAN } };
 
 /** 目印の文字を並べて渡せない関数と、渡すもの。取引の種類、月や額の並び、`null` を受け取る */
 const ARGUMENTS: Readonly<Record<string, readonly (readonly unknown[])[]>> = {

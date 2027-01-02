@@ -24,14 +24,15 @@ describe('言語を替える（UI-06）', () => {
     expect(localStorage).toHaveLength(1); // 残すのは、これだけ
   });
 
-  // 始まり（結末を伏せている）と、進めて結末を出した所（「伸びる会社」は不足して、足した所）で、値の欄の 4 つのタブと、2 つの図のすべての組を見る
+  // 始まり（結末を伏せている）と、進めて結末を出した所（早く不足する 2 つは、足した所）で、値の欄の 4 つのタブと、2 つの図のすべての組を見る
   it.each(EXPERIMENTS.flatMap(({ id }) => [false, true].map((isMoved) => ({ id, isMoved }))))('画面のすべての文が替わり、同じ数が出る: $id、進めた後 $isMoved', ({ id, isMoved }) => {
     show();
     reopenExperiment(id);
-    if (isMoved && id === 'growing-1') {
+    const short = { 'growing-1': '12', 'delay-first-1': '40' }[id as string];
+    if (isMoved && short !== undefined) {
       press('足りなくなる直前へ');
       press('Step ▶');
-      press('12 を元手に足して続ける');
+      press(`${short} を元手に足して続ける`);
     } else if (isMoved) {
       press('Step ▶', 14);
       press(ja.veil.reveal);
@@ -53,6 +54,19 @@ describe('言語を替える（UI-06）', () => {
         for (const each of shown.querySelectorAll('p')) expect(each.textContent).not.toMatch(/[a-z)”%]\.[A-Z“]|[.:]\d+ short|null|undefined/); // 文と文の間が空いている
         press('日本語');
       }
+  });
+
+  it('言語を替えると、「3 つの表」を作り直す。Safari と同じ WebKit では、字だけを替えると、列の幅が前の言語のまま残る（P71、設計書 8.8）。進めても、作り直さない', () => {
+    show();
+    const sheets = (): Element => document.querySelector('.sheets')!;
+    const first = sheets();
+    press('Step ▶', 3);
+    expect(sheets()).toBe(first);
+    press('English');
+    expect([first.isConnected, sheets().querySelectorAll('table').length]).toEqual([false, 3]);
+    const second = sheets();
+    press('日本語');
+    expect(second.isConnected).toBe(false);
   });
 
   it('違う条件が 2 つ以上でも、その言語の区切りで並べる', () => {

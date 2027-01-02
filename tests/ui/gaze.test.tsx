@@ -15,7 +15,7 @@ const isGone = (): boolean => screen.queryByRole('dialog') === null;
 const isFaded = (): boolean => back().classList.contains('opacity-0');
 const scene = (): readonly (string | null)[] => ['gaze-name', 'gaze-at', 'gaze-look'].map(part);
 /** 不足の所に書く字。要件 7.1 の表から直に書く */
-const SHORTS: Readonly<Record<string, string>> = { 'growing-1': '3 か月目の原価の支払いで 12 足りない', 'long-1': '5 か月目の原価の支払いで 80 足りない' };
+const SHORTS: Readonly<Record<string, string>> = { 'growing-1': '3 か月目の原価の支払いで 12 足りない', 'long-1': '5 か月目の原価の支払いで 80 足りない', 'delay-first-1': '3 か月目の原価の支払いで 40 足りない' };
 /** 図の読み上げの名前と、その回の計算が合うか */
 const isShowing = (count: number): boolean => {
   const { id, session } = gazeAt(count);
@@ -30,14 +30,14 @@ const turn = (visibility: DocumentVisibilityState): void => {
 };
 
 describe('眺める（UI-07・11）', () => {
-  it('窓いっぱいのダイアログで開き、実験の名前・月・見る所を書いて、1 か月ずつ進む。9 つの後は、初めに戻る（UI-17）', () => {
+  it('窓いっぱいのダイアログで開き、実験の名前・月・見る所を書いて、1 か月ずつ進む。11 の後は、初めに戻る（UI-17・28）', () => {
     show();
     expect(button(OPEN).getAttribute('aria-haspopup')).toBe('dialog');
     press(OPEN);
     expect([dialog().open, document.activeElement === dialog(), scene(), dialog().textContent.includes('12 か月目までの紹介')]).toEqual([true, true, ['横ばいの会社', '始まり', ja.gaze.looks['flat-1']], true]);
     const names: string[] = [];
     let count = 0;
-    for (; count < 130; count += 1) {
+    for (; count < 155; count += 1) {
       expect(isShowing(count), String(count)).toBe(true);
       if (names.at(-1) !== part('gaze-name')) names.push(part('gaze-name')!);
       pass(1000);

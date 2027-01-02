@@ -35,17 +35,20 @@ interface ButtonProps {
   readonly note?: string;
   /** 読み上げの名前。省くと、見えている字 */
   readonly name?: string | undefined;
+  /** 条件の欄で、同じ所のものを見分ける名前。作り直した後に、フォーカスを戻すのに使う（Slider.tsx と同じ） */
+  readonly knob?: string;
   readonly className?: string;
   readonly children: ReactNode;
 }
 
 /** 操作のボタン。形は、ほかの Lens にそろえる（UI-12） */
-export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, name, className = '', children }: ButtonProps) {
+export function Button({ ref, onClick, why, tone = 'usual', isOn, opens, note, name, knob, className = '', children }: ButtonProps) {
   const id = useId();
   return (
     <button
       ref={ref}
       type="button"
+      data-knob={knob}
       aria-label={name}
       onClick={why === undefined ? onClick : undefined}
       aria-pressed={isOn}

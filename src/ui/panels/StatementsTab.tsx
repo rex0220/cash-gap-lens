@@ -65,7 +65,8 @@ export function StatementsTab({ session: { run, position }, isWorkShown, text }:
     </thead>
   );
   return (
-    <div className="sheets">
+    // 言語が替わったら、作り直す。WebKit（Safari）では、文を書き換えただけだと、列の幅が前の言語のまま残り、英語の単位がはみ出す（設計書 8.8 の P71）
+    <div key={text.unit} className="sheets">
       <Sheet title={pl.title} about={pl.about}>
         {periods}
         <tbody>

@@ -108,7 +108,7 @@ describe('README に書いた数（HLP-04）', () => {
   };
   const NUMBER: Readonly<Record<Language, RegExp>> = {
     ja: /[0-9]|[一二三四五六七八九十半倍]/,
-    en: /[0-9]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|half|once|twice|both)\b/i,
+    en: /[0-9]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|first|second|third|half|once|twice|both)\b/i,
   };
   /** 数と関わらない言い回しと、題名。画面の名前は、上のテストで比べている */
   const USUAL: Readonly<Record<Language, RegExp>> = {
@@ -147,6 +147,13 @@ describe('README に書いた数（HLP-04）', () => {
     expect([1, 2, 3, 4].map((month) => cashIn(long, month) > cashIn(level, month))).toEqual([true, true, true, false]);
     const [ahead, share] = [lowestOf('long-advance-1').lowest, EXPERIMENTS.find(({ id }) => id === 'long-advance-1')!.conditions.advanceRate];
     expect(['growing-1', 'early-receipt-1', 'advance-1', 'late-payment-1', 'loan-1'].map((id) => EXPERIMENTS.find((each) => each.id === id)!.conditions.growth)).toEqual(Array.from({ length: 5 }, () => 30 * MAN));
+    // 代金が 1 件だけ遅れる会社。月末の現金が横ばいの会社と違うのは、予定の月だけ
+    const [first1, sixth1] = [runOf('delay-first-1'), runOf('delay-sixth-1')];
+    const halted = shortOf(first1);
+    const lateIn = ({ records }: Run): TransactionRecord => records.find(({ kind }) => kind === 'receive-late')!;
+    const [lateMonth, backMonth] = [lateIn(sixth1).month - 1, lateIn(sixth1).month];
+    expect([halted.month, lateIn(first1).month, endingOf(sixth1).kind, man(profitOf(halted))]).toEqual([3, 4, 'enough', man(profitOf(level.records.filter(({ month }) => month === 3).at(-1)!))]);
+    expect(Array.from({ length: 36 }, (_, i) => i + 1).filter((month) => cashIn(sixth1, month) !== cashIn(level, month))).toEqual([lateMonth]);
     // 写真 2: 「入金を早める」の 6 か月目の終わり
     const after = runOf('early-receipt-1').records.filter(({ month }) => month === 6).at(-1)!;
     const [early, deposit] = [lowestOf('early-receipt-1').lowest, lowestOf('advance-1').lowest];
@@ -170,7 +177,9 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.ja}る会社が、${borrowMonth} か月目に ${man(amount)} を借りて、${repayMonth} か月目に返す。返した後の現金は ${man(repaid.state.balances.cash)}。${sooner.month} か月目に返すと、${man(sooner.shortage!.short)} 足りない`],
         'long-1': [`注文は毎月 ${first} のままで、受けてから納品まで ${months} か月かかる。月末の現金は、3 か月目までは、横ばいの会社より多い。**${stopped.month} か月目に、${man(stopped.shortage!.due)} の支払いに ${man(stopped.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(stopped))} で、作りかけの注文にかけた原価が ${man(stopped.state.balances.workInProgress)} ある`],
         'long-advance-1': [`同じ ${months} か月の開発でも、注文のときに代金の ${share}% を受け取れば足りる。月末の現金は、いちばん少ないときで ${ahead} |`],
-        rest: [TESTED.ja, `${EXPERIMENTS.length} つの実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+        'delay-first-1': [`| ${TEXTS.ja.experiments['delay-first-1']} |`, `売上は毎月 ${first} で、${first1.conditions.delay!.deal} か月目の代金だけが、1 か月遅れて入る。**${halted.month} か月目に、${man(halted.shortage!.due)} の支払いに ${man(halted.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(halted))} で、横ばいの会社と同じ。遅れた ${man(lateIn(first1).amount)} は、${lateIn(first1).month} か月目に全部入る |`],
+        'delay-sixth-1': [`| ${TEXTS.ja.experiments['delay-sixth-1']} |`, `${sixth1.conditions.delay!.deal} か月目の代金だけが、1 か月遅れて入る。${lateMonth} か月目の月末の現金は、横ばいの会社の ${man(cashIn(level, lateMonth))} に対して ${man(cashIn(sixth1, lateMonth))} まで減るが、足りる。${backMonth} か月目には、どちらも ${man(cashIn(sixth1, backMonth))} になる`],
+        rest: [TESTED.ja, `${EXPERIMENTS.length} の実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
       },
       en: {
         short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
@@ -185,10 +194,12 @@ describe('README に書いた数（HLP-04）', () => {
         'loan-1': [`${GROWS.en}. The company borrows ${man(amount)} in month ${borrowMonth} and repays it in month ${repayMonth}, which leaves ${man(repaid.state.balances.cash)} of cash. If it repays in month ${sooner.month}, it is ${man(sooner.shortage!.short)} short`],
         'long-1': [`Orders stay at ${first} a month, and each takes ${months} months from the order to the delivery. Month-end cash is higher than with flat sales up to month 3. **In month ${stopped.month}, the company is ${man(stopped.shortage!.short)} short for a payment of ${man(stopped.shortage!.due)}.** Its total profit is ${man(profitOf(stopped))} at that point, and ${man(stopped.state.balances.workInProgress)} of its costs belong to orders that are still in progress`],
         'long-advance-1': [`Each order takes the same ${months} months, but there is enough cash when customers pay ${share}% with the order. The lowest month-end cash is ${ahead} |`],
-        rest: [TESTED.en, 'the nine experiments', 'the end of the 36 months', 'Only one company runs', 'Nine experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+        'delay-first-1': [`| ${TEXTS.en.experiments['delay-first-1']} |`, `Sales stay at ${first} a month, and only the money for month ${first1.conditions.delay!.deal} comes in a month late. **In month ${halted.month}, the company is ${man(halted.shortage!.short)} short for a payment of ${man(halted.shortage!.due)}.** Its total profit is ${man(profitOf(halted))} at that point, the same as with flat sales. All of the late ${man(lateIn(first1).amount)} comes in, in month ${lateIn(first1).month} |`],
+        'delay-sixth-1': [`| ${TEXTS.en.experiments['delay-sixth-1']} |`, `Only the money for month ${sixth1.conditions.delay!.deal} comes in a month late. Cash at the end of month ${lateMonth} falls to ${man(cashIn(sixth1, lateMonth))}, against ${man(cashIn(level, lateMonth))} with flat sales, but there is enough. At the end of month ${backMonth}, both have ${man(cashIn(sixth1, backMonth))}`],
+        rest: [TESTED.en, 'the eleven experiments', 'the end of the 36 months', 'Only one company runs', 'Eleven experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
       },
     };
-    expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length]).toEqual([1, 80, 'repay', 9]);
+    expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length, first1.conditions.delay!.months, sixth1.conditions.delay!.months]).toEqual([1, 80, 'repay', 11, 1, 1]);
     const conditionsOf = (id: ExperimentId): Conditions => EXPERIMENTS.find((each) => each.id === id)!.conditions;
     expect([conditionsOf('early-receipt-1').receiptLag, conditionsOf('late-payment-1').paymentLag, endingOf(runOf('late-payment-1')).kind]).toEqual([1, 1, 'enough']);
 

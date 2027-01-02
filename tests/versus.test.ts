@@ -367,9 +367,9 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
   const TURN = Array.from({ length: 200 }, (_, count) => gazeAt(count));
   const total = TURN.findIndex(({ id }, count) => count > 0 && id === 'flat-1' && TURN[count - 1]!.id !== 'flat-1');
 
-  it('9 つの実験が、選ぶ欄と同じ順に進み、初めに戻る。同じ回数なら、いつも同じ場面', () => {
+  it('11 の実験が、選ぶ欄と同じ順に進み、初めに戻る。同じ回数なら、いつも同じ場面', () => {
     const round = TURN.slice(0, total);
-    expect(new Set(round.map(({ id }) => id)).size).toBe(9); // UI-17
+    expect(new Set(round.map(({ id }) => id)).size).toBe(11); // UI-17・28
     expect(round.map(({ id }) => id).filter((id, index, all) => id !== all[index - 1])).toEqual(EXPERIMENTS.map(({ id }) => id));
     for (let count = 0; count < total; count += 1) expect(gazeAt(count + total)).toBe(gazeAt(count));
   });
@@ -391,7 +391,7 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
 
   it('1 行の文に書いたことが、計算の結果と合う', () => {
     const { looks } = TEXT.gaze;
-    expect(TEXT.gaze.note).toContain(`${EXPERIMENTS.length} つの実験`);
+    expect(TEXT.gaze.note).toContain(`${EXPERIMENTS.length} の実験`);
     expect(TEXTS.en.gaze.note).toContain(`the ${EXPERIMENTS.length} experiments`);
     const ends = (id: ExperimentId) => {
       const { records } = createRun(conditionsOf(id));
@@ -423,6 +423,12 @@ describe('眺めるの順と回数（UI-07・11、設計書 5.11）', () => {
     expect(looks['long-1']).toContain('代金が入る前に足りなくなる');
     expect(records.findIndex(({ kind }) => kind === 'receive')).toBeGreaterThan(firstShortage!);
     expect(looks['long-advance-1']).toContain(`同じ ${ahead.developmentMonths} か月の開発で、注文のときに代金の ${ahead.advanceRate}% を受け取る。まだ納品していない相手から、先に受け取ったお金`);
+    // 代金が 1 件だけ遅れる 2 つ（EXP-07、UI-28）。売上は毎月同じで、遅れは 1 か月
+    for (const id of ['delay-first-1', 'delay-sixth-1'] as const) {
+      const { growth, delay } = conditionsOf(id);
+      expect([growth, delay!.months]).toEqual([0, 1]);
+      expect([looks[id], TEXTS.en.gaze.looks[id]]).toEqual([`売上は毎月同じ。${delay!.deal} か月目の代金だけが、1 か月遅れて入る。`, `The same sales every month. Only the money for month ${delay!.deal} comes a month late.`]);
+    }
     expect(Object.values(looks).some((look) => /倒産|おすすめ|べき/.test(look))).toBe(false); // BIZ-07、GEN-04
     // 英語の文も、同じことを書く（UI-06）
     const english = TEXTS.en.gaze.looks;

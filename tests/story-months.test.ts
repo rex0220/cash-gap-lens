@@ -66,7 +66,7 @@ const PLACES: Readonly<Record<Language, Readonly<Record<string, RegExp>>>> = {
     納品に書く予定の月: new RegExp(` is due at the end of ${EN}, but`),
     納品に書く遅れ: /, but it comes (\d+) months? late, /,
     納品に書く入る月: /late, at the end of (month \d+)\. Until then, it is accounts receivable/,
-    代金の入らない注文: new RegExp(`: The (?:rest of the )?money for (?:the )?${EN}(?: order)? did not come in\\.`),
+    代金の入らない注文: new RegExp(`: (?:The rest|Payment) for (?:the )?${EN}(?: order)? is overdue\\.`),
     遅れて入る月: / comes in late, at the end of (month \d+)\./,
     入らない代金を納品した月: new RegExp(`^It was due at the end of this month\\. Sales and profit stay as they were counted at the delivery (?:in )?${EN}\\.`, 'm'),
     入金に書く予定の月: /^It was due in (month \d+), and came/m,

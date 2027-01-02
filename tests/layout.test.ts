@@ -34,8 +34,9 @@ describe('並びの切り替えの境', () => {
     expect(conditions.length).toBeGreaterThan(10);
     expect(conditions.flatMap(termsOf).filter((term) => !SIZE.test(term) && !OTHERS.includes(term))).toEqual([]);
     expect(conditions.filter((each) => each.replace(/\([^()]*\)/g, '').replace(/and|,|\s/g, '') !== '')).toEqual([]); // かっこの外は、`and` と `,` だけ
-    expect(boundsIn('<')).toEqual(new Set(['48', '75', '64', '30']));
-    expect([...boundsIn('<')].filter((size) => !boundsIn('>=').has(size))).toEqual([]);
+    expect(boundsIn('<')).toEqual(new Set(['48', '75', '64', '30', '52', '50']));
+    // 52 と 50 は、48 以上の並びに、狭い側だけで足す直し（設計書 8.8・8.9）。広い側は、元の並びのままなので、対が要らない
+    expect([...boundsIn('<')].filter((size) => !boundsIn('>=').has(size)).sort()).toEqual(['50', '52']);
   });
 
   it('狭い窓の並びと、広い窓の並びの、ちょうど片方が、どの幅でも効く。境は 48rem', () => {

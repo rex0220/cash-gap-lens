@@ -1,14 +1,15 @@
-import { cleanup, within } from '@testing-library/react';
+import { cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { type Conditions, createRun, type Kind } from '../../src/engine';
-import { type Language, TEXTS } from '../../src/text';
+import { EXPERIMENTS } from '../../src/samples';
+import { type Language, LANGUAGES, TEXTS } from '../../src/text';
 import { company, MAN } from '../helpers';
 import { LATE_FIRST, LATE_SIXTH, positionOf } from '../stories';
-import { equation, part, press, region, table } from './page';
+import { button, choiceIn, equation, experiment, focus, isOff, openExperiment, part, pick, picked, picker, pickerOrNull, press, region, reopenExperiment, show, slide, table, where, whyOf } from './page';
 import { showAt } from './panels';
 
-// 代金が 1 件だけ遅れて入る会社の、取引の流れ・解説・値の欄・「比べる」（UI-24〜27、CMP-06、設計書 8.8・8.9）。
-// 画面ではまだ選べないので、状態を直に渡す。文の中身は story-late.test.ts、図の形は flow-late.test.ts
+// 代金が 1 件だけ遅れて入る会社の、条件の欄・取引の流れ・解説・値の欄・「比べる」（UI-23〜28、CMP-06、STP-05、設計書 8.8・8.9）。
+// 図と解説は、状態を直に渡す。文の中身は story-late.test.ts、図の形は flow-late.test.ts
 
 const FLAT = company();
 const FLOW: Readonly<Record<Language, string>> = { ja: '取引の流れ', en: 'Flow of deals' };
@@ -20,6 +21,107 @@ const story = (language: Language = 'ja'): HTMLElement => region(STORY[language]
 const title = (): string => within(story()).getByRole('heading', { level: 3 }).textContent;
 /** 条件の会社の、ある月の、ある取引の所を描く。図は、取引の流れを大きく見る */
 const showOn = (conditions: Conditions, month: number, kind: Kind, scene: Parameters<typeof showAt>[2] = {}): void => showAt(conditions, positionOf(createRun(conditions), month, kind), { figure: 'flow', ...scene });
+
+describe('条件の欄（UI-23、STP-05、設計書 8.8）', () => {
+  const [DEAL, MONTHS] = ['遅れる代金', '遅れの月数'];
+  const choices = (name: string): readonly string[] => [...picker(name).options].map(({ textContent }) => textContent);
+
+  it('2 つの選ぶ欄を、名前で選べる。「入金」のすぐ次にあり、遅れる代金は 1〜12 か月目、月数は 1〜3 か月', () => {
+    show();
+    expect([choices(DEAL), picked(DEAL)]).toEqual([['無し', ...Array.from({ length: 12 }, (_, i) => `${i + 1} か月目`)], '無し']);
+    pick(DEAL, '1 か月目');
+    expect([choices(MONTHS), picked(MONTHS)]).toEqual([['1 か月', '2 か月', '3 か月'], '1 か月']);
+    const groups = [...document.querySelectorAll('.conditions [role="group"], .conditions select')].map((each) => each.getAttribute('aria-label'));
+    expect(groups).toEqual(['入金', DEAL, MONTHS, '支払い', '借入']);
+    press('English');
+    expect(['Late receipt', 'Months late'].map(picked)).toEqual(['Month 1', '1 mo.']);
+  });
+
+  it('遅れる代金が「無し」の間は、月数を選べず、わけが出る。キーボードの位置は置ける', () => {
+    show();
+    expect([pickerOrNull(MONTHS), button(MONTHS).firstChild!.textContent, isOff(MONTHS), whyOf(MONTHS)]).toEqual([null, '—', true, '遅れる代金を選ぶと、決められる。']);
+    focus(button(MONTHS));
+    expect(document.activeElement).toBe(button(MONTHS));
+    fireEvent.click(button(MONTHS));
+    expect([experiment(), picked(DEAL)]).toEqual(['伸びる会社', '無し']);
+    press('English');
+    expect(whyOf('Months late')).toBe('Choose a late receipt first.');
+  });
+
+  it('代金と月数を選ぶと、始まりから動かし直す。違う条件は 1 つ。同じ値の実験があれば、その名前になる', () => {
+    show();
+    openExperiment('delay-first-1');
+    press('Step ▶', 3);
+    pick(DEAL, '6 か月目');
+    expect([where(), experiment(), part('differences')]).toEqual(['始まり', '6 か月目の代金の遅れ', '点線は「前」。「前」と違う条件は、遅れる代金 無し → 6 か月目（1 か月遅れ）。']);
+    pick(MONTHS, '3 か月');
+    expect([experiment(), part('differences')]).toEqual(['自分で決めた条件', '点線は「前」。「前」と違う条件は、遅れる代金 無し → 6 か月目（3 か月遅れ）。']);
+  });
+
+  it('続けて変えて元の値に戻すと、元の所に戻る。「無し」から選び直すと、消す前の月数に戻る。ほかの条件をはさむと、区切れる', () => {
+    show();
+    openExperiment('delay-sixth-1');
+    press('Step ▶', 3);
+    const before = where();
+    pick(MONTHS, '2 か月');
+    pick(DEAL, '無し');
+    pick(DEAL, '3 か月目');
+    expect([where(), picked(MONTHS)]).toEqual(['始まり', '2 か月']);
+    pick(DEAL, '6 か月目');
+    pick(MONTHS, '1 か月');
+    expect([where(), experiment()]).toEqual([before, '6 か月目の代金の遅れ']);
+    pick(MONTHS, '2 か月');
+    slide('前金', 10);
+    slide('前金', 0);
+    pick(MONTHS, '1 か月');
+    expect(where()).toBe('始まり');
+  });
+
+  it('実験を選び直すと、欄もその実験の値になる', () => {
+    show();
+    for (const { id, conditions: { delay } } of EXPERIMENTS) {
+      reopenExperiment(id);
+      expect([id, picked(DEAL), pickerOrNull(MONTHS) && picked(MONTHS)]).toEqual([id, delay === null ? '無し' : `${delay.deal} か月目`, delay && `${delay.months} か月`]);
+    }
+  });
+});
+
+describe('遅れの無い会社の画面（UI-28）', () => {
+  it.each(['ja', 'en'] as const)('%s: 遅れの言葉は、条件の欄と、実験の選び方のほかに出ない', (language) => {
+    const t = TEXTS[language];
+    const WORD = { ja: /遅れ/, en: /\blate\b|\boverdue\b|later than planned/i }[language];
+    const said = (): readonly string[] => {
+      const page = document.body.cloneNode(true) as HTMLElement;
+      for (const each of page.querySelectorAll('.conditions, header select')) each.remove();
+      return page.innerHTML.split(/[<>]/).filter((each) => WORD.test(each));
+    };
+    show();
+    press(LANGUAGES[language]);
+    // 役割から探すのは重いので、一度だけ探す。描き直しても、同じ要素のまま
+    const figures = [t.flow.title, t.gap.title].map((name) => choiceIn(t.chooseFigure, name));
+    const tabs = Object.values(t.values.tabs).map((name) => choiceIn(t.values.title, name));
+    const step = button(t.controls.step);
+    let count = 0;
+    for (const { id, conditions } of EXPERIMENTS) {
+      if (conditions.delay !== null) continue;
+      reopenExperiment(id);
+      for (let at = 0; at < 9; at += 1) {
+        for (const figure of at % 4 === 0 ? figures : []) for (const tab of tabs) {
+          fireEvent.click(figure);
+          fireEvent.click(tab);
+          expect([figure.isConnected, tab.getAttribute('aria-pressed'), said()], `${id} ${at} ${figure.textContent} ${tab.textContent}`).toEqual([true, 'true', []]);
+          count += 1;
+        }
+        fireEvent.click(step);
+      }
+    }
+    expect(count).toBe(9 * 3 * 8);
+    // 遅れのある会社では、見つかる
+    openExperiment('delay-first-1');
+    press(t.controls.step, 9);
+    expect(said().length).toBeGreaterThan(0);
+  }, 30_000);
+});
 
 describe('取引の流れ（UI-25、P57・P66、設計書 8.8）', () => {
   it('予定の線は、遅れる代金の行に 1 本だけ。棒と丸の後に描くので、隠れない。地の色の縁取りの上に、白い線を引く', () => {

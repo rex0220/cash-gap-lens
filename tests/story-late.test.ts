@@ -33,7 +33,7 @@ describe('入金の遅れと、その前後（UI-24、BIZ-14・16、EXP-08、設
         '代金は、後で必ず全部入る（仮の決まり）。実際の会計では、入らないおそれのある分を、見積もって費用にすることもある。',
       ],
       [
-        'Month 3: The money for month 1 did not come in. Profit and cash did not move',
+        'Month 3: Payment for month 1 is overdue. Profit and cash did not move',
         'The 100 comes in late, at the end of month 4.',
         'It was due at the end of this month. Sales and profit stay as they were counted at the delivery in month 1. Until the money comes in, it stays in accounts receivable (sales not yet paid for).',
         'The money always comes in later, in full (an assumption). In real accounting, part of it may be counted as an expense if it might never be paid.',
@@ -43,8 +43,8 @@ describe('入金の遅れと、その前後（UI-24、BIZ-14・16、EXP-08、設
 
   it('入金の遅れの題。前金があれば「代金の残り」、開発が長ければ「注文の」、納品した月が予定の月なら「この月」', () => {
     const titles = (conditions: Conditions, month: number): readonly string[] => both(at(conditions, month, 'late')).map(([title]) => title!);
-    expect(titles(late(2, 1, { developmentMonths: 3, advanceRate: 20 }), 6)).toEqual(['6 か月目・2 か月目の注文の代金の残りが入らない。利益も現金も動かない', 'Month 6: The rest of the money for the month 2 order did not come in. Profit and cash did not move']);
-    expect(titles(late(2, 1, { receiptLag: 0 }), 2)).toEqual(['2 か月目・この月の代金が入らない。利益も現金も動かない', 'Month 2: The money for this month did not come in. Profit and cash did not move']);
+    expect(titles(late(2, 1, { developmentMonths: 3, advanceRate: 20 }), 6)).toEqual(['6 か月目・2 か月目の注文の代金の残りが入らない。利益も現金も動かない', 'Month 6: The rest for the month 2 order is overdue. Profit and cash did not move']);
+    expect(titles(late(2, 1, { receiptLag: 0 }), 2)).toEqual(['2 か月目・この月の代金が入らない。利益も現金も動かない', 'Month 2: Payment for this month is overdue. Profit and cash did not move']);
     const same = both(at(late(2, 1, { receiptLag: 0 }), 2, 'late')).map((lines) => lines[2]);
     expect(same).toEqual([expect.stringContaining('この月に納品したときに'), expect.stringContaining('at the delivery this month.')]);
   });

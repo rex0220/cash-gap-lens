@@ -16,7 +16,7 @@ const shortageOf = (conditions: Conditions): unknown[] | null => {
   return [record.month, record.shortage.payment, ...[record.shortage.due, record.shortage.short, profitOf(balances), balances.receivable].map((yen) => yen / MAN)];
 };
 
-describe('実験の条件（要件 7.1、設計書 3.8・6.3）', () => {
+describe('実験の条件（要件 7.1、設計書 3.8・6.3・8.3）', () => {
   const growth = 30 * MAN;
   // 標準と違う値だけを書く。ここが落ちるのは、公開した後の実験の中身を変えたとき（SHR-01）
   const EXPECTED: [ExperimentId, before: ExperimentId | null, changes: Partial<Conditions>][] = [
@@ -29,6 +29,8 @@ describe('実験の条件（要件 7.1、設計書 3.8・6.3）', () => {
     ['loan-1', 'growing-1', { growth, loan: { amount: 100 * MAN, borrowMonth: 3, repayMonth: 12 } }],
     ['long-1', 'flat-1', { developmentMonths: 4 }],
     ['long-advance-1', 'long-1', { developmentMonths: 4, advanceRate: 30 }],
+    ['delay-first-1', 'flat-1', { delay: { deal: 1, months: 1 } }],
+    ['delay-sixth-1', 'flat-1', { delay: { deal: 6, months: 1 } }],
   ];
 
   it('中身・並び・「前」が、表のとおり（EXP-02・03）', () => {
@@ -38,9 +40,9 @@ describe('実験の条件（要件 7.1、設計書 3.8・6.3）', () => {
     expect(JSON.stringify(EXPERIMENTS)).toBe(JSON.stringify(expected));
   });
 
-  it('並びから借入の中まで凍結してあり、書き換えて次の結果を変えられない（ENG-03）', () => {
-    expect(EXPERIMENTS.some(({ conditions }) => conditions.loan !== null)).toBe(true);
-    const values = [EXPERIMENTS, ...EXPERIMENTS.flatMap((experiment) => [experiment, experiment.conditions, experiment.conditions.loan])];
+  it('並びから、遅れと借入の中まで凍結してあり、書き換えて次の結果を変えられない（ENG-03）', () => {
+    expect((['loan', 'delay'] as const).map((key) => EXPERIMENTS.some(({ conditions }) => conditions[key] !== null))).toEqual([true, true]);
+    const values = [EXPERIMENTS, ...EXPERIMENTS.flatMap((experiment) => [experiment, experiment.conditions, experiment.conditions.delay, experiment.conditions.loan])];
     expect(values.filter((value) => !Object.isFrozen(value))).toEqual([]); // null は、凍結済みとみなされる
   });
 
@@ -59,6 +61,7 @@ describe('実験の結末（要件 7.1 の数値、TST-02）', () => {
     ['late-payment-1', 116, [3], 142],
     ['loan-1', 6, [12], 145],
     ['long-advance-1', 70, [5], 209],
+    ['delay-sixth-1', 40, [2], 144],
   ])('%s は不足しない。最少の現金は %d 万円（%j か月目）', (id, lowest, months, records) => {
     const run = createRun(conditionsOf(id));
     expect(outcomeOf(run)).toEqual({ shortage: null, lowestCash: { amount: lowest * MAN, months } });
@@ -96,6 +99,20 @@ describe('実験の結末（要件 7.1 の数値、TST-02）', () => {
     expect(shortageOf(conditionsOf('long-1'))).toEqual([5, 'pay-cost', 80, 80, 40, 200]);
     expect([run.records.length, run.records[run.firstShortage!]!.state.balances.workInProgress / MAN]).toEqual([175, 120]);
     expect(monthEndsOf(run).slice(0, 4).map((end) => end.cash / MAN)).toEqual([180, 140, 80, 0]);
+  });
+
+  it('delay-first-1（1 か月目の代金の遅れ）は、3 か月目の原価 80 の支払いで 40 不足。利益の累計 60、売掛金 300。月末の現金は 120、40', () => {
+    const run = createRun(conditionsOf('delay-first-1'));
+    expect(shortageOf(conditionsOf('delay-first-1'))).toEqual([3, 'pay-cost', 80, 40, 60, 300]);
+    expect(run.records).toHaveLength(146);
+    expect(monthEndsOf(run).slice(0, 2).map((end) => end.cash / MAN)).toEqual([120, 40]);
+  });
+
+  it('delay-sixth-1（6 か月目の代金の遅れ）の月末の現金は、8 か月目だけ、横ばいの会社より 100 少ない 60。伸びの上限は 4', () => {
+    const [flat, late] = (['flat-1', 'delay-sixth-1'] as const).map((id) => monthEndsOf(createRun(conditionsOf(id))).map((end) => end.cash / MAN)) as [number[], number[]];
+    expect([flat[7], late[7], late[8]]).toEqual([160, 60, 180]);
+    expect(late.map((cash, index) => cash - flat[index]!)).toEqual(Array.from({ length: 36 }, (_, index) => (index === 7 ? -100 : 0)));
+    expect(growthLimit(conditionsOf('delay-sixth-1'))).toMatchObject({ kind: 'limit', growth: 4 * MAN });
   });
 
   it('long-1 は、初めの元手が 280 なら足りる。long-advance-1 の伸びの上限は 30', () => {

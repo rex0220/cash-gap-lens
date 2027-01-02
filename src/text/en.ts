@@ -57,6 +57,8 @@ export const en: Text = {
     'loan-1': 'Borrowing',
     'long-1': 'Long projects',
     'long-advance-1': 'Long, with a deposit',
+    'delay-first-1': 'Month 1 paid late',
+    'delay-sixth-1': 'Month 6 paid late',
   },
   custom: 'Your own conditions',
   unit: '¥10,000',
@@ -122,6 +124,9 @@ export const en: Text = {
     paymentLag: 'Pay costs in',
     developmentMonths: 'Project',
     delay: 'Late receipt',
+    delayShort: 'Late',
+    delayMonths: 'Months late',
+    noDelay: 'Choose a late receipt first.',
     loan: 'Loan',
     amount: 'Loan amount',
     borrowMonth: 'Borrow in',
@@ -177,6 +182,8 @@ export const en: Text = {
       'loan-1': (f) => `${shortBefore(f)} Is there enough cash with a loan of ${man(f.loan!.amount)} in month ${f.loan!.borrowMonth}? See what is left after repaying it in month ${f.loan!.repayMonth}.`,
       'long-1': (f) => `Each order takes ${f.developmentMonths} months. At first, month-end cash is above the dashed “before” line. See how long that lasts and how much work in progress builds up.`,
       'long-advance-1': (f) => `${shortBefore(f)} Is there enough cash if ${f.advanceRate}% is paid early, before anything is delivered?`,
+      'delay-first-1': ({ late }) => `Same sales as “before”, but the ${man(late!.amount)} due in month ${late!.due} comes in month ${late!.receipt}. Compare the month ${late!.due} payment and the total profit with “before”.`,
+      'delay-sixth-1': ({ late }) => `The ${man(late!.amount)} due in month ${late!.due} comes in month ${late!.receipt}. Compare the month ${late!.due} payment, and the cash at the end of months ${late!.due} and ${late!.receipt}, with “before”.`,
     },
   },
   veil: {
@@ -184,6 +191,7 @@ export const en: Text = {
     reveal: 'Show the outcome',
     cell: 'hidden',
     tab: 'The outcome and the limit are still hidden.',
+    noSplit: { profit: 'Profit is the same for both.', cash: 'Cash is the same for both.' },
   },
 
   chooseFigure: 'Large figure',
@@ -280,7 +288,7 @@ export const en: Text = {
   gaze: {
     title: 'Watch',
     open: '⛶ Watch',
-    note: 'The gap fills the whole page, and the 9 experiments play in turn.',
+    note: 'The gap fills the whole page, and the 11 experiments play in turn.',
     back: 'Back (Esc)',
     within: 'A short tour, up to month 12',
     end: (month) => (month === 0 ? kinds.start : `End of month ${month}`),
@@ -295,6 +303,8 @@ export const en: Text = {
       'loan-1': 'The same growth, with a loan from month 3 to month 12. It fills the gap only while it is borrowed.',
       'long-1': 'Each order takes 4 months. Cash is higher than “before” at first, then costs pile up, and it runs short before customers pay.',
       'long-advance-1': 'The same 4 months, but 30% is paid with the order: money received early, before the delivery.',
+      'delay-first-1': 'The same sales every month. Only the money for month 1 comes a month late.',
+      'delay-sixth-1': 'The same sales every month. Only the money for month 6 comes a month late.',
     },
   },
 

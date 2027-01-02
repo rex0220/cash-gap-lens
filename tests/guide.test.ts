@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type Conditions, createRun, gapOf, type Run, type TransactionRecord } from '../src/engine';
+import { guideFactsOf } from '../src/explain';
 import { type ExperimentId, EXPERIMENTS } from '../src/samples';
 import { LANGUAGES, type Language, man, TEXTS } from '../src/text';
 import { guideOf } from '../src/ui/model/guide';
-import { change, compare, createPlayer, keepBefore, open, openShared, type Player, putLoan, recordOf, reset, setUnit, START, step, stepBack } from '../src/ui/model/player';
+import { change, compare, createPlayer, keepBefore, open, openShared, type Player, putDelay, putLoan, recordOf, reset, setUnit, START, step, stepBack } from '../src/ui/model/player';
 import { versusAt } from '../src/ui/model/versus';
 import { company, MAN, profitOf } from './helpers';
 import { naive } from './naive';
@@ -95,8 +96,22 @@ describe('要件 7.2 の「進めると分かること」が、計算と合う�
     expect([firstShort(conditionsOf('long-advance-1')), lowestOf(runOf('long-advance-1'))]).toEqual([null, ['70', [5]]]);
   });
 
+  it('1 か月目の代金の遅れ: 3 か月目に、80 の支払いに 40 足りない。利益の累計は、「前」と同じ 60。遅れた 100 は、4 か月目に全部入る', () => {
+    const [run, before] = [runOf('delay-first-1'), runOf('flat-1')];
+    expect([cashIn(run, [1, 2]), cashIn(before, [1, 2, 3]), firstShort(run.conditions)]).toEqual([['120', '40'], ['120', '40', '60'], [3, '40']]);
+    const short = run.records[run.firstShortage!]!;
+    expect([man(short.shortage!.due), man(profitOf(short.state.balances)), profitIn(before, [3])]).toEqual(['80', '60', ['60']]);
+    expect(run.records.filter(({ kind }) => kind === 'receive-late').map(({ month, amount }) => [month, man(amount)])).toEqual([[4, '100']]);
+  });
+
+  it('6 か月目の代金の遅れ: 8 か月目の月末は 60（「前」は 160）で、支払える。9 か月目の月末は、どちらも 180', () => {
+    const [run, before] = [runOf('delay-sixth-1'), runOf('flat-1')];
+    expect([cashIn(run, [7, 8, 9]), cashIn(before, [7, 8, 9]), firstShort(run.conditions), lowestOf(run)]).toEqual([['140', '60', '180'], ['140', '160', '180'], null, ['40', [2]]]);
+    expect(run.records.filter(({ month, kind }) => month === 8 && kind === 'pay-cost').map(({ amount }) => man(amount))).toEqual(['80']);
+  });
+
   it('「月末」を問うものは、1 件ずつでも 1 か月ずつでも、同じ額に着く（P49）', () => {
-    for (const id of ['flat-1', 'limit-1', 'long-1'] as const) {
+    for (const id of ['flat-1', 'limit-1', 'long-1', 'delay-sixth-1'] as const) {
       const walked = (player: Player): ReadonlyMap<number, number> => {
         const ends = new Map<number, number>();
         for (let now = player; ; now = step(now)) {
@@ -120,10 +135,15 @@ describe('見どころの文（UI-18）', () => {
   };
   /** 文に出る数を、出る順に。条件と、別に書いた計算（naive）から求める */
   const numbersOf = (id: ExperimentId, language: Language): readonly string[] => {
-    const { growth, advanceRate, developmentMonths, loan, receiptLag, paymentLag } = conditionsOf(id);
+    const { growth, advanceRate, developmentMonths, firstSales, delay, loan, receiptLag, paymentLag } = conditionsOf(id);
     if (id === 'flat-1' || id === 'growing-1') return [];
     if (id === 'limit-1') return [man(growth), man(growth + MAN)];
     if (id === 'long-1') return [String(developmentMonths)];
+    if (delay !== null) {
+      const due = String(delay.deal + developmentMonths - 1 + receiptLag), receipt = String(Number(due) + delay.months);
+      const money = [...(language === 'ja' ? [String(delay.deal)] : []), man(firstSales), due, receipt, due];
+      return id === 'delay-first-1' ? money : [...money, due, receipt];
+    }
     const [month, short] = shortIn(id);
     const first = language === 'ja' ? [month, short] : [short, month];
     const other = conditionsOf(beforeOf(id)!);
@@ -134,15 +154,21 @@ describe('見どころの文（UI-18）', () => {
     return [...first, String(advanceRate)];
   };
 
-  it('数は、どれも、条件か、「前」の会社の初めの不足（3 か月目の 12、5 か月目の 80）', () => {
+  it('遅れる代金の額は、前金を除いた残り。月は、納品してから数える。11 の実験には無い組で、次に足す実験のために見ておく', () => {
+    const conditions = { ...conditionsOf('delay-first-1'), advanceRate: 30, developmentMonths: 3, delay: { deal: 2, months: 3 } };
+    expect(guideFactsOf(createRun(conditions), null).late).toEqual({ deal: 2, amount: 70 * MAN, due: 6, receipt: 9 });
+    expect(guideFactsOf(createRun(conditionsOf('flat-1')), null).late).toBeNull();
+  });
+
+  it('数は、どれも、条件か、条件から決まる月か、「前」の会社の初めの不足（3 か月目の 12、5 か月目の 80）', () => {
     for (const language of BOTH) for (const id of IDS) expect([id, textOf(chosen(id), language).match(/\d[\d,.]*\d|\d/g) ?? []]).toEqual([id, numbersOf(id, language)]);
     expect([shortIn('early-receipt-1'), shortIn('long-advance-1')]).toEqual([['3', '12'], ['5', '80']]);
     expect([conditionsOf('growing-1').receiptLag - conditionsOf('early-receipt-1').receiptLag, conditionsOf('late-payment-1').paymentLag - conditionsOf('growing-1').paymentLag]).toEqual([1, 1]); // 英語の one month
   });
 
   it('数は、渡した値から作る。直には書いていない', () => {
-    const facts = { growth: 41 * MAN, advanceRate: 42, developmentMonths: 43, loan: { amount: 44 * MAN, borrowMonth: 45, repayMonth: 46 }, before: { month: 47, short: 48 * MAN } };
-    for (const language of BOTH) for (const id of IDS) for (const number of TEXTS[language].guide.looks[id](facts).match(/\d+/g) ?? []) expect([id, number === '1' ? 41 : Number(number)]).toEqual([id, expect.toSatisfy((each: number) => each >= 41 && each <= 48)]);
+    const facts = { growth: 41 * MAN, advanceRate: 42, developmentMonths: 43, loan: { amount: 44 * MAN, borrowMonth: 45, repayMonth: 46 }, before: { month: 47, short: 48 * MAN }, late: { deal: 49, amount: 50 * MAN, due: 51, receipt: 52 } };
+    for (const language of BOTH) for (const id of IDS) for (const number of TEXTS[language].guide.looks[id](facts).match(/\d+/g) ?? []) expect([id, number === '1' ? 41 : Number(number)]).toEqual([id, expect.toSatisfy((each: number) => each >= 41 && each <= 52)]);
   });
 
   it('その実験の結末を書かない。足りるかは、問うだけにする', () => {
@@ -175,7 +201,7 @@ describe('見どころを出す間（UI-18、AD-29）', () => {
     }
   });
 
-  it('8 つの条件のどれか 1 つ、「前」、「比べる」の入り切りが違えば出ない。元に戻すと、また出る', () => {
+  it('9 つの条件のどれか 1 つ、「前」、「比べる」の入り切りが違えば出ない。元に戻すと、また出る', () => {
     for (const id of IDS) {
       const first = chosen(id);
       const now = conditionsOf(id);
@@ -184,9 +210,11 @@ describe('見どころを出す間（UI-18、AD-29）', () => {
           const other = { capital: 201 * MAN, growth: 33 * MAN, costRate: 79, receiptLag: 0, paymentLag: 1 - now.paymentLag, advanceRate: 10, developmentMonths: 5 }[key];
           return [(player: Player) => change(player, key, other), (player: Player) => change(player, key, now[key])] as const;
         }),
+        // 5 か月目の代金が遅れる実験は無い
+        [(player) => putDelay(player, now.delay === null ? 5 : null), (player) => putDelay(player, now.delay?.deal ?? null)],
         [(player) => putLoan(player, now.loan === null), (player) => putLoan(player, now.loan !== null)],
       ];
-      expect(edits).toHaveLength(8);
+      expect(edits).toHaveLength(9);
       for (const [index, [away, back]] of edits.entries()) {
         const changed = away(first);
         // 比べていない実験では、変えると「前」が入る。続けて元の値に戻せば、無くなる。「支払い」を変えると、ほかの実験と同じ条件になることがあるが、「前」が違う

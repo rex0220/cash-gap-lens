@@ -2,6 +2,7 @@
 // どの操作も、いまの状態を受け取り、新しい状態を返す。何も変わらなければ、渡されたものをそのまま返す。React と DOM は使わない。
 import {
   changeConditions,
+  CONDITION_RANGES,
   type Conditions,
   keepAsBefore,
   type Loan,
@@ -34,11 +35,13 @@ export const UNITS = ['transaction', 'month'] as const satisfies readonly StepUn
 export type ConditionKey = Exclude<keyof Conditions, 'firstSales' | 'delay' | 'loan'>;
 type LoanMonth = 'borrowMonth' | 'repayMonth';
 
-/** 続けて変えている条件（AD-18）。借入は、額と 2 つの月を合わせて 1 つ */
+/** 続けて変えている条件（AD-18）。遅れる代金は、月数と合わせて 1 つ。借入は、額と 2 つの月を合わせて 1 つ */
 interface Editing {
-  readonly key: ConditionKey | 'loan';
+  readonly key: ConditionKey | 'delay' | 'loan';
   /** 変え始める前 */
   readonly base: Session;
+  /** 自分で選んだ、遅れの月数。「無し」にしてから、代金を選び直したときに、これに戻す */
+  readonly months: number;
   /** 自分で選んだ借入。ずらす前の月を覚えておく。まだ「あり」にしていなければ `null` */
   readonly loan: Loan | null;
   /** 最後に動かした月。もう片方をずらす */
@@ -168,13 +171,28 @@ function edited(player: Player, editing: Editing, conditions: Conditions): Playe
   return { ...player, session: changeConditions(editing.base, result.conditions, player.isComparing), isRunning: false, editing, changes: player.changes + 1, isVeiled: false, saysEnough: false };
 }
 function editingOf({ editing, session }: Player, key: Editing['key']): Editing {
-  return editing?.key === key ? editing : { key, base: session, loan: session.run.conditions.loan, moved: 'borrowMonth' };
+  const { delay, loan } = session.run.conditions;
+  return editing?.key === key ? editing : { key, base: session, months: delay?.months ?? CONDITION_RANGES.delay.months.min, loan, moved: 'borrowMonth' };
 }
 
 /** 条件を 1 つ変える。いまの値と同じなら、何もしない（止めもしない）。動かした項目だけを受け取り、いまの条件に当てはめる */
 export function change(player: Player, key: ConditionKey, value: number): Player {
   const { conditions } = player.session.run;
   return conditions[key] === value ? player : edited(player, editingOf(player, key), { ...conditions, [key]: value });
+}
+
+/** 遅れる代金を選ぶ。`null` は「無し」。続けて変えている間は、月数を、消す前の値に戻す */
+export function putDelay(player: Player, deal: number | null): Player {
+  const { conditions } = player.session.run;
+  if (deal === (conditions.delay?.deal ?? null)) return player;
+  const editing = editingOf(player, 'delay');
+  return edited(player, editing, { ...conditions, delay: deal === null ? null : { deal, months: editing.months } });
+}
+/** 遅れの月数を変える。遅れる代金が「無し」なら、何もしない */
+export function changeDelay(player: Player, months: number): Player {
+  const { conditions } = player.session.run;
+  if (conditions.delay === null || conditions.delay.months === months) return player;
+  return edited(player, { ...editingOf(player, 'delay'), months }, { ...conditions, delay: { ...conditions.delay, months } });
 }
 
 /** 返す月が、必ず後になるように、動かしたほうに合わせて、もう片方をずらす（DEF-01） */

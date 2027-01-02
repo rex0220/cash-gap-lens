@@ -68,8 +68,9 @@ describe('取引の流れ（UI-01、設計書 5.7）', () => {
     expect(draw(at(GROWING, 1, 10)).rows[0]!.goal).toEqual({ kind: 'deliver', position: 2 });
   });
 
+  // 遅れのある会社は、flow-late.test.ts
   it('開発が 1 か月の実験と、範囲の端の組の、すべての記録で、行と額が合い、まだ入っていない売上が、すべて中にある', () => {
-    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions).filter(({ developmentMonths }) => developmentMonths === 1), ...ENDS.filter((_, index) => index % 11 === 0)]) {
+    for (const conditions of [...EXPERIMENTS.map((each) => each.conditions).filter(({ developmentMonths, delay }) => developmentMonths === 1 && delay === null), ...ENDS.filter((_, index) => index % 11 === 0)]) {
       const session = openSession(conditions);
       const { records } = session.run;
       const faults: string[] = [];
@@ -152,7 +153,7 @@ describe('取引の流れ（UI-01、設計書 5.7）', () => {
 const LONG = company({ developmentMonths: 4 });
 const DEVELOPMENTS = [2, 3, 4, 5, 6];
 /** 実験の条件と、範囲の端から選んだ組に、開発の月数を足したもの */
-const longs = (developmentMonths: number): readonly Conditions[] => [...EXPERIMENTS.map((each) => company({ ...each.conditions, developmentMonths })), ...endsWith(developmentMonths).filter((_, index) => index % 23 === developmentMonths)];
+const longs = (developmentMonths: number): readonly Conditions[] => [...EXPERIMENTS.filter(({ conditions }) => conditions.delay === null).map((each) => company({ ...each.conditions, developmentMonths })), ...endsWith(developmentMonths).filter((_, index) => index % 23 === developmentMonths)];
 const barOf = ({ bars: each }: FlowRow, key: FlowBar['key']): FlowBar => each.find((bar) => bar.key === key)!;
 /** 1 行を、字で書いたもの。● は済み、○ はまだ */
 const written = (row: FlowRow): string => {

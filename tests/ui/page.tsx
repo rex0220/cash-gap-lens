@@ -48,22 +48,40 @@ export const slider = (name: string): HTMLInputElement => screen.getByRole<HTMLI
 export const hasSlider = (name: string): boolean => screen.queryByRole('slider', { name }) !== null;
 export const spoken = (name: string): string => slider(name).getAttribute('aria-valuetext')!;
 export const slide = (name: string, value: number): void => void fireEvent.change(slider(name), { target: { value: String(value) } });
+/** 条件の選ぶ欄（遅れる代金、遅れの月数）。無ければ `null` */
+export const pickerOrNull = (name: string): HTMLSelectElement | null => screen.queryByRole<HTMLSelectElement>('combobox', { name });
+export function picker(name: string): HTMLSelectElement {
+  const found = pickerOrNull(name);
+  if (found === null) throw new Error(`「${name}」の選ぶ欄がありません`);
+  return found;
+}
+/** 見えている字で選ぶ。いまと同じ項目なら、間違いとして止める（本物の選ぶ欄は、`change` を出さない） */
+export function pick(name: string, choice: string): void {
+  const menu = picker(name);
+  const option = [...menu.options].find(({ textContent }) => textContent === choice);
+  if (option === undefined || option.value === menu.value) throw new Error(`「${name}」で「${choice}」は選べません`);
+  fireEvent.change(menu, { target: { value: option.value } });
+}
+/** 選ぶ欄に出ている字 */
+export const picked = (name: string): string => [...picker(name).options].find(({ value }) => value === picker(name).value)!.textContent;
 export const focus = (element: HTMLElement): void => act(() => element.focus());
 
 /** 実験を選ぶ。ブラウザーの選ぶ欄は、いまと同じ項目を選んでも `change` を出さないので、選ぼうとしたら、間違いとして止める（設計書 7.9） */
 export function openExperiment(id: ExperimentId): void {
-  const menu = screen.getByRole<HTMLSelectElement>('combobox');
+  const menu = experimentMenu();
   if (menu.value === id) throw new Error(`いまと同じ実験「${id}」は、選んでも何も起きません`);
   fireEvent.change(menu, { target: { value: id } });
 }
+/** 実験を選ぶ欄。どちらの言語でも探せる */
+export const experimentMenu = (): HTMLSelectElement => screen.getByRole<HTMLSelectElement>('combobox', { name: /^(実験|Experiment)$/ });
 /** 実験を、始まりから、伏せて開く。いま選んであるものなら、ほかの実験を一度選ぶ（P48） */
 export function reopenExperiment(id: ExperimentId): void {
-  if (screen.getByRole<HTMLSelectElement>('combobox').value === id) openExperiment(id === 'flat-1' ? 'growing-1' : 'flat-1');
+  if (experimentMenu().value === id) openExperiment(id === 'flat-1' ? 'growing-1' : 'flat-1');
   openExperiment(id);
 }
 /** 選ぶ欄に出ている名前。happy-dom の `selectedOptions` は、選び直しても替わらないので使わない */
 export function experiment(): string {
-  const { options, selectedIndex } = screen.getByRole<HTMLSelectElement>('combobox');
+  const { options, selectedIndex } = experimentMenu();
   return options[selectedIndex]!.textContent;
 }
 

@@ -1,13 +1,13 @@
 // 使い方の案内を、本物の Chrome で、キーと、マウスと、指で使う（HLP-01〜04、設計書 5.13・5.15）。並びは check-help.mjs。
 // 1. 開く・閉じる・タブ・後ろ。2. 「はじめに」の 11 の手順を、案内の文から押すものの名前を読み、Tab と Enter と矢印のキーだけで通す。
-// 3. 9 つの実験を、見どころのとおりに、同じキーだけで進め、確かめることの答えが画面で読めるかを見る（REL-05）。結末を伏せる・出す・また伏せるも、本物のキーで見る（UI-19、P48）。
+// 3. 11 の実験を、見どころのとおりに、同じキーだけで進め、確かめることの答えが画面で読めるかを見る（REL-05）。結末を伏せる・出す・また伏せるも、本物のキーで見る（UI-19、P48）。
 // 使い方: check-screen.mjs と同じように配っておき、 node --import ./prototypes/phase1/hooks.mjs prototypes/phase1/check-guide.mjs [ja / en] [幅] [高さ]。窓を替えて、並べて動かせる
 import { createRun } from '../../src/engine/index.ts';
 import { EXPERIMENTS } from '../../src/samples/index.ts';
 import { man, TEXTS } from '../../src/text/index.ts';
 import { launch } from './chrome.mjs';
 const [only, width = 1366, height = 768] = process.argv.slice(2), url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/', q = JSON.stringify;
-const page = await launch(), WANT = (only ? 1 : 2) * 96 + 4; let bad = 0, good = 0; // 1 つの言語で 96 件（案内 51、見どころ 45）。ほかに、ライセンスの 3 つと、通信
+const page = await launch(), WANT = (only ? 1 : 2) * 105 + 4; let bad = 0, good = 0; // 1 つの言語で 105 件（案内 51、見どころ 54）。ほかに、ライセンスの 3 つと、通信
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -98,7 +98,7 @@ async function useGuide(language) {
 /** 結末を伏せているか。結末の行、先の線、▼、入れ替わりが、どれも同じほうか */
 const veil = () => see(`const line = document.querySelector('.outcome'), isHidden = line.classList.contains('is-veiled'); if (isHidden !== (line.querySelector('.reveal') !== null) || (isHidden && document.querySelector('[data-part=limit], [data-part=crossing], [data-part=ahead] path:not([d=""])'))) return '食い違う'; return isHidden`);
 const ends = (run) => Array.from({ length: 36 }, (_, m) => run.records.filter((each) => each.month === m + 1).at(-1).state.balances);
-/** 9 つの実験を、見どころのとおりに進める。画面で読む答えは、エンジンから別に作る */
+/** 11 の実験を、見どころのとおりに進める。画面で読む答えは、エンジンから別に作る */
 async function followGuides(language) {
   await start(language);
   await see(`const b = document.querySelector('.controls button[aria-expanded=false]'); if (b && seen(b)) b.click()`); await rest(60);
@@ -126,6 +126,9 @@ async function followGuides(language) {
     'loan-1': async () => [(await read(12)).at(-1), '6'],
     'long-1': async () => [[await read(4, async () => [...(await row(V.rows.cash)).slice(0, 2), (await row(V.rows.workInProgress))[1]]), (await steps(1), await topUp())], [[0, 1, 2, 3].map((m) => [wanted('flat-1', 4)[m], wanted('long-1', 4)[m], wanted('long-1', 4, 'workInProgress')[m]]), T.story.topUp('80')]],
     'long-advance-1': async () => [(await read(5)).at(-1), '70'],
+    // 利益の累計は、「前」と同じまま、3 か月目の支払いで足りない（EXP-07）
+    'delay-first-1': async () => [[await read(3, () => row(V.rows.profit)), await topUp()], [['20', '40', '60'].map((profit) => [profit, profit, '0']), T.story.topUp('40')]],
+    'delay-sixth-1': async () => [(await read(9, async () => (await row(V.rows.cash)).slice(0, 2))).slice(-2), [7, 8].map((m) => ['flat-1', 'delay-sixth-1'].map((id) => wanted(id, 9)[m]))],
   };
   for (const [id, look] of Object.entries(LOOKS)) {
     try {
@@ -139,7 +142,7 @@ async function followGuides(language) {
       await press(C.reset); same(`${name}: 始まりに戻すと、見どころがまた出て、結末は出たまま`, [await guide(), await veil()], [text, false]);
     } catch (error) { bad += 1; console.log(`✗ ${language} ${id}: ${error.message}`); }
   }
-  console.log(`${language}: 9 つの見どころ`);
+  console.log(`${language}: 11 の見どころ`);
 }
 
 async function followSteps(language) {

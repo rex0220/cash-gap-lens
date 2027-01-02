@@ -86,7 +86,7 @@ function Compared({ player, act, text }: VersusTabProps) {
       {MEASURES.map((what) => {
         const divergence = divergences[what];
         return divergence === null ? (
-          <p key={what}>{t.noSplit[what](isCut)}</p>
+          <p key={what}>{isVeiled && before.firstShortage === null ? text.veil.noSplit[what] : t.noSplit[what](isCut)}</p>
         ) : (
           <p key={what} data-part={`to-split-${what}`} className="flex flex-wrap items-center gap-x-2">
             <Button tone="long" onClick={() => act((p) => toDivergence(p, what))}>{t.toSplit[what]}</Button>

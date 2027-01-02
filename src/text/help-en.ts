@@ -24,14 +24,14 @@ export const helpEn: HelpTexts = {
       ['In the Experiment menu next to the title, choose [Getting paid sooner], and move the [Growth / month] slider up to 50. Then, in the same menu, choose [Borrowing], and press [Show the outcome].', 'When customers pay 1 month sooner, the company does not run short even with growth of 50. For the company that borrows 100, the limit on growth goes up from 20 to 30.'],
       ['In the Experiment menu next to the title, choose [Paying later], and press [Show the outcome].', 'When the company pays its costs 1 month later, it has enough cash. But the part of the gap that the suppliers wait for has only moved to them. They get their money 1 month later. This is not a recommendation.'],
       ['In the Experiment menu next to the title, choose [Long projects]. To the right of [Step ▶] at the top, choose [1 month]. Then press [Step ▶] 5 times.', 'For this company, each order takes 4 months from the order to the delivery. Up to month 3, its month-end cash is higher than the dashed “before”, but it is the other way round in month 4. Orders in progress pile up, and the cost payments keep growing up to month 4, while no money comes in until month 6. In month 5, the company stops, 80 short for a payment of 80. Its total profit is 40, so it is still profitable.'],
-      ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 9 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
+      ['Above the figure, press [⛶ Watch].', 'The figure fills the whole page, and the 11 experiments play in turn. [Back (Esc)] returns to the screen you left.'],
     ],
     notes: [
       'Nothing stops while this guide is open. Close it, try something, and open it again to read on from where you were.',
-      'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Project], [Pay costs in] and [Loan].',
+      'In a narrow window, press [More controls] to see [Speed], [Reset], [Just before shortage], the [History] slider, [Starting capital], [Cost ratio], [Deposit], [Project], [Late receipt], [Pay costs in] and [Loan].',
     ],
     experiments: {
-      heading: 'What the 9 experiments show',
+      heading: 'What the 11 experiments show',
       lead: 'This list also gives the results. To find out for yourself, leave it for later: choose an experiment, and follow the “Look for” text under [What happened].',
       rows: [
         ['[Flat sales]', 'Sales are 100 every month.', 'What it shows: cash falls to 40 at the end of month 2, but money starts to come in from month 3, and cash grows after that. The gap at the end of each month stays at 200 from month 2, and does not widen.'],
@@ -43,8 +43,10 @@ export const helpEn: HelpTexts = {
         ['[Borrowing]', 'Sales grow by 30 every month. The company borrows 100 in month 3 and repays it in month 12.', 'What it shows: 6 of cash is left after the repayment. If it repays 1 month sooner, in month 11, it is 20 short.'],
         ['[Long projects]', 'Orders stay at 100 a month, and each takes 4 months from the order to the delivery.', 'What it shows: month-end cash is higher than for [Flat sales] up to month 3, but it is the other way round in month 4. No money comes in until month 6, so in month 5 the company is 80 short for a payment of 80. Its total profit is 40 at that point.'],
         ['[Long, with a deposit]', 'Each order takes the same 4 months, and customers pay 30% in the month they order.', 'What it shows: a deposit is money received early from customers who are still waiting for the delivery. The gap is smaller by that amount, and now there is enough cash. The lowest month-end cash is 70, in month 5.'],
+        ['[Month 1 paid late]', 'Sales are 100 every month. Only the money for month 1 comes in 1 month later than planned.', 'What it shows: in month 3, the company is 40 short for a payment of 80. Its sales and profit are the same as for [Flat sales], and its total profit is 60 at that point. All of the late 100 comes in, in month 4, but the payment is due before that.'],
+        ['[Month 6 paid late]', 'Sales are 100 every month. Only the money for month 6 comes in 1 month later than planned.', 'What it shows: cash at the end of month 8 falls to 60, against 160 for [Flat sales], but every payment is made. At the end of month 9, both have 180. A delay of the same length is covered because more cash is left at that time. It does not mean that there is always enough cash when the money for month 6 is late.'],
       ],
-      note: 'Choosing an experiment goes back to the start of the company. [Growing sales] and [Long projects] open compared with [Flat sales]. [Getting paid sooner], [Taking a deposit], [Paying later] and [Borrowing] open compared with [Growing sales]. [Long, with a deposit] opens compared with [Long projects].',
+      note: 'Choosing an experiment goes back to the start of the company. [Growing sales], [Long projects], [Month 1 paid late] and [Month 6 paid late] open compared with [Flat sales]. [Getting paid sooner], [Taking a deposit], [Paying later] and [Borrowing] open compared with [Growing sales]. [Long, with a deposit] opens compared with [Long projects].',
     },
   },
   screen: [
@@ -114,7 +116,9 @@ export const helpEn: HelpTexts = {
         ['[Cost ratio]', 'The part of the order that is paid to the suppliers. Choose from 50 to 95%.'],
         ['[Deposit]', 'The part of the order that is received in the month it comes in. Choose from 0 to 50%, in steps of 10%.'],
         ['[Project]', 'How many months it takes from the order to the delivery. Choose from 1 to 6. With 1, the delivery is in the month of the order. With 2 or more, the same amount of cost arises every month until the delivery.'],
-        ['[Paid in]', 'When the money for a delivery comes in: [0 mo], [1 mo] or [2 mo] after the end of the month of the delivery.'],
+        ['[Paid in]', 'When the money for a delivery is planned to come in: [0 mo], [1 mo] or [2 mo] after the end of the month of the delivery. Only for the order chosen in [Late receipt], it comes in later than that.'],
+        ['[Late receipt] (in some window widths, [Late])', 'Choose the one order whose money comes in later than planned. Choose an order from month 1 to 12, or [None].'],
+        ['Months late (the box just to the right of [Late receipt])', 'Choose how many months after the planned month the money comes in, from 1 to 3. While [Late receipt] is [None], you cannot choose it.'],
         ['[Pay costs in]', 'When the costs are paid: [0 mo] or [1 mo] after the end of the month in which they arise.'],
         ['[Loan]', 'Choose [Yes] to show the [Loan amount], [Borrow in] and [Repay in] sliders. The loan can be from 1 to 300. The month of repayment is always later than the month of borrowing.'],
       ],
@@ -131,7 +135,7 @@ export const helpEn: HelpTexts = {
     },
     {
       heading: 'Just watching',
-      rows: [['[⛶ Watch]', '[The gap] fills the whole page, and the 9 experiments play in turn, 1 month at a time, over and over. Each is a short tour, up to month 12. It uses the [Speed] you had chosen.', '[Back (Esc)] fades out when you do nothing, and comes back when you move the mouse or touch the screen. Press it to return to what you left, stopped.']],
+      rows: [['[⛶ Watch]', '[The gap] fills the whole page, and the 11 experiments play in turn, 1 month at a time, over and over. Each is a short tour, up to month 12. It uses the [Speed] you had chosen.', '[Back (Esc)] fades out when you do nothing, and comes back when you move the mouse or touch the screen. Press it to return to what you left, stopped.']],
     },
     {
       heading: 'Showing it to others',

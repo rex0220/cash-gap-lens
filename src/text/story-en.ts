@@ -50,7 +50,7 @@ function scene(s: Scene): Told {
       };
     case 'late':
       return {
-        title: `The ${s.hasAdvance ? 'rest of the ' : ''}money for ${s.deal === s.month ? 'this month' : `${s.isLong ? 'the ' : ''}month ${s.deal}${s.isLong ? ' order' : ''}`} did not come in. Profit and cash did not move`,
+        title: `${s.hasAdvance ? 'The rest' : 'Payment'} for ${s.deal === s.month ? 'this month' : `${s.isLong ? 'the ' : ''}month ${s.deal}${s.isLong ? ' order' : ''}`} is overdue. Profit and cash did not move`,
         first: `The ${man(s.amount)} comes in late, at the end of month ${s.receiveMonth}.`,
         rest: [
           `It was due at the end of this month. Sales and profit stay as they were counted at the delivery ${s.deliverMonth === s.month ? 'this month' : `in month ${s.deliverMonth}`}. Until the money comes in, it stays in accounts receivable (sales not yet paid for).`,

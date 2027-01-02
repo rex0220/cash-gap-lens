@@ -10,9 +10,9 @@ import { TEXTS } from '../../src/text';
 import { openPage } from '../../src/ui/hooks/use-share';
 import { company, MAN } from '../helpers';
 import { naive } from '../naive';
-import { button, choose, chosen, clock, comparing, equation, experiment, focus, goTo, hasButton, hasSlider, isOff, moveTo, openExperiment, part, pass, press, region, reopenExperiment, show, showAt, slide, slider, spoken, where } from './page';
+import { button, choose, chosen, clock, comparing, equation, experiment, focus, goTo, hasButton, hasSlider, isOff, moveTo, openExperiment, part, pass, pick, picked, pickerOrNull, press, region, reopenExperiment, show, showAt, slide, slider, spoken, where } from './page';
 
-// 共有 URL の画面（SHR-01〜04、設計書 5.12・5.14・6.10）。クリップボードは、ここで作ったものに替える。本物のブラウザーの動きは、Chrome で見る。
+// 共有 URL の画面（SHR-01〜05、設計書 5.12・5.14・6.10・8.10）。クリップボードは、ここで作ったものに替える。本物のブラウザーの動きは、Chrome で見る。
 
 const COPY = 'URL をコピー';
 const RUN = '▶ Run';
@@ -80,6 +80,7 @@ const seen = () => ({
   clock: clock(),
   knobs: KNOBS.map((name) => (hasSlider(name) ? spoken(name) : null)),
   lags: [chosen('入金'), chosen('支払い'), chosen('借入')],
+  delay: [picked('遅れる代金'), pickerOrNull('遅れの月数') && picked('遅れの月数')],
   isComparing: isPressed(comparing()),
   differences: part('differences'),
   figure: chosen(FIGURE),
@@ -215,6 +216,30 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
     expect(document.activeElement).toBe(within(screen.getByRole('group', { name: '借入' })).getByRole('button', { name: '無し' }));
   });
 
+  it('遅れのある会社を開く。遅れる代金と月数が、条件の欄に出る。コピーすると、同じ文字になる（SHR-05、UI-23）', async () => {
+    const text = 'v=3&now=200.100.0.80.2.0.0.1.1.1&was=200.100.0.80.2.0.0.1&cmp=1&at=10';
+    showAt(text);
+    expect(seen()).toMatchObject({ experiment: '1 か月目の代金の遅れ', where: '3 か月目・原価の支払いで不足', isComparing: true, delay: ['1 か月目', '1 か月'] });
+    await copy();
+    expect(last()).toBe(text);
+    pick('遅れの月数', '3 か月');
+    press(STEP, 2);
+    await copy();
+    expect(last()).toBe('v=3&now=200.100.0.80.2.0.0.1.1.3&was=200.100.0.80.2.0.0.1&cmp=1&at=2');
+    pick('遅れる代金', '無し');
+    await copy();
+    expect(last()).toBe('v=1&now=200.100.0.80.2.0.0&was=200.100.0.80.2.0.0&cmp=1&at=0');
+  });
+
+  it('遅れの月数にフォーカスがあるまま、遅れの無い URL を開くと、同じ所の「—」に残る。遅れのある URL なら、選ぶ欄に残る（UI-23、5.14）', () => {
+    showAt(textFor({ now: { delay: { deal: 2, months: 3 } } }));
+    focus(pickerOrNull('遅れの月数')!);
+    goTo(textFor({}));
+    expect([document.activeElement === button('遅れの月数'), isOff('遅れの月数'), pickerOrNull('遅れの月数')]).toEqual([true, true, null]);
+    goTo(textFor({ now: { delay: { deal: 12, months: 2 } } }));
+    expect([document.activeElement === pickerOrNull('遅れの月数'), picked('遅れる代金'), picked('遅れの月数')]).toEqual([true, '12 か月目', '2 か月']);
+  });
+
   it('`#` の後ろが無くなったら、「伸びる会社」の始まりと、初めの見え方・単位に戻る。「前」もある', () => {
     show();
     const first = seen();
@@ -233,7 +258,7 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
     choose(FIGURE, '取引の流れ');
     press(RUN);
     pass(1000);
-    const BAD = [['v=3', 'newer'], ['v=2&now=200.100.0.80.2.0.0.1&at=0', 'unreadable'], ['v=2&now=200.100.0.80.2.0.0.7&at=0', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0&at=999', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0.1.5.5&at=0', 'conflict'], ['v=1&now=x', 'unreadable'], ['%', 'unreadable']] as const;
+    const BAD = [['v=4', 'newer'], ['v=3&now=200.100.0.80.2.0.0.1&at=0', 'unreadable'], ['v=3&now=200.100.0.80.2.0.0.1.13.1&at=0', 'out-of-range'], ['v=2&now=200.100.0.80.2.0.0.1&at=0', 'unreadable'], ['v=2&now=200.100.0.80.2.0.0.7&at=0', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0&at=999', 'out-of-range'], ['v=1&now=200.100.0.80.2.0.0.1.5.5&at=0', 'conflict'], ['v=1&now=x', 'unreadable'], ['%', 'unreadable']] as const;
     for (const [text, problem] of BAD) {
       goTo(text);
       expect([alert(), experiment(), chosen(FIGURE), hasButton(PAUSE), where()]).toEqual([`${T.problems[problem]}${T.same}`, '横ばいの会社', '取引の流れ', true, '1 か月目・納品']);
@@ -265,6 +290,8 @@ describe('共有 URL を開く（SHR-01〜03）', () => {
       入金の時期: () => choose('入金', '翌月末'),
       借入: () => choose('借入', 'あり'),
       借りる月: () => slide('借りる月', 5),
+      遅れる代金: () => pick('遅れる代金', '3 か月目'),
+      遅れの月数: () => pick('遅れの月数', '2 か月'),
       実験: () => openExperiment('advance-1'),
       'ほかの実験を経て、同じ実験に戻す': () => reopenExperiment('advance-1'),
       '読める URL': () => goTo(textFor({})),

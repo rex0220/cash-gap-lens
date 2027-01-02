@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { EXPERIMENTS } from '../../src/samples';
 import { man, TEXTS } from '../../src/text';
 import { ja } from '../../src/text/ja';
-import { button, choiceIn, choose, chosen, clock, comparing, drawn, equation, experiment, figure, focus, hasButton, hasSlider, hintsIn, where, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
+import { button, choiceIn, choose, chosen, clock, comparing, drawn, equation, experiment, experimentMenu, figure, focus, hasButton, hasSlider, hintsIn, where, isOff, leave, linesAhead, openExperiment, part, pass, press, region, show, slide, slider, spoken, table, whyOf } from './page';
 
 // 画面を動かすテスト（UI-01・02・06・08〜10、STP-04〜07、設計書 5.4・5.14）。実装の 2 で作った所まで
 
@@ -175,9 +175,9 @@ describe('再生（UI-10、設計書 5.4）', () => {
 });
 
 describe('条件と実験（DEF-01、EXP-01、AD-18・19）', () => {
-  it('9 つの実験を選べる。値を変えると「自分で決めた条件」になり、戻すと実験の名前に戻る', () => {
+  it('11 の実験を選べる。値を変えると「自分で決めた条件」になり、戻すと実験の名前に戻る', () => {
     show();
-    expect([...document.querySelectorAll('select option')].map(({ textContent }) => textContent)).toEqual(['横ばいの会社', '伸びる会社', '伸びの上限', '入金を早める', '前金をもらう', '支払いを遅らせる', '借りてつなぐ', '開発が長い会社', '長い開発で前金をもらう']);
+    expect([...experimentMenu().options].map(({ textContent }) => textContent)).toEqual(['横ばいの会社', '伸びる会社', '伸びの上限', '入金を早める', '前金をもらう', '支払いを遅らせる', '借りてつなぐ', '開発が長い会社', '長い開発で前金をもらう', '1 か月目の代金の遅れ', '6 か月目の代金の遅れ']);
     for (const { id } of EXPERIMENTS) {
       openExperiment(id);
       expect(experiment()).toBe(ja.experiments[id]);

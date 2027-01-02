@@ -6,7 +6,7 @@ import { FIRST_VIEW } from '../../src/share/view';
 import { type Language, tellStory, TEXTS } from '../../src/text';
 import { guideOf } from '../../src/ui/model/guide';
 import { createPlayer, open } from '../../src/ui/model/player';
-import { choose, comparing, experiment, goTo, part, press, region, reopenExperiment, show, showAt, slide } from './page';
+import { choose, comparing, experiment, goTo, part, pick, press, region, reopenExperiment, show, showAt, slide } from './page';
 
 // 見どころを、画面で出す・消す（UI-18、TST-07、設計書 7.4）。文の中身は tests/guide.test.ts。欄に収まるかは、Chrome で見る
 
@@ -58,6 +58,10 @@ describe('見どころを出す間（UI-18、AD-29）', () => {
       choose(name, back);
       expect([name, guide()]).toEqual([name, textOf('growing-1')]);
     }
+    pick('遅れる代金', '6 か月目');
+    expect(guide()).toBeNull();
+    pick('遅れる代金', '無し');
+    expect(guide()).toBe(textOf('growing-1'));
     comparing().click();
     press(STEP);
     press(BACK);

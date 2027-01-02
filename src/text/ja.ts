@@ -35,6 +35,8 @@ const experiments: Readonly<Record<ExperimentId, string>> = {
   'loan-1': '借りてつなぐ',
   'long-1': '開発が長い会社',
   'long-advance-1': '長い開発で前金をもらう',
+  'delay-first-1': '1 か月目の代金の遅れ',
+  'delay-sixth-1': '6 か月目の代金の遅れ',
 };
 
 const loan: Readonly<Record<keyof Loan, string>> = { amount: '借りる額', borrowMonth: '借りる月', repayMonth: '返す月' };
@@ -64,6 +66,8 @@ const looks: Readonly<Record<ExperimentId, (facts: GuideFacts) => string>> = {
   'loan-1': (f) => `${shortBefore(f)}${f.loan!.borrowMonth} か月目に ${man(f.loan!.amount)} を借りると、足りるか。${f.loan!.repayMonth} か月目に返した後の現金も見る。`,
   'long-1': (f) => `注文を受けてから納品まで ${f.developmentMonths} か月。初めは、月末の現金が、点線の「前」より多い。「Step ▶」で進めて、いつまで続くか、作りかけがいくらたまるかを見る。`,
   'long-advance-1': (f) => `${shortBefore(f)}まだ納品していない相手から、代金の ${f.advanceRate}% を先に受け取ると、足りるか。`,
+  'delay-first-1': ({ late }) => `「前」と同じだけ売る。${late!.deal} か月目の代金 ${man(late!.amount)} が、予定の ${late!.due} か月目でなく、${late!.receipt} か月目に入る。${late!.due} か月目の支払いと、利益の累計を、「前」と見比べる。`,
+  'delay-sixth-1': ({ late }) => `${late!.deal} か月目の代金 ${man(late!.amount)} が、予定の ${late!.due} か月目でなく、${late!.receipt} か月目に入る。${late!.due} か月目の支払いと、${late!.due}・${late!.receipt} か月目の月末の現金を、「前」と見比べる。`,
 };
 
 export const ja = {
@@ -152,6 +156,11 @@ export const ja = {
     paymentLag: '支払い',
     developmentMonths: '開発',
     delay: '遅れる代金',
+    /** 幅 768〜1199 ピクセルの窓で、目に見えるほうの名前 */
+    delayShort: '遅れ',
+    /** 遅れの月数の、読み上げの名前と、選べないわけ */
+    delayMonths: '遅れの月数',
+    noDelay: '遅れる代金を選ぶと、決められる。',
     loan: '借入',
     ...loan,
     lags: ['当月末', '翌月末', '翌々月末'] as readonly string[],
@@ -211,6 +220,8 @@ export const ja = {
     reveal: '結末を見る',
     cell: '伏せてある',
     tab: '結末と上限は、まだ伏せてある。',
+    /** 分かれ目が無く、「前」は足りる。いつまで同じかを言うと、「後」が足りるかどうかが分かる */
+    noSplit: { profit: '利益は、どちらも同じ。', cash: '現金は、どちらも同じ。' },
   },
 
   /** 図を選ぶボタンの組の、読み上げの名前 */
@@ -328,7 +339,7 @@ export const ja = {
   gaze: {
     title: '眺める',
     open: '⛶ 眺める',
-    note: '窓いっぱいのすき間の図で、9 つの実験が順に進む。',
+    note: '窓いっぱいのすき間の図で、11 の実験が順に進む。',
     back: '戻る（Esc）',
     within: '12 か月目までの紹介',
     end: (month: number): string => (month === 0 ? kinds.start : `${month} か月目の終わり`),
@@ -344,6 +355,8 @@ export const ja = {
       'loan-1': '同じ伸びで、3 か月目に借り、12 か月目に返す。借りている間だけ、すき間を借入金が埋める。',
       'long-1': '受けてから納品まで 4 か月。初めは「前」より現金が多いが、納品の前の原価が重なり、代金が入る前に足りなくなる。',
       'long-advance-1': '同じ 4 か月の開発で、注文のときに代金の 30% を受け取る。まだ納品していない相手から、先に受け取ったお金。',
+      'delay-first-1': '売上は毎月同じ。1 か月目の代金だけが、1 か月遅れて入る。',
+      'delay-sixth-1': '売上は毎月同じ。6 か月目の代金だけが、1 か月遅れて入る。',
     } satisfies Record<ExperimentId, string>,
   },
 

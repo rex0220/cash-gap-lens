@@ -148,12 +148,16 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
     const { screen, moving, start } = HELP_TEXTS[language];
     expect([t.story.title, t.gap.title, t.gap.ahead, t.gap.months, t.flow.title, ...Object.values(t.values.tabs)].filter((name) => !told(screen).has(name))).toEqual([]);
     const { controls: c, conditions: d, versus: v } = t;
-    const settings = [d.growth, d.capital, d.costRate, d.advanceRate, d.developmentMonths, d.receiptLag, d.paymentLag, d.loan];
+    const settings = [d.growth, d.capital, d.costRate, d.advanceRate, d.developmentMonths, d.receiptLag, d.delay, d.delayShort, d.paymentLag, d.loan];
     const operations = [c.run, c.pause, c.speed, c.step, ...Object.values(c.units), c.stepBack, c.history, c.reset, c.toShortage, t.story.unpaid, t.story.topUp('12'), ...settings, v.title, ...Object.values(v.toSplit), v.keep, t.gaze.open, t.share.copy];
     expect(operations.filter((name) => !told(moving).has(name))).toEqual([]);
     const row = (name: string, sections: readonly HelpSection[]): string => sections.flatMap(({ rows }) => rows).find(([first]) => namesIn(first).includes(name))![1];
     expect(namesIn(row(c.speed, moving))).toEqual(SPEEDS.map((speed) => c.speeds[speed]));
-    expect(namesIn(row(d.receiptLag, moving))).toEqual(d.lags);
+    expect(namesIn(row(d.receiptLag, moving))).toEqual([...d.lags, d.delay]);
+    // 遅れる代金と、その月数（UI-23）。月数の名前は、画面では読み上げだけなので、印を付けず、場所で指す
+    expect(namesIn(row(d.delay, moving))).toEqual([d.noLoan]);
+    const months = moving.flatMap(({ rows }) => rows).find(([name]) => name.startsWith(d.delayMonths))!;
+    expect([namesIn(months[0]), namesIn(months[1])]).toEqual([[d.delay], [d.delay, d.noLoan]]);
     expect(namesIn(row(d.paymentLag, moving))).toEqual(d.lags.slice(0, CONDITION_RANGES.paymentLag.max + 1));
     expect(namesIn(row(d.loan, moving))).toEqual([d.hasLoan, d.amount, d.borrowMonth, d.repayMonth]);
     expect(namesIn(row(v.title, screen))).toEqual([...Object.values(v.rows), v.lowest, v.limit]);
@@ -168,7 +172,7 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
     expect(namesIn(screen[2]!.rows[0]![1])).toEqual([terms.cash, terms.capital, terms.profit, terms.receivable, terms.workInProgress, terms.payable, terms.advances, terms.loan]);
     expect([...screen[2]!.rows[0]![1].matchAll(/\] ([＝=＋+−]) \[/g)].map(([, sign]) => sign)).toEqual(language === 'ja' ? ['＝', '＋', '−', '−', '＋', '＋', '＋'] : ['=', '+', '−', '−', '+', '+', '+']);
     // 狭い窓で畳む操作（layout.css の is-more）。本当に畳むかは、tests/ui/help.test.tsx
-    expect(namesIn(start.notes[1]!).filter((name) => name !== c.more).sort()).toEqual([c.speed, c.reset, c.toShortage, c.history, d.capital, d.costRate, d.advanceRate, d.developmentMonths, d.paymentLag, d.loan].sort());
+    expect(namesIn(start.notes[1]!).filter((name) => name !== c.more).sort()).toEqual([c.speed, c.reset, c.toShortage, c.history, d.capital, d.costRate, d.advanceRate, d.developmentMonths, d.delay, d.paymentLag, d.loan].sort());
   });
 
   it('予測や診断に使えないこと、助言をしないことを、前文に書く。対象外（要件 2.2）を、漏れなく書く', () => {
@@ -347,11 +351,11 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect(owed).toBe(paidIn[3]);
     const incomeAt = player.session.run.records.find(({ kind }) => kind === 'receive')!.month;
     says('.start.steps.9', ['を 5 回押します', `納品まで、${months1} か月かかる`, '3 か月目までは、点線の「前」より多いのに、4 か月目に逆', '原価が 4 か月目まで増えていく', `入り始めるのは ${incomeAt} か月目`, `${halted.month} か月目に、${man(owed)} の支払いに ${man(lacks)} 足りず`, `利益の累計は ${profitAt(halted)} で`], ['5 times', `takes ${months1} months from the order to the delivery`, 'Up to month 3, its month-end cash is higher than the dashed “before”, but it is the other way round in month 4', 'keep growing up to month 4', `no money comes in until month ${incomeAt}`, `In month ${halted.month}, the company stops, ${man(lacks)} short for a payment of ${man(owed)}`, `total profit is ${profitAt(halted)}`]);
-    says('.start.steps.10', [`${EXPERIMENTS.length} つの実験`], [`the ${EXPERIMENTS.length} experiments`]);
+    says('.start.steps.10', [`${EXPERIMENTS.length} の実験`], [`the ${EXPERIMENTS.length} experiments`]);
   },
-  '実験で分かること（EXP-02〜06）': () => {
+  '実験で分かること（EXP-02〜08）': () => {
     const row = (index: number, ja: readonly string[], en: readonly string[]): void => says(`.start.experiments.rows.${index}`, ja, en);
-    says('.start.experiments.heading', [`${EXPERIMENTS.length} つの実験`], [`the ${EXPERIMENTS.length} experiments`]);
+    says('.start.experiments.heading', [`${EXPERIMENTS.length} の実験`], [`the ${EXPERIMENTS.length} experiments`]);
     const [flat, growing] = [runOf('flat-1'), runOf('growing-1')];
     const { firstSales, growth } = growing.conditions;
 
@@ -406,9 +410,19 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     const [ahead, [aheadMonth, ...rest]] = lowestOf(runOf('long-advance-1'));
     expect([rest, { ...conditionsOf('long-advance-1'), advanceRate: 0 }]).toEqual([[], conditionsOf('long-1')]);
     row(8, [`同じ ${developmentMonths} か月の開発`, `代金の ${conditionsOf('long-advance-1').advanceRate}% を`, 'まだ納品していない相手から、先に受け取ったお金', `いちばん少ない ${aheadMonth} か月目で ${ahead} です`], [`the same ${developmentMonths} months`, `pay ${conditionsOf('long-advance-1').advanceRate}%`, 'received early from customers who are still waiting for the delivery', `The lowest month-end cash is ${ahead}, in month ${aheadMonth}`]);
-    // 開いたときに「前」に入る実験を、漏れなく、同じ順で書く（EXP-02・04）
+    // 代金が 1 件だけ遅れる 2 つ。「前」は、どちらも横ばいの会社（EXP-07・08）
+    const first = runOf('delay-first-1'), halted = first.records[first.firstShortage!]!;
+    const moneyIn = (run: Run): TransactionRecord => run.records.find(({ kind }) => kind === 'receive-late')!;
+    const delayOf = (run: Run): number => run.conditions.delay!.months;
+    expect([profitAt(halted), moneyIn(first).month > halted.month]).toEqual([profitAt(endOf(flat, halted.month)), true]);
+    row(9, [`毎月 ${man(first.conditions.firstSales)} です`, `${first.conditions.delay!.deal} か月目の代金だけが、予定より ${delayOf(first)} か月遅れて`, `${halted.month} か月目に、${man(halted.shortage!.due)} の支払いに ${man(halted.shortage!.short)} 足りません`, `利益の累計は ${profitAt(halted)} です`, `遅れた ${man(moneyIn(first).amount)} は、${moneyIn(first).month} か月目に全部入ります`], [`Sales are ${man(first.conditions.firstSales)}`, `the money for month ${first.conditions.delay!.deal} comes in ${delayOf(first)} month later than planned`, `in month ${halted.month}, the company is ${man(halted.shortage!.short)} short for a payment of ${man(halted.shortage!.due)}`, `total profit is ${profitAt(halted)}`, `All of the late ${man(moneyIn(first).amount)} comes in, in month ${moneyIn(first).month}`]);
+    const sixth = runOf('delay-sixth-1');
+    const { deal } = sixth.conditions.delay!, paidLate = moneyIn(sixth).month, planned = paidLate - delayOf(sixth);
+    expect([sixth.firstShortage, cashAt(endOf(sixth, paidLate))]).toEqual([null, cashAt(endOf(flat, paidLate))]);
+    row(10, [`毎月 ${man(sixth.conditions.firstSales)} です`, `${deal} か月目の代金だけが、予定より ${delayOf(sixth)} か月遅れて`, `${planned} か月目の月末の現金は、[横ばいの会社] の ${cashAt(endOf(flat, planned))} に対して、${cashAt(endOf(sixth, planned))} まで減ります`, `${paidLate} か月目の月末には、どちらも ${cashAt(endOf(sixth, paidLate))} に`, `${deal} か月目の代金なら、いつも足りるという意味ではありません`], [`Sales are ${man(sixth.conditions.firstSales)}`, `the money for month ${deal} comes in ${delayOf(sixth)} month later than planned`, `cash at the end of month ${planned} falls to ${cashAt(endOf(sixth, planned))}, against ${cashAt(endOf(flat, planned))} for [Flat sales]`, `At the end of month ${paidLate}, both have ${cashAt(endOf(sixth, paidLate))}`, `It does not mean that there is always enough cash when the money for month ${deal} is late`]);
+    // 開いたときに「前」に入る実験を、漏れなく、同じ順で書く（EXP-02・04・07）
     const groups = [...new Set(EXPERIMENTS.flatMap(({ before }) => before ?? []))].map((before) => [before, EXPERIMENTS.filter((each) => each.before === before).map(({ id }) => id)] as const);
-    expect(groups.map(([before, ids]) => [before, ids.length])).toEqual([['flat-1', 2], ['growing-1', 4], ['long-1', 1]]);
+    expect(groups.map(([before, ids]) => [before, ids.length])).toEqual([['flat-1', 4], ['growing-1', 4], ['long-1', 1]]);
     const named = (language: Language, id: ExperimentId): string => `[${TEXTS[language].experiments[id]}]`;
     expect(HELP_TEXTS.ja.start.experiments.note).toBe(`実験を選ぶと、会社を始めた所に戻ります。${groups.map(([before, ids]) => `${ids.map((id) => named('ja', id)).join('・')} では ${named('ja', before)} と、`).join('')}比べた状態で始まります。`);
     expect(HELP_TEXTS.en.start.experiments.note).toBe(`Choosing an experiment goes back to the start of the company. ${groups.map(([before, ids]) => `${ids.map((id) => named('en', id)).join(', ').replace(/, (?=\[[^[]*$)/, ' and ')} ${ids.length === 1 ? 'opens' : 'open'} compared with ${named('en', before)}.`).join(' ')}`);
@@ -421,7 +435,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     says('.screen.3.rows.1', [`${months} か月の中`], [`over ${months} months`]);
     says('.screen.3.rows.3', [`${months} か月、足りる`], [`for ${months} months`]);
     says('.moving.0.rows.0', [`${months} か月の終わり`], [`the end of the ${months} months`]);
-    const { growth, capital, costRate, advanceRate, developmentMonths, loan } = CONDITION_RANGES;
+    const { growth, capital, costRate, advanceRate, developmentMonths, delay, loan } = CONDITION_RANGES;
     expect([costRate.step, growth.step, capital.step, loan.amount.step, developmentMonths.step]).toEqual([1, MAN, MAN, MAN, 1]);
     says('.moving.2.rows.0', [`${man(growth.min)}〜${man(growth.max)} から`], [`from ${man(growth.min)} to ${man(growth.max)}`]);
     says('.moving.2.rows.1', [`${man(capital.min)}〜${man(capital.max)} から`], [`from ${man(capital.min)} to ${man(capital.max)}`]);
@@ -430,13 +444,16 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     says('.moving.2.rows.4', [`${developmentMonths.min}〜${developmentMonths.max} か月から`, '1 か月なら、受けた月に納品'], [`from ${developmentMonths.min} to ${developmentMonths.max}`, 'With 1, the delivery is in the month of the order']);
     const soonest = runOf('flat-1').records;
     expect(soonest.filter(({ kind }) => kind === 'deliver').every(({ month, deal }) => month === deal)).toBe(true);
-    says('.moving.2.rows.7', [`${man(loan.amount.min)}〜${man(loan.amount.max)} から`], [`from ${man(loan.amount.min)} to ${man(loan.amount.max)}`]);
+    expect([delay.deal.step, delay.months.step]).toEqual([1, 1]);
+    says('.moving.2.rows.6', [`${delay.deal.min}〜${delay.deal.max} か月目から`], [`from month ${delay.deal.min} to ${delay.deal.max}`]);
+    says('.moving.2.rows.7', [`${delay.months.min}〜${delay.months.max} か月から`], [`from ${delay.months.min} to ${delay.months.max}`]);
+    says('.moving.2.rows.9', [`${man(loan.amount.min)}〜${man(loan.amount.max)} から`], [`from ${man(loan.amount.min)} to ${man(loan.amount.max)}`]);
     // 「眺める」は、1 か月ずつ、12 か月目まで。一回りすると、初めに戻る
     const seen = Array.from({ length: 200 }, (_, beat) => gazeAt(beat));
     const last = Math.max(...seen.map(({ session }) => recordOf(session).month));
     expect(new Set(seen.map(({ id }) => id)).size).toBe(EXPERIMENTS.length);
     expect(seen.slice(0, 3).map(({ session }) => recordOf(session).month)).toEqual([0, 1, 2]);
-    says('.moving.4', [`${EXPERIMENTS.length} つの実験が、1 か月ずつ`, `${last} か月目までの紹介`], [`the ${EXPERIMENTS.length} experiments play in turn, 1 month at a time`, `up to month ${last}`]);
+    says('.moving.4', [`${EXPERIMENTS.length} の実験が、1 か月ずつ`, `${last} か月目までの紹介`], [`the ${EXPERIMENTS.length} experiments play in turn, 1 month at a time`, `up to month ${last}`]);
     says('.moving.3.rows.3', ['違いが 2 つ以上'], ['With 2 or more differences']);
   },
   'ことば、この計算について（GEN-04）': () => {
@@ -491,8 +508,8 @@ const CHECKS: Readonly<Record<string, () => void>> = {
 };
 /** 計算や決まりと関わらない、数の入った言い回し */
 const USUAL: Readonly<Record<Language, RegExp>> = {
-  ja: /2 か月以上|1 つの決まり|一度だけ|1 件ずつ|もう一度|0 より下|注文 1 件を、1 行で|2 本の線|1 つ選びます|もう 1 つ|1 行ずつ|1 回に進む分|1 秒に進む回数|できごと 1 件|会社は 1 つ|1 つの記録|一部だけ|一度に|一緒/g,
-  en: /First steps|one event at a time|below 0|per second|with projects of 2 months or more|projects of 2 months or more|only once|in two groups|With 2 or more, the same|one (?:row|figure|step|moment|company|per row|to compare|and the same|record|set of rules|with more month-end cash)\b|the other one|One thing|two (?:lines|sides)|at once|only one\b/gi,
+  ja: /2 か月以上|1 つだけ選びます|1 つの決まり|一度だけ|1 件ずつ|もう一度|0 より下|注文 1 件を、1 行で|2 本の線|1 つ選びます|もう 1 つ|1 行ずつ|1 回に進む分|1 秒に進む回数|できごと 1 件|会社は 1 つ|1 つの記録|一部だけ|一度に|一緒/g,
+  en: /First steps|one event at a time|below 0|per second|with projects of 2 months or more|projects of 2 months or more|only once|in two groups|With 2 or more, the same|one (?:row|figure|step|moment|company|per row|to compare|and the same|record|set of rules|with more month-end cash)\b|the one order|the other one|One thing|two (?:lines|sides)|at once|only one\b/gi,
 };
 const NUMBER: Readonly<Record<Language, RegExp>> = {
   ja: /[0-9]|[一二三四五六七八九十半倍]/,

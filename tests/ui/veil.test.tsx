@@ -87,6 +87,13 @@ function allowedIn(id: ExperimentId, language: Language): (sentence: string) => 
     return !WORDS[language].test(rest);
   };
 }
+/** その月に起きたことなので、伏せている間でもよい文。「6 か月目の代金の遅れ」で、予定の月を支払えた（P62、設計書 8.9）。その月の終わりにだけ出る */
+const PAID: Readonly<Record<Language, string>> = {
+  ja: '6 か月目の代金 100 は、まだ入っていない。それでも、手元にあった現金で支払えた。同じ額、同じ長さの遅れでも、足りるかどうかは、そのときの現金で変わる。',
+  en: 'The 100 for month 6 has not come in yet. Even so, the cash on hand was enough. For the same amount and delay, that depends on the cash at the time.',
+};
+/** その会社で、その文が出る所。ほかの会社では `null` */
+const paidAt = (id: ExperimentId): number | null => (id === 'delay-sixth-1' ? createRun(conditionsOf(id)).records.filter(({ month }) => month === 8).at(-1)!.position : null);
 /** 許していない文。見どころは、別のテスト（tests/guide.test.ts）が見ている */
 function unexpected(id: ExperimentId, language: Language, { sentences }: Drawn = read()): readonly string[] {
   const isAllowed = allowedIn(id, language);
@@ -101,6 +108,10 @@ describe('伏せている間（UI-19、TST-07）', () => {
     const end = endOf(id);
     const before = beforeOf(id) === null ? null : answersOf(conditionsOf(beforeOf(id)!), language).cells;
     const answers = answersOf(conditionsOf(id), language);
+    const paid = paidAt(id);
+    const isBeforeEnough = before !== null && !isShort(beforeOf(id)!);
+    // 利益が同じなのは、売る額・原価の割合・納品までの月数が、どれも「前」と同じとき。入金・支払い・前金・借入・遅れは、利益を変えない
+    const isProfitSame = beforeOf(id) !== null && (['firstSales', 'growth', 'costRate', 'developmentMonths'] as const).every((key) => conditionsOf(id)[key] === conditionsOf(beforeOf(id)!)[key]);
     begin(id, language);
     // 役割から探すのは重いので、動かないボタンは、一度だけ探す。描き直しても、同じ要素のまま
     const [versus, limit] = [choiceIn(t.values.title, t.values.tabs.versus), choiceIn(t.values.title, t.values.tabs.limit)];
@@ -124,7 +135,11 @@ describe('伏せている間（UI-19、TST-07）', () => {
       expect(SECRETS.filter((name) => drawn.parts.has(name)), here).toEqual([]);
       expect(growth.getAttribute('aria-valuetext'), here).toBe(t.conditions.money(man(conditionsOf(id).growth)));
       expect(toShortage.getAttribute('aria-disabled'), here).not.toBe('true');
-      expect(unexpected(id, language, drawn), here).toEqual([]);
+      expect(unexpected(id, language, drawn), here).toEqual(at === paid ? [PAID[language]] : []);
+      // 「前」が足りる会社では、利益がいつまで同じかを言わない。言うと、「後」が足りるかどうかが分かる（P72、設計書 8.8）
+      if (isBeforeEnough) expect([drawn.sentences.has(t.versus.noSplit.profit(true)), drawn.sentences.has(t.versus.noSplit.profit(false)), isOn(versus) && drawn.sentences.has(t.veil.noSplit.profit)], here).toEqual([false, false, isOn(versus) && isProfitSame]);
+      // 「前」が不足する会社では、「前」の結末しか分からないので、v1.2.0 と同じ文のまま（UI-28）
+      else expect([drawn.sentences.has(t.versus.noSplit.profit(true)), drawn.sentences.has(t.versus.noSplit.profit(false)), drawn.sentences.has(t.veil.noSplit.profit)], here).toEqual([isOn(versus) && isProfitSame, false, false]);
       if (isOn(limit)) expect(values.querySelector('.scroll-pane')!.textContent, here).toBe(t.veil.tab + t.veil.reveal);
       if (isOn(versus) && before !== null) expect(cells(), here).toEqual(before.map((cell) => [cell, t.veil.cell]));
     };
@@ -147,9 +162,10 @@ describe('伏せている間（UI-19、TST-07）', () => {
     expect(pairs.size, '2 つの図と、4 つの欄の組').toBe(8);
     expect([part('outcome'), isOff(t.controls.toShortage), count('[data-part="limit"]')]).toEqual([answers.line, !isShort(id), answers.hasMark ? 1 : 0]);
     if (before !== null) expect(cells()).toEqual(before.map((cell, row) => [cell, answers.cells[row]]));
+    if (isProfitSame) expect([part('says') !== null, read().sentences.has(t.versus.noSplit.profit(!isBeforeEnough || isShort(id))), read().sentences.has(t.veil.noSplit.profit)]).toEqual([true, true, false]);
   }, 60_000);
-  it('見た所は、2 つの言語とも 1,125 か所', () => {
-    expect([places, IDS.reduce((sum, id) => sum + endOf(id), 0)]).toEqual([2250, 1125]);
+  it('見た所は、2 つの言語とも 1,278 か所', () => {
+    expect([places, IDS.reduce((sum, id) => sum + endOf(id), 0)]).toEqual([2556, 1278]);
   });
 });
 

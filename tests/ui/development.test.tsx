@@ -216,7 +216,7 @@ describe('作りかけを出す所と、出さない所（UI-14、AD-27）', () 
   it('開発が 1 か月どうしなら、どの実験の、どの欄にも出ない。「眺める」の見本にも', () => {
     show();
     const first = EXPERIMENTS.filter(({ conditions }) => conditions.developmentMonths === 1);
-    expect(first).toHaveLength(7);
+    expect(first).toHaveLength(9);
     for (const { id } of first) {
       openExperiment(id);
       press('Step ▶', 8);

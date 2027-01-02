@@ -83,7 +83,7 @@ const RESTS: Readonly<Record<Language, Readonly<Record<string, RegExp>>>> = {
     入金の残り: /Received (?:(the rest)|payment) for /,
     支払いの残り: /^The (rest of the )?money for /m,
     始まりの残り: /^Only the (rest of the )?money for /m,
-    入らない残り: /: The (rest of the )?money for .+ did not come in\./,
+    入らない残り: /: (?:(The rest)|Payment) for .+ is overdue\./,
     支払えた月の残り: /^The (remaining )?\S+ for month \d+ has not come in yet\./m,
   },
 };

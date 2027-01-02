@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Conditions, type Loan, openSession, type Session } from '../src/engine';
 import { EXPERIMENTS } from '../src/samples';
 import { FIRST_VIEW } from '../src/share/view';
-import { change, changeLoan, compare, createPlayer, endingAt, experimentOf, keepBefore, open, openShared, pause, type Player, putLoan, recordOf, refresh, reset, reveal, run, seek, setSpeed, setUnit, SPEEDS, START, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
+import { change, changeDelay, changeLoan, compare, createPlayer, endingAt, experimentOf, keepBefore, open, openShared, pause, type Player, putDelay, putLoan, recordOf, refresh, reset, reveal, run, seek, setSpeed, setUnit, SPEEDS, START, step, stepBack, tick, toDivergence, toFirstShortage, topUp, whyNotStep } from '../src/ui/model/player';
 import { company, MAN } from './helpers';
 
 // 再生と操作（STP-01〜07、CMP-02、UI-10、設計書 5.4 の表）
@@ -258,6 +258,43 @@ describe('借入（DEF-01、CMP-06、5.4）', () => {
   });
 });
 
+describe('遅れる代金（DEF-01、UI-23、STP-05、設計書 8.8）', () => {
+  const delayOf = (player: Player): unknown => conditionsOf(player).delay;
+  const pick = (deal: number | null): Operate => (player) => putDelay(player, deal);
+  const wait = (months: number): Operate => (player) => changeDelay(player, months);
+  const late = pick(1)(short);
+
+  it('初めに選ぶと、1 か月の遅れ。代金を替えても、月数は残る', () => {
+    expect([delayOf(late), delayOf(all(late, wait(3), pick(12)))]).toEqual([{ deal: 1, months: 1 }, { deal: 12, months: 3 }]);
+  });
+
+  it('代金・月数・「無し」を続けて変えて、元の値に戻すと、元の所に戻る。合わせて 1 回の変更', () => {
+    const base = compare(short, false);
+    const changed = all(base, pick(2), wait(3), pick(5), pick(null), pick(7));
+    expect([changed.session.before, brief(changed)]).toEqual([base.session.run, [0, 'start', 0, 0]]);
+    expect(pick(null)(changed).session).toBe(base.session);
+    // 遅れのある会社から始めても、同じ
+    const third = times(3, step)(open(start, 'delay-sixth-1'));
+    expect(all(third, pick(2), wait(2), pick(null), pick(6), wait(1)).session).toBe(third.session);
+  });
+
+  it('「無し」にして、続けて選び直すと、消す前の月数に戻る。区切ったら、1 か月から', () => {
+    const off = all(late, wait(3), pick(null));
+    expect([delayOf(off), delayOf(pick(4)(off)), delayOf(all(off, stepBack, pick(4)))]).toEqual([null, { deal: 4, months: 3 }, { deal: 4, months: 1 }]);
+  });
+
+  it('ほかの条件をはさむと、区切れる。月数は、見えている値から', () => {
+    const cut = all(late, wait(2), setCost(79), setCost(80), pick(null));
+    expect([delayOf(cut), brief(cut), delayOf(pick(3)(cut))]).toEqual([null, [0, 'start', 0, 0], { deal: 3, months: 2 }]);
+  });
+
+  it('同じ値と、「無し」の間の月数では、何もしない。範囲の外の値は、受け取らない', () => {
+    const moving = run(late);
+    for (const operate of [pick(1), wait(1), pick(0), pick(13), wait(0), wait(4)]) expect(operate(moving)).toBe(moving);
+    expect([pick(null)(start), wait(2)(start)]).toEqual([start, start]);
+  });
+});
+
 describe('比べる（CMP-01・02、5.4）', () => {
   it('入り切りで、「後」は変わらない。切って入れ直すと、同じ「前」と比べる', () => {
     const [off, on] = [compare(short, false), compare(compare(short, false), true)];
@@ -289,7 +326,8 @@ const VEILS: readonly (readonly [name: string, operate: Operate, isStillVeiled: 
   ['結末を見る', reveal, false],
   ['条件を変える', setCost(79), false],
   ['借入を変える', (p) => putLoan(p, true), false],
-  ['いまと同じ値にする', (p) => all(p, setCost(80), (q) => putLoan(q, false)), true],
+  ['遅れる代金を変える', (p) => putDelay(p, 4), false],
+  ['いまと同じ値にする', (p) => all(p, setCost(80), (q) => putLoan(q, false), (q) => putDelay(q, null), (q) => changeDelay(q, 2)), true],
   ['足りなくなる直前へ', toFirstShortage, false],
   ['いまの条件を「前」にする', keepBefore, false],
   ['共有 URL を開く', (p) => openShared(p, { session: p.session, isComparing: p.isComparing, view: FIRST_VIEW, unit: p.unit, isVeiled: false }), false],

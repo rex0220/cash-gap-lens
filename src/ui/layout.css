@@ -65,6 +65,24 @@
 .condition > :first-child {
   flex-shrink: 0;
 }
+/* 「入金」と、そのすぐ隣の、遅れる代金（設計書 8.8）。幅 768〜1199 ピクセルのほかでは、2 つとも、ほかの条件と同じように並べる */
+.receipt {
+  display: contents;
+}
+.delay :is(select, button) {
+  height: 1.375rem;
+  flex-shrink: 0;
+  padding: 0 0.2rem;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+/* 選べる間と、選べない間で、幅が変わらないようにする */
+.delay [data-knob='delay-months'] {
+  width: 4.25rem;
+}
+.delay-short {
+  display: none;
+}
 .track {
   position: relative;
   display: flex;
@@ -470,8 +488,20 @@
   .conditions {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .condition.is-wide {
+  .receipt {
+    display: flex;
+    min-width: 0;
+    gap: 0.5rem;
     grid-column: span 2;
+  }
+  .receipt > .delay {
+    flex: 1;
+  }
+  .delay-name {
+    display: none;
+  }
+  .delay-short {
+    display: inline;
   }
   .story {
     grid-area: 1 / 2;
@@ -506,8 +536,17 @@
   .conditions {
     grid-template-columns: repeat(5, minmax(0, 1fr)) auto; /* 6 つめは「入金」。3 つのボタンが折れない幅にする */
   }
-  .condition.is-wide {
-    grid-column: auto;
+  .receipt {
+    display: contents;
+  }
+  .receipt > .delay {
+    grid-area: 2 / 6; /* 「入金」の真下 */
+  }
+  .delay-name {
+    display: inline;
+  }
+  .delay-short {
+    display: none;
   }
   .story {
     height: clamp(7.9rem, calc(27svh - 2.6rem), 12rem);
@@ -592,6 +631,28 @@
     column-gap: 0.1rem;
   }
 }
+/* その中でも狭い窓。「入金」の 3 つのボタンの横に、選ぶ欄が 2 つとも入る大きさにする（設計書 8.8）。ブラウザーの矢印は幅がまちまちで、Safari では入らないので、小さい矢印を描く */
+@media (width >= 48rem) and (width < 52rem) {
+  .receipt > .delay {
+    gap: 0.2rem;
+  }
+  .delay :is(select, button) {
+    font-size: 0.7rem;
+  }
+  .delay select {
+    padding: 0 0.8rem 0 0.2rem;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--color-ink) 50%), linear-gradient(-45deg, transparent 50%, var(--color-ink) 50%);
+    background-position:
+      right 0.425rem center,
+      right 0.2rem center;
+    background-repeat: no-repeat;
+    background-size: 0.225rem 0.225rem;
+  }
+  .delay [data-knob='delay-months'] {
+    width: 3.2rem;
+  }
+}
 /* 英語の長い科目の名前は、2 行に分ける。動いた額が出ても消えても、高さが変わらないように、いつも分ける */
 @media (width <= 85rem) {
   .term dt:is([data-term='receivable'], [data-term='payable'], [data-term='advances']):lang(en) {
@@ -620,6 +681,12 @@
     width: min-content;
     flex-shrink: 0;
     white-space: normal;
+  }
+}
+/* その中でもいちばん狭い窓では、単位を少し小さくして、「Cash no change」と同じ行に入れる。入らないと 3 行になり、「入金の遅れ」の 3 行の題の下で切れる（設計書 8.8） */
+@media (width >= 48rem) and (width < 50rem) {
+  .told-head:lang(en) [data-part='moved'] > .text-xs {
+    font-size: 0.7rem;
   }
 }
 @media (width >= 48rem) and (width < 75rem) {
@@ -798,7 +865,8 @@
   input[type='range'] {
     height: 1.5rem;
   }
-  select {
+  select,
+  .delay button {
     min-height: 1.75rem;
   }
   .notice input {
