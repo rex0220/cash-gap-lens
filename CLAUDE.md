@@ -2,7 +2,7 @@
 
 Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が尽きるしくみをのぞくブラウザー教材（MIT ライセンス）。隣の `../z80-lens`・`../watch-lens`・`../engine-lens`・`../reactor-lens`・`../acoustic-lens` の姉妹作で、道具と画面の流儀をならう。
 
-- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）の v1.0.0 を 2026-12-30 に、Phase 2「長い開発（仕掛品）」の v1.1.0 を 2026-12-31 に、Phase 2b「見どころ」の v1.2.0 を 2027-01-01 に公開した（公開の記録は付録 B.12・B.19・B.24）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。作業中は Phase 3「入金の遅れ」（v1.3.0。Relativity Lens の画面より先。要件 2.1）。要件 0.23 と設計（設計書の 8 章、付録 G）は合意済みで、Codex の設計レビュー 4A も反映した（付録 C.17）。実装の 4「案内と README の残り、写真、公開の前の確かめ」は、Codex の実装レビュー 4B の反映まで終わった（付録 B.25〜B.28・C.18）。次は、オーナーの目での確かめ（REL-06）、その後に公開（8.13 の 5）。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真と、リンクの画像は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
+- **今の段階: Phase 0（計算。画面なし）と Phase 1（画面）の v1.0.0 を 2026-12-30 に、Phase 2「長い開発（仕掛品）」の v1.1.0 を 2026-12-31 に、Phase 2b「見どころ」の v1.2.0 を 2027-01-01 に、Phase 3「入金の遅れ」の v1.3.0 を 2027-01-02 に公開した（公開の記録は付録 B.12・B.19・B.24・B.29）。サイトは <https://rex0220.github.io/cash-gap-lens/>。main に push すると、GitHub で x64 の確かめが走り、通るとサイトが替わる（5.16）。公開した共有 URL は、後の版でも開けるようにする（SHR-01）。作業中のものは無い。その後の候補（大口の注文、納品の遅れ、在庫など。設計書の 4 章）に着手するかと、その順番は、オーナーが決める（要件 2.1）。着手のときに、要件から始める。** 画面の見本は `prototypes/phase1/layout.html`（使い捨て）。並びと操作の確かめは、同じ場所の `check-screen.mjs`・`check-hand.mjs`・`check-share.mjs`・`check-help.mjs`・`check-guide.mjs`、公開する形（`serve-site.mjs` で配る）の確かめは `check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`。README の写真と、リンクの画像は `photos.mjs` で撮る。段階が進んだら、この行を直す（短く保つ）。
 
 ## 文書
 
@@ -27,7 +27,7 @@ Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して
 - **言葉**: 簿記を知らない人に通じる言葉で書く。
 - **確かめる**: 作業の終わりに `npm run typecheck`・`npm run lint`・`npm test`・`npm run build` を動かし、結果をそのまま報告する。テストには要件の ID を書く。「実測」と書くのは、実際に測ったものだけ。
 - **並行作業**: ほかの Lens の重いテストと同時に走らせない。ほかの Lens のファイルは、読むだけにする。
-- **共有 URL の一覧**: `tests/urls/v1.0.0.txt` も、記録の控え `tests/records-v1.0.0.txt` も、7 つの実験の定義も、書き直さない（タグ v1.0.0 から。SHR-01）。v1.1.0 の分の `tests/urls/v1.1.0.txt`（246 件）と、足した 2 つの実験の定義も、書き直さない（タグ v1.1.0 から）。タグ v1.2.0 のコードで作った記録と解説の控え `tests/records-v1.2.0.txt` も、書き直さない。後の版の分は、別のファイルに足す。
+- **共有 URL の一覧**: `tests/urls/v1.0.0.txt` も、記録の控え `tests/records-v1.0.0.txt` も、7 つの実験の定義も、書き直さない（タグ v1.0.0 から。SHR-01）。v1.1.0 の分の `tests/urls/v1.1.0.txt`（246 件）と、足した 2 つの実験の定義も、書き直さない（タグ v1.1.0 から）。タグ v1.2.0 のコードで作った記録と解説の控え `tests/records-v1.2.0.txt` も、書き直さない。v1.3.0 の分の `tests/urls/v1.3.0.txt`（389 件）と、足した 2 つの実験の定義も、書き直さない（タグ v1.3.0 から）。後の版の分は、別のファイルに足す。
 - **依存**: 合意済みの npm の部品は `typescript`・`vitest`・`oxlint`・`@types/node` と、Phase 1 で足す 11 個（設計書 5.17 の P7）。ほかを足すときは、先にオーナーに確かめる。
 - **言語**: 文書・コメント・コミットのメッセージは日本語。README は日本語と英語。
 - **Git**: コミットと push は、オーナーが頼んだときだけ行う。main への push で、公開しているサイトが替わる（設計書 5.16）。
