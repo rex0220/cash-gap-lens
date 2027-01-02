@@ -47,6 +47,7 @@ export function readingsOf({ session: { run, before, position, reached }, isComp
   };
 }
 
+// v1.3.0 の一覧（tests/urls/v1.3.0.txt）は、いまの読み出しのまま。
 // v1.0.0 の一覧（tests/urls/v1.0.0.txt）は、開発の月数も仕掛品も無かったころの形で書いてある。書き直さずに、いまの読み出しを、その形にそろえて比べる（設計書 6.12）
 type FirstConditions = Omit<Conditions, 'developmentMonths' | 'delay'>;
 type FirstPlace = Omit<Place, 'balances'> & { readonly balances: Omit<Balances, 'workInProgress'> };

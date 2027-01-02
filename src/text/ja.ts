@@ -273,7 +273,7 @@ export const ja = {
     /** 遅れる代金（UI-25、設計書 8.8）。棒の右の額に添える字、図の下の説明、図の読み上げの名前と、行の名前に足す文。`due` は予定の月、`receipt` は入る月 */
     late: '遅れ',
     lateNote: (month: number, due: number, receipt: number): string => `白い縦の線は、${month} か月目の代金の予定（${due} か月目の月末）。入るのは ${receipt} か月目。`,
-    lateName: (month: number, amount: string, due: number, receipt: number): string => `。入金の遅れ: ${month} か月目の代金 ${amount} 万円。予定は ${due} か月目、入るのは ${receipt} か月目`,
+    lateName: (month: number, amount: string, due: number, receipt: number): string => `。遅れる代金: ${month} か月目の ${amount} 万円。予定は ${due} か月目、入るのは ${receipt} か月目`,
     lateRow: (due: number, receipt: number): string => `代金の予定は ${due} か月目、入るのは ${receipt} か月目。`,
   },
 

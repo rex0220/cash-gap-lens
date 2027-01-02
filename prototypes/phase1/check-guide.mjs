@@ -1,5 +1,5 @@
 // 使い方の案内を、本物の Chrome で、キーと、マウスと、指で使う（HLP-01〜04、設計書 5.13・5.15）。並びは check-help.mjs。
-// 1. 開く・閉じる・タブ・後ろ。2. 「はじめに」の 11 の手順を、案内の文から押すものの名前を読み、Tab と Enter と矢印のキーだけで通す。
+// 1. 開く・閉じる・タブ・後ろ。2. 「はじめに」の 13 の手順を、案内の文から押すものの名前を読み、Tab と Enter と矢印のキーだけで通す。
 // 3. 11 の実験を、見どころのとおりに、同じキーだけで進め、確かめることの答えが画面で読めるかを見る（REL-05）。結末を伏せる・出す・また伏せるも、本物のキーで見る（UI-19、P48）。
 // 使い方: check-screen.mjs と同じように配っておき、 node --import ./prototypes/phase1/hooks.mjs prototypes/phase1/check-guide.mjs [ja / en] [幅] [高さ]。窓を替えて、並べて動かせる
 import { createRun } from '../../src/engine/index.ts';
@@ -7,7 +7,7 @@ import { EXPERIMENTS } from '../../src/samples/index.ts';
 import { man, TEXTS } from '../../src/text/index.ts';
 import { launch } from './chrome.mjs';
 const [only, width = 1366, height = 768] = process.argv.slice(2), url = process.env.URL_OF_PAGE ?? 'http://127.0.0.1:4531/', q = JSON.stringify;
-const page = await launch(), WANT = (only ? 1 : 2) * 105 + 4; let bad = 0, good = 0; // 1 つの言語で 105 件（案内 51、見どころ 54）。ほかに、ライセンスの 3 つと、通信
+const page = await launch(), WANT = (only ? 1 : 2) * 109 + 4; let bad = 0, good = 0; // 1 つの言語で 109 件（案内 55、見どころ 54）。ほかに、ライセンスの 3 つと、通信
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const same = (what, now, want) => { if (q(now) === q(want)) good += 1; else { bad += 1; console.log(`✗ ${what}: ${q(now)}（あるはず: ${q(want)}）`); } };
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -175,7 +175,10 @@ async function followSteps(language) {
     async () => { names(9, X['late-payment-1'], T.veil.reveal); await choose(label, X['late-payment-1']); await showEnd(9); return [T.at(0, 'start', null), T.outcome.enough('116', [3]), T.gap.moved]; },
     // 月末ごとの額を覚えておく。4 か月目に、「前」と逆になる（EXP-05）
     async () => { names(10, X['long-1'], `~${C.step}`, C.units.month, C.step); await choose(label, X['long-1']); await press(C.units.month); await steps(10, remember); return [T.at(5, 'shortage', 'pay-cost'), T.story.topUp('80'), V.crossing(4, 1, 'after', '80', '0'), T.story.works]; },
-    async () => { names(11, T.gaze.open); early = String(await see(`return document.querySelectorAll('header option').length`)); const before = await behind(); await press(T.gaze.open); await rest(400); const r = await see(`const e = dialog.getBoundingClientRect(); return [Math.round(e.width), Math.round(e.height)]`); same('窓いっぱい', r, [Number(width), Number(height)]); await key('Escape', { ms: 150 }); same('Esc で戻る', [await behind(), await see(`return dialog`), await focused()], [before, null, T.gaze.open]); return [T.at(5, 'shortage', 'pay-cost')]; }, // 眺めても、いる所は変わらない
+    // 代金が 1 件だけ遅れる会社。単位は、10 の「1 か月」のまま（HLP-06）
+    async () => { names(11, X['delay-first-1'], C.step); await choose(label, X['delay-first-1']); await steps(11); return [T.at(3, 'shortage', 'pay-cost'), T.story.topUp('40'), T.story.toDelivery(1, '100', true)]; },
+    async () => { names(12, `~${TABS.tables}`, TABS.versus, V.toSplit.cash); await press(TABS.versus, '.values'); await press(V.toSplit.cash, '.values'); return [T.at(3, 'late', null), V.splitAt(T.in(3, 'late'), '140', '40')]; },
+    async () => { names(13, T.gaze.open); early = String(await see(`return document.querySelectorAll('header option').length`)); const before = await behind(); await press(T.gaze.open); await rest(400); const r = await see(`const e = dialog.getBoundingClientRect(); return [Math.round(e.width), Math.round(e.height)]`); same('窓いっぱい', r, [Number(width), Number(height)]); await key('Escape', { ms: 150 }); same('Esc で戻る', [await behind(), await see(`return dialog`), await focused()], [before, null, T.gaze.open]); return [T.at(3, 'late', null)]; }, // 眺めても、いる所は変わらない
   ];
   same('手順の数', guide.length, go.length);
   for (const [i, { result, numbers }] of guide.entries()) {

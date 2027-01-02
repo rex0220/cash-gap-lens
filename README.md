@@ -46,12 +46,15 @@ Every company here makes a profit on every order. The standard company starts wi
 
 ![The screen of “Long projects”, stopped in month 5 because cash has run short. In the figure of the gap on the left, the line of capital plus profit has risen to 240, the cash line has fallen to 0, and a ✕ is marked “80 short”. The explanation on the right has buttons that go back to the deliveries of orders waiting for payment, and to where the orders in progress came in](docs/images/long-en.png)
 
+![The screen of “Month 1 paid late”, stopped in month 3 because cash has run short. In the flow of deals on the left, the bar for the order of month 1 runs past the white vertical line at the end of the planned month and on to month 4, and is marked “+100 late”. In the table at the lower right, total profit is 60 for both “before” and “after”, while cash is 140 for “before” and 40 for “after”](docs/images/late-en.png)
+
 ## How this differs from a real company
 
 - All the numbers of the company are **made up** for the explanation. They do not describe a real company.
-- Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, bank transfer fees, late deliveries, payments along the way, late payments and bad debts are left out. The cash of the suppliers and customers is not calculated either.
+- Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, bank transfer fees, late deliveries, payments along the way and bad debts are left out. The cash of the suppliers and customers is not calculated either.
 - Only one company runs, with no score or ranking. You cannot load the data of a real company or export the books.
 - Sales and profit are counted all at once, at the delivery. In real accounting, depending on the contract and on what is made, sales can also be counted in line with progress ([ASBJ Statement No. 29](https://www.asb-j.jp/jp/wp-content/uploads/sites/4/lease_20240913_12.pdf) in Japan, paragraphs 38, 39 and 41, and [IFRS 15](https://eur-lex.europa.eu/eli/reg/2016/1905/oj), paragraphs 35, 38 and 39).
+- Only the money for 1 order that you choose can be late. It is assumed that all of it comes in later, with no interest. Delays of 2 or more orders and partial payments are not calculated. Even when money is late, sales and profit stay as they were counted at the delivery. In real accounting, the part that may never come in can also be estimated, taken off the sales not yet paid for, and counted as an expense ([ASBJ Statement No. 10](https://www.asb-j.jp/jp/wp-content/uploads/sites/4/ecl20261016_02.pdf) in Japan, paragraphs 14 and 28, and [IFRS 9](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-9-financial-instruments/), paragraphs 5.5.1, 5.5.8 and 5.5.15).
 - At the end of each month, money is assumed to come in before it goes out. In the opposite order, even the company with flat sales runs short.
 - What follows a shortage is a “what if”: it assumes that the missing amount was added as capital. That money is never paid back.
 - Whether there is enough cash is checked over 36 months only.

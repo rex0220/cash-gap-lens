@@ -8,7 +8,7 @@ import { decodeShare, encodeShare, type Shared } from '../src/share/url';
 import { FIGURES, SPANS, TABS } from '../src/share/view';
 import { createPlayer, openShared, reset } from '../src/ui/model/player';
 import { naive } from './naive';
-import { asFirst, asSecond, type FirstReadings, readingsOf, type SecondReadings } from './readings';
+import { asFirst, asSecond, type FirstReadings, type Readings, readingsOf, type SecondReadings } from './readings';
 
 // 公開した共有 URL を、どの CPU でも、後の版でも、同じ状態で開く（TST-05、SHR-01。設計書 5.15 の「共有 URL の一覧」）。
 // 一覧は scripts/write-urls.mjs が作る。タグを付けた後は書き直さない。ここが通らなくなったら、公開した URL も、同じ画面で開けなくなっている。
@@ -31,6 +31,8 @@ function listOf<T>(version: string): { readonly head: string; readonly lines: re
 const { head, lines: LINES } = listOf<FirstReadings>('v1.0.0');
 /** 開発が 2 か月以上の会社の入るもの。版 2 で書く（SHR-04） */
 const { head: longHead, lines: LONG } = listOf<SecondReadings>('v1.1.0');
+/** 代金が 1 件だけ遅れる会社の入るもの。版 3 で書く（SHR-05） */
+const { head: lateHead, lines: LATE } = listOf<Readings>('v1.3.0');
 const read = (text: string): Shared => {
   const result = decodeShare(text);
   if (!result.ok) throw new Error(`${result.problem}: ${text}`);
@@ -78,6 +80,8 @@ function matchesNaive(lines: readonly Line<Pick<FirstReadings, 'was'> & { readon
 type Spot = Omit<FirstReadings['at'], 'balances'> & { readonly balances: { readonly cash: number } };
 /** v1.1.0 の一覧の行の数 */
 const LONG_COUNT = 246;
+/** v1.3.0 の一覧の行の数 */
+const LATE_COUNT = 389;
 /** 見え方と単位の、すべての組 */
 const LOOKS = FIGURES.flatMap((figure) => TABS.flatMap((tab) => SPANS.flatMap((span) => [true, false].flatMap((isAhead) => ['transaction', 'month'].map((unit) => [figure, tab, span, isAhead, unit].join())))));
 
@@ -240,6 +244,83 @@ describe('v1.1.0 で足した、開発が長い会社の一覧（SHR-01・04、T
     const twice = (kind: string, payment: string, isBack: boolean): Set<string> => new Set(all.filter(({ now, at, to }) => now.loan?.repayMonth === at.month && at.kind === kind && at.payment === payment && at.position < to.position === isBack).map(({ now, at }) => JSON.stringify([now, at.month])));
     const [paid, repaid, back] = [new Set([...twice('top-up', 'pay-cost', false), ...twice('top-up', 'pay-cost', true)]), twice('top-up', 'repay', false), twice('shortage', 'repay', true)];
     expect([...repaid].filter((each) => paid.has(each) && back.has(each)).length).toBeGreaterThan(1);
+    has('見え方と単位の、すべての組', seen(({ view: { figure, tab, span, isAhead }, unit }) => [figure, tab, span, isAhead, unit].join()), LOOKS);
+  });
+});
+
+describe('v1.3.0 で足した、代金が遅れる会社の一覧（SHR-01・05、TST-05、設計書 8.12）', () => {
+  const all = LATE.map(({ readings }) => readings);
+  const isLate = ({ now, was }: Readings): boolean => now.delay !== null || (was !== null && was.delay !== null);
+
+  it('すべて版 3 で、開ける。読み出しが完全に同じで、書き直しても同じ文字になる。止まって開き、Reset で始まりに戻る', () => {
+    expect(lateHead).toMatch(/^# (arm64|x64)（Node\.js v/);
+    expect(LATE).toHaveLength(LATE_COUNT);
+    expect(new Set(LATE.map(({ text }) => text)).size).toBe(LATE.length);
+    for (const { text, readings } of LATE) {
+      expect([text.startsWith('v=3&'), isLate(readings)], text).toEqual([true, true]);
+      opens(text, readings, readingsOf);
+    }
+  });
+
+  it('月の終わりの現金と、不足の額と、足した元手は、エンジンとは別に書いた計算とも合う（TST-03、BIZ-13〜16）', () => {
+    expect(Object.entries(matchesNaive(LATE)).filter(([, each]) => each < 15)).toEqual([]);
+  });
+
+  it('1 か月の順の、「遅れた入金」を入れたどの隣どうしが入れ替わっても、一覧の読み出しと違う行が出る（BIZ-01・15）', () => {
+    const differs = ({ now, at, to }: Readings, order: typeof MONTH_ORDER): boolean => {
+      let run: Run;
+      try {
+        run = runInOrder(now, order);
+      } catch {
+        return true;
+      }
+      return [at, to].some(({ position, month, kind, balances }) => {
+        const record = run.records[position];
+        return record === undefined || JSON.stringify([record.month, record.kind, record.state.balances]) !== JSON.stringify([month, kind, balances]);
+      });
+    };
+    expect(all.filter((readings) => differs(readings, MONTH_ORDER))).toEqual([]);
+    const swapped = MONTH_ORDER.slice(1).map((kind, i) => {
+      const order = [...MONTH_ORDER];
+      order.splice(i, 2, kind, MONTH_ORDER[i]!);
+      return [`${MONTH_ORDER[i]!} と ${kind}`, all.filter((readings) => differs(readings, order)).length] as const;
+    });
+    expect(swapped).toHaveLength(8);
+    expect(swapped.filter(([, count]) => count < 5)).toEqual([]);
+  });
+
+  it('足した実験、遅れる代金と月数、ほかの条件との組、足りなくなり方、位置、見え方が、ひととおり入っている', () => {
+    const seen = (pick: (readings: Readings) => unknown): Set<unknown> => new Set(all.map(pick));
+    const has = (name: string, set: Set<unknown>, wanted: readonly unknown[]): void => expect([name, wanted.filter((each) => !set.has(each))]).toEqual([name, []]);
+    const find = (id: string | null): Readings['now'] | null => EXPERIMENTS.find((each) => each.id === id)?.conditions ?? null;
+    const added = EXPERIMENTS.filter(({ id }) => id === 'delay-first-1' || id === 'delay-sixth-1');
+    expect(added).toHaveLength(2);
+    has('実験と「前」', seen(({ now, was }) => JSON.stringify([now, was])), added.map(({ id, before }) => JSON.stringify([find(id), find(before)])));
+    const { deal, months } = CONDITION_RANGES.delay;
+    expect([deal.min, deal.max, months.min, months.max]).toEqual([1, 12, 1, 3]);
+    has('遅れる代金', seen(({ now }) => now.delay?.deal), Array.from({ length: 12 }, (_, i) => i + 1));
+    has('遅れの月数', seen(({ now }) => now.delay?.months), [1, 2, 3]);
+    has('「前」だけが遅れる組、いまだけが遅れる組、どちらも遅れる組、「前」が無いもの', seen(({ now, was }) => [now.delay !== null, was === null ? null : was.delay !== null].join()), ['false,true', 'true,false', 'true,true', 'true,']);
+    has('どちらも遅れる組の違い', seen(({ now, was }) => now.delay && was?.delay && [now.delay.deal === was.delay.deal, now.delay.months === was.delay.months].join()), ['true,false', 'false,true', 'true,true', 'false,false']);
+    has('前金・借入・長い開発との組', seen(({ now }) => now.delay && [now.advanceRate > 0, now.loan !== null, now.developmentMonths > 1].join()), ['true,false,false', 'false,true,false', 'false,false,true', 'true,false,true', 'true,true,true']);
+    has('「前」', seen(({ was, isComparing }) => (was === null ? '無い' : isComparing ? '比べている' : '比べていない')), ['無い', '比べている', '比べていない']);
+    const { loan, delay: _, ...ranges } = CONDITION_RANGES;
+    for (const [key, { min, max }] of Object.entries(ranges)) for (const who of ['now', 'was'] as const) has(`${who} の ${key} の端`, seen((readings) => readings[who]?.[key as keyof typeof ranges]), [min, max]);
+    for (const key of ['amount', 'repayMonth'] as const) has(`借入の ${key} の端`, seen(({ now }) => now.loan?.[key]), [loan[key].min, loan[key].max]);
+    has('入金の時期', seen(({ now }) => now.delay && now.receiptLag), [0, 1, 2]);
+
+    has('いる所', seen(({ at: { kind, payment } }) => [kind, payment].join(' ')), ['start ', 'order ', 'advance ', 'work ', 'deliver ', 'receive-late ', 'receive ', 'late ', 'borrow ', 'pay-cost ', 'repay ', 'shortage pay-cost', 'shortage repay', 'top-up pay-cost', 'top-up repay']);
+    has('月', seen(({ at }) => at.month), [0, 1, 36]);
+    // 遅れの残る間の不足と、そこで足した所。入るはずだった月から、入る月の前まで
+    const isWaiting = ({ now: { delay, developmentMonths, receiptLag }, at }: Readings): boolean => {
+      if (delay === null) return false;
+      const due = delay.deal + developmentMonths - 1 + receiptLag;
+      return at.month >= due && at.month < due + delay.months;
+    };
+    for (const kind of ['shortage', 'top-up'] as const) expect(new Set(all.filter((each) => each.at.kind === kind && isWaiting(each)).map(({ now }) => JSON.stringify(now))).size, kind).toBeGreaterThan(5);
+    // 同じ月に、遅れた入金と、予定どおりの入金がある所（BIZ-15）
+    const twice = all.filter(({ now, at }) => at.kind === 'receive-late' && all.some((other) => JSON.stringify(other.now) === JSON.stringify(now) && other.at.kind === 'receive' && other.at.month === at.month && other.at.position === at.position + 1));
+    expect(twice.length).toBeGreaterThan(5);
     has('見え方と単位の、すべての組', seen(({ view: { figure, tab, span, isAhead }, unit }) => [figure, tab, span, isAhead, unit].join()), LOOKS);
   });
 });

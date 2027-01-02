@@ -40,11 +40,11 @@ describe('README（GEN-04、REL-02）', () => {
     expect(BOTH.map((language) => links(readme(language)).filter((link) => link.startsWith('README')))).toEqual([['README.md'], ['README.ja.md']]);
   });
 
-  it('リポジトリの中へのリンクと、その言語の写真 3 枚が、実際にある', () => {
+  it('リポジトリの中へのリンクと、その言語の写真 4 枚が、実際にある', () => {
     for (const language of BOTH) {
       const inside = links(readme(language)).filter((link) => !link.startsWith('https:'));
       expect(inside.filter((link) => !existsSync(place(link)))).toEqual([]);
-      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['short', 'compare', 'long'].map((name) => `docs/images/${name}-${language}.png`));
+      expect(inside.filter((link) => link.startsWith('docs/images/'))).toEqual(['short', 'compare', 'long', 'late'].map((name) => `docs/images/${name}-${language}.png`));
     }
   });
 
@@ -60,8 +60,8 @@ describe('README（GEN-04、REL-02）', () => {
       expect(names.filter((name) => !screen.has(name))).toEqual([]);
       // かぎの中は、実験の名前、図の字、「前」と「後」、この教材の言葉
       const quoted = [...text.matchAll(/「([^」]+)」|“([^”]+)”/g)].map(([, ja, en]) => (ja ?? en)!);
-      const { 'growing-1': growing, 'early-receipt-1': early, 'long-1': long } = t.experiments;
-      expect(new Set(quoted)).toEqual(new Set([growing, early, long, t.gap.short('12'), t.gap.short('80'), t.guide.lead.replace(/: $/, ''), ...(language === 'ja' ? ['すき間', '前', '後'] : ['gap', 'what if', 'before', 'after'])]));
+      const { 'growing-1': growing, 'early-receipt-1': early, 'long-1': long, 'delay-first-1': late } = t.experiments;
+      expect(new Set(quoted)).toEqual(new Set([growing, early, long, late, `+100 ${t.flow.late}`, t.gap.short('12'), t.gap.short('80'), t.guide.lead.replace(/: $/, ''), ...(language === 'ja' ? ['すき間', '前', '後'] : ['gap', 'what if', 'before', 'after'])]));
       expect(text).not.toMatch(/モデル|見本|初めて|唯一|おすすめ|\bmodels?\b|\bsamples?\b|for the first time|the only\b/i);
       expect(text).not.toMatch(/統計|調査によ|件数|白書|法律|税法|statistic|survey|according to|\blaws?\b|regulation/i);
       // 倒産の話は、同じではないことだけ
@@ -85,12 +85,16 @@ describe('README（GEN-04、REL-02）', () => {
   });
 
   it('本物の会社との違い（要件 2.2、BIZ-01・06）と、仮の値であること、予測・診断・助言をしないことを書く（GEN-04）', () => {
-    for (const word of ['**仮の値**', '実在の会社のものではありません', '給料や家賃などの固定費、税、利息、できあがった品物の在庫、設備投資、手形、振込の手数料、納品の遅れ、開発の途中で受け取る代金、入金の遅れや貸し倒れは、計算しません', '売上と利益は、納品したときに、一度に数えます', '取引先の会社の現金も、計算しません', '点数や順位はありません', '実際の会社のデータを読み込むことも、帳簿を書き出すことも、できません', '入金が先、支払いが後', '足した元手は、返しません', '36 か月の中だけ', '予測したり、診断したりする道具ではありません', '経営や融資の助言もしません', '同じ 1 つの計算', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
-    for (const word of ['**made up**', 'do not describe a real company', 'Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, bank transfer fees, late deliveries, payments along the way, late payments and bad debts are left out', 'Sales and profit are counted all at once, at the delivery', 'The cash of the suppliers and customers is not calculated', 'no score or ranking', 'cannot load the data of a real company or export the books', 'money is assumed to come in before it goes out', 'never paid back', 'over 36 months only', 'not a tool for forecasting or diagnosing', 'no business or lending advice', 'one and the same calculation', 'not sent to a server']) expect(sectionOf('en', 3)).toContain(word);
+    for (const word of ['**仮の値**', '実在の会社のものではありません', '給料や家賃などの固定費、税、利息、できあがった品物の在庫、設備投資、手形、振込の手数料、納品の遅れ、開発の途中で受け取る代金、貸し倒れは、計算しません', '代金が遅れるのは、選んだ 1 件だけで、後で必ず全部入り、利息は付かないと決めています。2 件以上の遅れや、一部だけの入金は、計算しません。遅れても、売上と利益は、納品したときに数えたまま変えません', '売上と利益は、納品したときに、一度に数えます', '取引先の会社の現金も、計算しません', '点数や順位はありません', '実際の会社のデータを読み込むことも、帳簿を書き出すことも、できません', '入金が先、支払いが後', '足した元手は、返しません', '36 か月の中だけ', '予測したり、診断したりする道具ではありません', '経営や融資の助言もしません', '同じ 1 つの計算', 'サーバーに送りません']) expect(sectionOf('ja', 3)).toContain(word);
+    for (const word of ['**made up**', 'do not describe a real company', 'Fixed costs such as wages and rent, taxes, interest, inventory of finished goods, capital investment, promissory notes, bank transfer fees, late deliveries, payments along the way and bad debts are left out', 'Only the money for 1 order that you choose can be late. It is assumed that all of it comes in later, with no interest. Delays of 2 or more orders and partial payments are not calculated. Even when money is late, sales and profit stay as they were counted at the delivery', 'Sales and profit are counted all at once, at the delivery', 'The cash of the suppliers and customers is not calculated', 'no score or ranking', 'cannot load the data of a real company or export the books', 'money is assumed to come in before it goes out', 'never paid back', 'over 36 months only', 'not a tool for forecasting or diagnosing', 'no business or lending advice', 'one and the same calculation', 'not sent to a server']) expect(sectionOf('en', 3)).toContain(word);
     // 売上を数える時期の決まりは、元の基準の名前と項と、読める所へのリンクを付ける。項は、案内と同じ（REL-02、BIZ-10。設計書 6.11）
     const [asbj, ifrs] = ['https://www.asb-j.jp/jp/wp-content/uploads/sites/4/lease_20240913_12.pdf', 'https://eur-lex.europa.eu/eli/reg/2016/1905/oj'];
     expect(sectionOf('ja', 3)).toContain(`実際の会計では、契約や作るものによって、進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）](${asbj}) の 38・39・41 項、[IFRS 15](${ifrs}) の 35・38・39 項）。`);
     expect(sectionOf('en', 3)).toContain(`In real accounting, depending on the contract and on what is made, sales can also be counted in line with progress ([ASBJ Statement No. 29](${asbj}) in Japan, paragraphs 38, 39 and 41, and [IFRS 15](${ifrs}), paragraphs 35, 38 and 39).`);
+    // 入らないおそれのある代金の決まりも、同じ（REL-06、BIZ-16。設計書 8.11）
+    const [asbj10, ifrs9] = ['https://www.asb-j.jp/jp/wp-content/uploads/sites/4/ecl20261016_02.pdf', 'https://www.ifrs.org/issued-standards/list-of-standards/ifrs-9-financial-instruments/'];
+    expect(sectionOf('ja', 3)).toContain(`実際の会計では、入らないおそれのある分を見積もって、まだ入金されていない売上から引き、費用にすることもあります（[企業会計基準第 10 号（金融商品に関する会計基準）](${asbj10}) の 14・28 項、[IFRS 9](${ifrs9}) の 5.5.1・5.5.8・5.5.15 項）。`);
+    expect(sectionOf('en', 3)).toContain(`In real accounting, the part that may never come in can also be estimated, taken off the sales not yet paid for, and counted as an expense ([ASBJ Statement No. 10](${asbj10}) in Japan, paragraphs 14 and 28, and [IFRS 9](${ifrs9}), paragraphs 5.5.1, 5.5.8 and 5.5.15).`);
   });
 });
 
@@ -112,7 +116,7 @@ describe('README に書いた数（HLP-04）', () => {
   };
   /** 数と関わらない言い回しと、題名。画面の名前は、上のテストで比べている */
   const USUAL: Readonly<Record<Language, RegExp>> = {
-    ja: /Z80|1 命令ずつ|1 ビートずつ|取引を 1 件ずつ|1 か月ずつ|注文 1 件が 1 行|同じ 1 つの計算/g,
+    ja: /Z80|1 命令ずつ|1 ビートずつ|取引を 1 件ずつ|1 か月ずつ|注文 1 件が 1 行|同じ 1 つの計算|一部だけ/g,
     en: /Z80|one (?:instruction|beat|event) at a time|by one (?:event|month)|each order is one row|one and the same|first steps|the first event|are both in Japanese/g,
   };
 
@@ -154,6 +158,8 @@ describe('README に書いた数（HLP-04）', () => {
     const [lateMonth, backMonth] = [lateIn(sixth1).month - 1, lateIn(sixth1).month];
     expect([halted.month, lateIn(first1).month, endingOf(sixth1).kind, man(profitOf(halted))]).toEqual([3, 4, 'enough', man(profitOf(level.records.filter(({ month }) => month === 3).at(-1)!))]);
     expect(Array.from({ length: 36 }, (_, i) => i + 1).filter((month) => cashIn(sixth1, month) !== cashIn(level, month))).toEqual([lateMonth]);
+    // 写真 4: 「前」の、同じ所（3 か月目の支払いの前）の現金。1 か月目の代金は、予定どおり入っている
+    const paidFirst = level.records.findIndex(({ month, kind }) => month === halted.month && kind === 'pay-cost'), cashBefore = level.records[paidFirst - 1]!.state.balances.cash;
     // 写真 2: 「入金を早める」の 6 か月目の終わり
     const after = runOf('early-receipt-1').records.filter(({ month }) => month === 6).at(-1)!;
     const [early, deposit] = [lowestOf('early-receipt-1').lowest, lowestOf('advance-1').lowest];
@@ -162,12 +168,13 @@ describe('README に書いた数（HLP-04）', () => {
     const marks = limit.months;
 
     // 置いた所ごとに比べる。表は 1 行ずつ、写真の説明は 1 枚ずつ、ほかは文のまま。別の実験や、別の写真のものと取り違えても、落ちる
-    type Place = ExperimentId | 'short' | 'compare' | 'long' | 'rest';
+    type Place = ExperimentId | 'short' | 'compare' | 'long' | 'late' | 'rest';
     const words: Readonly<Record<Language, Readonly<Record<Place, readonly string[]>>>> = {
       ja: {
         short: [`「伸びる会社」が、${short.month} か月目に、現金が足りなくなって止まった`, `足した線が ${total} まで上がり、現金の線は ${man(short.shortage!.cash)} で`, `「${man(missing)} 足りない」とある。右に`, '3 つの表が並ぶ'],
         compare: ['「入金を早める」を、6 か月目の終わりまで進めて、「伸びる会社」と比べている', `「前」が ${short.month} か月目に丸の付いた ✕ で止まり、「後」の現金の線は ${man(after.state.balances.cash)} で`, `「前」が「${man(missing)} 足りない」、「後」が ${early} とある`],
         long: [`「開発が長い会社」が、${stopped.month} か月目に、現金が足りなくなって止まった`, `足した線が ${longTotal} まで上がり、現金の線は ${man(stopped.shortage!.cash)} まで下がって`, `「${man(stopped.shortage!.short)} 足りない」とある。右の解説に`],
+        late: [`「1 か月目の代金の遅れ」が、${halted.month} か月目に、現金が足りなくなって止まった`, `1 か月目の注文の棒が、予定の月末を示す白い縦の線を過ぎて、${lateIn(first1).month} か月目まで続き、「+${man(lateIn(first1).amount)} 遅れ」とある`, `利益の累計は「前」も「後」も ${man(profitOf(halted))} で、現金は「前」が ${man(cashBefore)}、「後」が ${man(halted.shortage!.cash)} とある`],
         'flat-1': [`売上は毎月 ${first}。現金は ${flat.months[0]} か月目の月末に ${flat.lowest} まで減り`],
         'growing-1': [`売上が${GROWS.ja}る。**${short.month} か月目に、${man(due)} の支払いに ${man(missing)} 足りない。** そのときの利益の累計は ${man(profitOf(short))} で、まだ入金されていない売上が ${man(short.state.balances.receivable)} ある`],
         'limit-1': [`毎月 20 ずつなら、${marks.join('・')} か月目の月末の現金がちょうど ${limit.lowest} になるが、支払える。21 ずつだと、${over.month} か月目に ${man(over.shortage!.short)} 足りない`],
@@ -179,12 +186,13 @@ describe('README に書いた数（HLP-04）', () => {
         'long-advance-1': [`同じ ${months} か月の開発でも、注文のときに代金の ${share}% を受け取れば足りる。月末の現金は、いちばん少ないときで ${ahead} |`],
         'delay-first-1': [`| ${TEXTS.ja.experiments['delay-first-1']} |`, `売上は毎月 ${first} で、${first1.conditions.delay!.deal} か月目の代金だけが、1 か月遅れて入る。**${halted.month} か月目に、${man(halted.shortage!.due)} の支払いに ${man(halted.shortage!.short)} 足りない。** そのときの利益の累計は ${man(profitOf(halted))} で、横ばいの会社と同じ。遅れた ${man(lateIn(first1).amount)} は、${lateIn(first1).month} か月目に全部入る |`],
         'delay-sixth-1': [`| ${TEXTS.ja.experiments['delay-sixth-1']} |`, `${sixth1.conditions.delay!.deal} か月目の代金だけが、1 か月遅れて入る。${lateMonth} か月目の月末の現金は、横ばいの会社の ${man(cashIn(level, lateMonth))} に対して ${man(cashIn(sixth1, lateMonth))} まで減るが、足りる。${backMonth} か月目には、どちらも ${man(cashIn(sixth1, backMonth))} になる`],
-        rest: [TESTED.ja, `${EXPERIMENTS.length} の実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
+        rest: [TESTED.ja, `${EXPERIMENTS.length} の実験`, '36 か月の終わりまで進むと', '動く会社は 1 つで', `初めの元手が ${capital}、初めの月の売上が ${first}、原価が売上の ${rate}% で、注文を受けた月に納品し、代金は翌々月末に入り、原価は当月末に払います`, '36 か月の中だけ', '進み具合に応じて数えることもあります（[企業会計基準第 29 号（収益認識に関する会計基準）] の 38・39・41 項、[IFRS 15] の 35・38・39 項）', '選んだ 1 件だけで', '2 件以上の遅れ', '（[企業会計基準第 10 号（金融商品に関する会計基準）] の 14・28 項、[IFRS 9] の 5.5.1・5.5.8・5.5.15 項）', '一度に数えます', 'Node.js 22.12 以上（23 と 25 を除く）', 'Node.js 24 で動かせます'],
       },
       en: {
         short: [`The screen of “Growing sales”, stopped in month ${short.month} because cash has run short`, `has risen to ${total}, the cash line is at ${man(short.shortage!.cash)}`, `marked “${man(missing)} short”`, 'and the three statements'],
         compare: ['“Getting paid sooner”, at the end of month 6, compared with “Growing sales”', `stop at a circled ✕ in month ${short.month}, while the cash line of “after” goes on at ${man(after.state.balances.cash)}`, `“${man(missing)} short” for “before” and ${early} for “after”`],
         long: [`The screen of “Long projects”, stopped in month ${stopped.month} because cash has run short`, `has risen to ${longTotal}, the cash line has fallen to ${man(stopped.shortage!.cash)}`, `marked “${man(stopped.shortage!.short)} short”`],
+        late: [`The screen of “Month 1 paid late”, stopped in month ${halted.month} because cash has run short`, `the bar for the order of month 1 runs past the white vertical line at the end of the planned month and on to month ${lateIn(first1).month}, and is marked “+${man(lateIn(first1).amount)} late”`, `total profit is ${man(profitOf(halted))} for both “before” and “after”, while cash is ${man(cashBefore)} for “before” and ${man(halted.shortage!.cash)} for “after”`],
         'flat-1': [`Sales stay at ${first} a month. Cash falls to ${flat.lowest} at the end of month ${flat.months[0]}`],
         'growing-1': [`${GROWS.en}. **In month ${short.month}, the company is ${man(missing)} short for a payment of ${man(due)}.** Its total profit is ${man(profitOf(short))} at that point, and ${man(short.state.balances.receivable)} of its sales have not been paid for yet`],
         'limit-1': [`With growth of 20 a month, cash is exactly ${limit.lowest} at the end of months ${marks.join(' and ')}, but every payment is made. With growth of 21, the company is ${man(over.shortage!.short)} short in month ${over.month}`],
@@ -196,7 +204,7 @@ describe('README に書いた数（HLP-04）', () => {
         'long-advance-1': [`Each order takes the same ${months} months, but there is enough cash when customers pay ${share}% with the order. The lowest month-end cash is ${ahead} |`],
         'delay-first-1': [`| ${TEXTS.en.experiments['delay-first-1']} |`, `Sales stay at ${first} a month, and only the money for month ${first1.conditions.delay!.deal} comes in a month late. **In month ${halted.month}, the company is ${man(halted.shortage!.short)} short for a payment of ${man(halted.shortage!.due)}.** Its total profit is ${man(profitOf(halted))} at that point, the same as with flat sales. All of the late ${man(lateIn(first1).amount)} comes in, in month ${lateIn(first1).month} |`],
         'delay-sixth-1': [`| ${TEXTS.en.experiments['delay-sixth-1']} |`, `Only the money for month ${sixth1.conditions.delay!.deal} comes in a month late. Cash at the end of month ${lateMonth} falls to ${man(cashIn(sixth1, lateMonth))}, against ${man(cashIn(level, lateMonth))} with flat sales, but there is enough. At the end of month ${backMonth}, both have ${man(cashIn(sixth1, backMonth))}`],
-        rest: [TESTED.en, 'the eleven experiments', 'the end of the 36 months', 'Only one company runs', 'Eleven experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
+        rest: [TESTED.en, 'the eleven experiments', 'the end of the 36 months', 'Only one company runs', 'Eleven experiments', `starts with ${capital} of capital in cash. Its sales are ${first} in the first month, and its costs are ${rate}% of sales. It delivers in the month of the order. Customers pay at the end of the second month after the delivery`, 'units of ¥10,000', 'over 36 months only', 'counted all at once', '([ASBJ Statement No. 29] in Japan, paragraphs 38, 39 and 41, and [IFRS 15], paragraphs 35, 38 and 39)', 'for 1 order that you choose', 'of 2 or more orders', '([ASBJ Statement No. 10] in Japan, paragraphs 14 and 28, and [IFRS 9], paragraphs 5.5.1, 5.5.8 and 5.5.15)', 'Node.js 22.12 or later (except 23 and 25)', 'run it with Node.js 24.'],
       },
     };
     expect([flat.months.length, STANDARD.costRate, sooner.shortage!.payment, EXPERIMENTS.length, first1.conditions.delay!.months, sixth1.conditions.delay!.months]).toEqual([1, 80, 'repay', 11, 1, 1]);
@@ -205,8 +213,8 @@ describe('README に書いた数（HLP-04）', () => {
 
     /** 置いた所。表の行は実験の名前で、写真の説明はファイルの名前で決める */
     const placeOf = (line: string, language: Language): Place => {
-      const photo = /^!\[.*\]\(docs\/images\/(short|compare|long)-/.exec(line)?.[1];
-      return photo === 'short' || photo === 'compare' || photo === 'long' ? photo : (EXPERIMENTS.find(({ id }) => line.startsWith(`| ${TEXTS[language].experiments[id]} |`))?.id ?? 'rest');
+      const photo = /^!\[.*\]\(docs\/images\/(short|compare|long|late)-/.exec(line)?.[1];
+      return photo === 'short' || photo === 'compare' || photo === 'long' || photo === 'late' ? photo : (EXPERIMENTS.find(({ id }) => line.startsWith(`| ${TEXTS[language].experiments[id]} |`))?.id ?? 'rest');
     };
     /** 正しくない所。書いてあるはずの文が無いか、確かめていない数が残っている */
     const wrongIn = (language: Language, source: string): readonly string[] => {
@@ -224,7 +232,7 @@ describe('README に書いた数（HLP-04）', () => {
       // どの 2 つの実験の説明、どの 2 枚の写真の説明を取り違えても、見つける
       const lines = text.split('\n');
       const at = lines.flatMap((line, i) => (placeOf(line, language) === 'rest' ? [] : [i]));
-      expect(at).toHaveLength(EXPERIMENTS.length + 3);
+      expect(at).toHaveLength(EXPERIMENTS.length + 4);
       const bodyOf = (line: string): RegExpExecArray => /^(\| [^|]+ \| |!\[)(.*?)( \||\]\(docs\/.*)$/.exec(line)!;
       for (const i of at) {
         for (const j of at.filter((each) => each > i && lines[each]![0] === lines[i]![0])) {

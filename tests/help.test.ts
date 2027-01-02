@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CONDITION_RANGES, type Conditions, createRun, divergenceOf, gapOf, growthLimit, parseConditions, type Run, type TransactionRecord } from '../src/engine';
+import { CONDITION_RANGES, type Conditions, createRun, divergenceOf, dueMonthOf, gapOf, growthLimit, parseConditions, type Run, type TransactionRecord } from '../src/engine';
 import { endingOf, explain } from '../src/explain';
 import { type ExperimentId, EXPERIMENTS } from '../src/samples';
 import { SPANS } from '../src/share/view';
@@ -58,19 +58,25 @@ describe('案内の文（HLP-04）', () => {
     for (const [language, word] of [['ja', /倒産/], ['en', /bankrupt/i]] as const) expect(stringsOf(HELP_TEXTS[language]).filter(([, text]) => word.test(text)).map(([path]) => path)).toEqual(['.about.1.rows.6.1', '.about.3.rows.0.0', '.about.3.rows.0.1']);
   });
 
-  it('統計と制度の話は、売上を数える時期の 1 か所だけ。元の基準の名前と項を、出典として書く（REL-02、BIZ-10）', () => {
+  it('統計と制度の話は、売上を数える時期と、入らないおそれのある代金の 2 か所だけ。元の基準の名前と項を、出典として書く（REL-02・06、BIZ-10・16）', () => {
     const RULES = /統計|調査によ|件数|白書|法律|会社法|税法|基準|%の(?:会社|企業)|statistic|survey|according to|\blaws?\b|regulation|\bstandards?\b|IFRS|ASBJ/i;
     for (const language of BOTH) {
       const all = stringsOf(HELP_TEXTS[language]);
-      expect(all.filter(([, text]) => RULES.test(text)).map(([path]) => path)).toEqual(['.about.0.rows.3.2']);
-      // 実際の会計の話は、その行と、しないことの行だけ。いつもそうだとは書かない
-      expect(all.filter(([, text]) => /実際の会計|進み具合|real accounting|in line with progress/i.test(text)).map(([path]) => path)).toEqual(['.about.0.rows.3.1', '.about.1.rows.4.1']);
+      expect(all.filter(([, text]) => RULES.test(text)).map(([path]) => path)).toEqual(['.about.0.rows.3.2', '.about.0.rows.7.2']);
+      // 実際の会計の話は、その 2 行と、しないことの行だけ。いつもそうだとは書かない
+      expect(all.filter(([, text]) => /実際の会計|進み具合|real accounting|in line with progress/i.test(text)).map(([path]) => path)).toEqual(['.about.0.rows.3.1', '.about.0.rows.7.1', '.about.1.rows.4.1']);
       expect(HELP_TEXTS[language].about[0]!.rows[3]![1]).toMatch(/契約や作るものによって、進み具合に応じて数えることもあります|depending on the contract and on what is made, sales can also be counted in line with progress/);
+      expect(HELP_TEXTS[language].about[0]!.rows[7]![1]).toMatch(/入らないおそれのある分を見積もって、売掛金から引き、費用にすることもあります|the part that may never come in can also be estimated, taken off accounts receivable, and counted as an expense/);
     }
     // 項の番号は、元の基準を読んで確かめた（設計書 6.11）。README と同じ
     expect(BOTH.map((language) => HELP_TEXTS[language].about[0]!.rows[3]![2])).toEqual([
       '出典: 企業会計基準第 29 号「収益認識に関する会計基準」の 38・39・41 項、国際的な会計基準の IFRS 15 の 35・38・39 項。',
       'Sources: IFRS 15 “Revenue from Contracts with Customers”, paragraphs 35, 38 and 39, and in Japan, ASBJ Statement No. 29 “Accounting Standard for Revenue Recognition”, paragraphs 38, 39 and 41.',
+    ]);
+    // 設計書 8.11
+    expect(BOTH.map((language) => HELP_TEXTS[language].about[0]!.rows[7]![2])).toEqual([
+      '出典: 企業会計基準第 10 号「金融商品に関する会計基準」の 14・28 項、国際的な会計基準の IFRS 9 の 5.5.1・5.5.8・5.5.15 項。',
+      'Sources: IFRS 9 “Financial Instruments”, paragraphs 5.5.1, 5.5.8 and 5.5.15, and in Japan, ASBJ Statement No. 10 “Accounting Standard for Financial Instruments”, paragraphs 14 and 28.',
     ]);
   });
 
@@ -178,14 +184,16 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
   it('予測や診断に使えないこと、助言をしないことを、前文に書く。対象外（要件 2.2）を、漏れなく書く', () => {
     for (const [language, words] of [['ja', ['仮のもの', '自分の会社の予測や診断には使えません', '経営や融資の助言もしません']], ['en', ['made up', 'cannot forecast or diagnose your own company', 'no business or lending advice']]] as const) for (const word of words) expect(HELP_TEXTS[language].start.intro).toContain(word);
     const left = (language: Language): string => allOf(HELP_TEXTS[language].about[1]);
-    for (const word of ['固定費', '給料や家賃', '税', '利息', 'できあがった品物の在庫', '設備投資', '手形', '振込の手数料', '入金の遅れ', '貸し倒れ', '納品の遅れ', '中間金', '進み具合に応じて売上を数えることも、しません', 'ほかの会社', '点数や順位', '実際の会社のデータを読み込む', '帳簿を書き出す', '実在の会社や倒産を、再現したものではありません', '取引先の会社の現金は、計算していません']) expect(left('ja')).toContain(word);
-    for (const word of ['Fixed costs', 'wages and rent', 'taxes', 'interest', 'Inventory of finished goods', 'capital investment', 'Promissory notes', 'transfer fees', 'Late payments', 'bad debts', 'Late deliveries', 'payments along the way', 'Sales are never counted in line with progress', 'Other companies', 'score or ranking', 'load the data of a real company', 'export the books', 'does not reproduce any real company or bankruptcy', 'The cash of other companies is not calculated']) expect(left('en')).toContain(word);
+    for (const word of ['固定費', '給料や家賃', '税', '利息', 'できあがった品物の在庫', '設備投資', '手形', '振込の手数料', '入らなくなること（貸し倒れ）も、一部だけが入ることも、ありません', '2 件以上が遅れることも、遅れた代金に利息が付くことも、ありません', '納品の遅れ', '中間金', '進み具合に応じて売上を数えることも、しません', 'ほかの会社', '点数や順位', '実際の会社のデータを読み込む', '帳簿を書き出す', '実在の会社や倒産を、再現したものではありません', '取引先の会社の現金は、計算していません']) expect(left('ja')).toContain(word);
+    for (const word of ['Fixed costs', 'wages and rent', 'taxes', 'interest', 'Inventory of finished goods', 'capital investment', 'Promissory notes', 'transfer fees', 'never lost (bad debts), and it never comes in only in part', 'never happens to 2 or more orders, and late money earns no interest', 'Late deliveries', 'payments along the way', 'Sales are never counted in line with progress', 'Other companies', 'score or ranking', 'load the data of a real company', 'export the books', 'does not reproduce any real company or bankruptcy', 'The cash of other companies is not calculated']) expect(left('en')).toContain(word);
+    // v1.3.0 から計算する入金の遅れが、しないことの行の名前に残っていない（HLP-06）
+    for (const language of BOTH) for (const [name] of HELP_TEXTS[language].about[1]!.rows) expect(name).not.toMatch(/入金の遅れ|late payment/i);
   });
 
-  it('仮の決まり（BIZ-01〜06・08〜12）と、0 より下・不足の読み方（5.13）を、すべて書く', () => {
+  it('仮の決まり（BIZ-01〜06・08〜16）と、0 より下・不足の読み方（5.13）を、すべて書く', () => {
     const rules = (language: Language): string => allOf(HELP_TEXTS[language].about[0]);
-    for (const word of ['受注、前金の入金、開発を進める（開発が 2 か月以上のときだけ）、納品、月末の入金、借入、原価の支払い、借入の返済の順', '月末は、入金を先、支払いを後に', '注文の額は、毎月、伸びの分だけ増えます', '注文の額に [原価の割合] を掛けた額', '額が 0 の取引は、飛ばします', '注文を受けた月に、一度だけ受け取ります', '前の注文ができていなくても待たず、重ねて作ります', '納品まで、毎月同じ額ずつ出ます。開発の月数で割って、100 円に満たない分は切り捨て、残りは、納品の月に足します', '36 か月の終わりに納品していない注文は、作りかけのまま残ります', '売上と利益は、納品したときに、一度に数えます。それまでに出た原価は、費用にせず、仕掛品とします', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
-    for (const word of ['Order, deposit received, work done (only with projects of 2 months or more), delivery, month-end cash receipt, borrowing, cost payment, loan repayment', 'money comes in before any payment is made', 'The amount of the order goes up every month by the growth', 'the amount of the order times the [Cost ratio]', 'Events with an amount of 0 are skipped', 'received only once, in the month of the order', 'without waiting until earlier orders are finished', 'The same amount of cost arises every month until the delivery. The cost is divided by the number of months, rounded down to a multiple of ¥100, and the remainder is added in the month of the delivery', 'Orders that are not delivered by the end of month 36 stay in progress', 'counted all at once, at the delivery. Until then, the costs are not an expense but work in progress', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
+    for (const word of ['受注、前金の入金、開発を進める（開発が 2 か月以上のときだけ）、納品、遅れた入金（[遅れる代金] を選んだときだけ）、月末の入金、借入、原価の支払い、借入の返済の順です。遅れる注文の、予定の月には、月末の入金の代わりに、入金の遅れを記録します', '[遅れる代金] に選んだ注文の代金だけです。前金は、遅れません。遅れた代金は、後で必ず全部入り、利息は付きません。売上も利益も、納品したときに数えたまま、変えません', '月末は、入金を先、支払いを後に', '注文の額は、毎月、伸びの分だけ増えます', '注文の額に [原価の割合] を掛けた額', '額が 0 の取引は、飛ばします', '注文を受けた月に、一度だけ受け取ります', '前の注文ができていなくても待たず、重ねて作ります', '納品まで、毎月同じ額ずつ出ます。開発の月数で割って、100 円に満たない分は切り捨て、残りは、納品の月に足します', '36 か月の終わりに納品していない注文は、作りかけのまま残ります', '売上と利益は、納品したときに、一度に数えます。それまでに出た原価は、費用にせず、仕掛品とします', '一部だけを払うことは、しません', '足した元手は、その後も返しません']) expect(rules('ja')).toContain(word);
+    for (const word of ['Order, deposit received, work done (only with projects of 2 months or more), delivery, late receipt (only when an order is chosen in [Late receipt]), month-end cash receipt, borrowing, cost payment, loan repayment. In the planned month of the late order, an overdue receipt is recorded in place of the month-end cash receipt', 'Only the money for the order chosen in [Late receipt] is late. A deposit is never late. The late money always comes in later, in full, and no interest is added. Sales and profit stay as they were counted at the delivery', 'money comes in before any payment is made', 'The amount of the order goes up every month by the growth', 'the amount of the order times the [Cost ratio]', 'Events with an amount of 0 are skipped', 'received only once, in the month of the order', 'without waiting until earlier orders are finished', 'The same amount of cost arises every month until the delivery. The cost is divided by the number of months, rounded down to a multiple of ¥100, and the remainder is added in the month of the delivery', 'Orders that are not delivered by the end of month 36 stay in progress', 'counted all at once, at the delivery. Until then, the costs are not an expense but work in progress', 'never pays only a part', 'is not paid back later']) expect(rules('en')).toContain(word);
     const reading = (language: Language): string => allOf(HELP_TEXTS[language].about.slice(2));
     for (const word of ['すべて返すとしたら、足りない分', '受け取った前金を返すことも、含みます', '支払えないことと、倒産は、同じではありません', '36 か月の中で調べた結果']) expect(reading('ja')).toContain(word);
     for (const word of ['if all accounts payable, unearned revenue and loans were paid back now', 'includes giving back deposits', 'is not the same as bankruptcy', 'checked over 36 months']) expect(reading('en')).toContain(word);
@@ -224,9 +232,16 @@ describe('案内の中身（HLP-02、GEN-04・05）', () => {
 
   it('「ことば」に、用語（要件 0.1）と、画面に出る専門の言葉がある', () => {
     const names = (language: Language): string => HELP_TEXTS[language].words.flatMap(({ rows }) => rows.map(([name, text]) => `${name} ${text}`)).join('\n');
-    for (const word of ['元手', '初めの元手', '売掛金', '買掛金', '前受金', 'すき間', '伸び', '当月末・翌月末・翌々月末', '取引', '不足', '最少の現金', '資本金', '借入金', '原価', '売上原価', '仕掛品（作りかけ）', '開発の月数', '黒字', '仕訳', '借方・貸方', '損益計算書', '貸借対照表', '現金の動き', '分かれ目', '仮の続き', '受注']) expect(names('ja')).toContain(word);
+    for (const word of ['元手', '初めの元手', '売掛金', '買掛金', '前受金', '予定の月', '入金の遅れ・遅れた入金', '遅れている代金も、入るまでは、売掛金のまま', 'すき間', '伸び', '当月末・翌月末・翌々月末', '取引', '不足', '最少の現金', '資本金', '借入金', '原価', '売上原価', '仕掛品（作りかけ）', '開発の月数', '黒字', '仕訳', '借方・貸方', '損益計算書', '貸借対照表', '現金の動き', '分かれ目', '仮の続き', '受注（注文を受けること）と、入金の遅れでは、どちらも動きませんが、取引に数えます']) expect(names('ja')).toContain(word);
     const { accounts } = TEXTS.en.story;
-    for (const word of [accounts.receivable, accounts.payable, 'unearned revenue', accounts.loan, accounts.workInProgress, 'Costs', 'cost of goods sold', 'Length of a project', 'Capital', 'Starting capital', 'Gap', 'Growth', 'Event', 'shortage', 'Lowest cash', 'Journal entry', 'Debit, credit', 'Income statement', 'Balance sheet', 'Cash flow', 'Split', 'What if', 'profitable', 'Deposit']) expect(names('en')).toContain(word);
+    for (const word of [accounts.receivable, accounts.payable, 'unearned revenue', 'Planned month', 'Receipt overdue, late receipt', 'Money that is late also stays here until it comes in', accounts.loan, accounts.workInProgress, 'Costs', 'cost of goods sold', 'Length of a project', 'Capital', 'Starting capital', 'Gap', 'Growth', 'Event', 'shortage', 'Lowest cash', 'Journal entry', 'Debit, credit', 'Income statement', 'Balance sheet', 'Cash flow', 'Split', 'What if', 'profitable', 'Deposit', 'An order and an overdue receipt move neither, but they are counted as events']) expect(names('en')).toContain(word);
+    // 帳簿の動かない取引は、その 2 つだけ（BIZ-14）
+    const { conditions } = EXPERIMENTS.find(({ id }) => id === 'delay-first-1')!;
+    expect(new Set(createRun(conditions).records.filter(({ kind, entry }) => entry === null && kind !== 'shortage').map(({ kind }) => kind))).toEqual(new Set(['order', 'late']));
+    // 取引の流れの、遅れた代金の棒と、予定の月の線（UI-25）。図そのものは flow.test.ts
+    const flow = (language: Language): string => stringsOf(HELP_TEXTS[language]).map(([, text]) => text).find((text) => /1 行で描きます|drawn as one row/.test(text))!;
+    expect(flow('ja')).toContain('代金が遅れる注文では、上の段が、実際に入る月まで続き、予定の月末に、白い縦の線が付きます');
+    expect(flow('en')).toContain('For an order whose money is late, the upper bar runs on to the month when it really comes in, and a white vertical line marks the end of the planned month');
   });
 });
 
@@ -351,7 +366,19 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     expect(owed).toBe(paidIn[3]);
     const incomeAt = player.session.run.records.find(({ kind }) => kind === 'receive')!.month;
     says('.start.steps.9', ['を 5 回押します', `納品まで、${months1} か月かかる`, '3 か月目までは、点線の「前」より多いのに、4 か月目に逆', '原価が 4 か月目まで増えていく', `入り始めるのは ${incomeAt} か月目`, `${halted.month} か月目に、${man(owed)} の支払いに ${man(lacks)} 足りず`, `利益の累計は ${profitAt(halted)} で`], ['5 times', `takes ${months1} months from the order to the delivery`, 'Up to month 3, its month-end cash is higher than the dashed “before”, but it is the other way round in month 4', 'keep growing up to month 4', `no money comes in until month ${incomeAt}`, `In month ${halted.month}, the company stops, ${man(lacks)} short for a payment of ${man(owed)}`, `total profit is ${profitAt(halted)}`]);
-    says('.start.steps.10', [`${EXPERIMENTS.length} の実験`], [`the ${EXPERIMENTS.length} experiments`]);
+
+    // 代金が 1 件だけ遅れる会社。足りない所まで進めてから、「前」と分かれた「入金の遅れ」へ移る（HLP-06、P59）
+    player = setUnit(open(open(createPlayer(), 'flat-1'), 'delay-first-1'), 'month');
+    const stuck = go(3), { due: bill, short: lack } = stuck.shortage!, level2 = comparedWith(player)!;
+    const { deal: lateDeal, months: lateBy } = conditionsOf('delay-first-1').delay!;
+    expect([stuck.kind, profitAt(stuck)]).toEqual(['shortage', profitAt(endOf(level2, stuck.month))]);
+    says('.start.steps.10', ['を 3 回押します', `${lateDeal} か月目の代金だけが、${lateBy} か月遅れて`, `${stuck.month} か月目に、${man(bill)} の支払いに ${man(lack)} 足りず`, `利益の累計は ${profitAt(stuck)} で、「前」と同じ`], ['3 times', `the money for month ${lateDeal} comes in ${lateBy} month late`, `In month ${stuck.month}, the company stops, ${man(lack)} short for a payment of ${man(bill)}`, `total profit is ${profitAt(stuck)}, the same as for “before”`]);
+    player = toDivergence(player, 'cash');
+    const overdue = recordOf(player.session), apart = divergenceOf(player.session.run, level2, 'cash')!;
+    const comes = player.session.run.records.find(({ kind }) => kind === 'receive-late')!;
+    expect([overdue.kind, overdue.deal, comes.amount, divergenceOf(player.session.run, level2, 'profit')]).toEqual(['late', lateDeal, overdue.amount, null]);
+    says('.start.steps.11', [`${overdue.month} か月目の「${TEXTS.ja.kinds.late}」へ`, `${lateDeal} か月目の代金 ${man(overdue.amount)} が入らない`, `現金は ${man(apart.after)} で、「前」の ${man(apart.before)} より少なく`, `遅れた ${man(comes.amount)} は、${comes.month} か月目の月末に全部入り`, `${stuck.month} か月目の支払いには、間に合いません`], [`“${TEXTS.en.kinds.late}” in month ${overdue.month}`, `the ${man(overdue.amount)} for month ${lateDeal} does not come in`, `cash is ${man(apart.after)}, less than the ${man(apart.before)} of “before”`, `All of the late ${man(comes.amount)} comes in at the end of month ${comes.month}`, `the payment in month ${stuck.month}`]);
+    says('.start.steps.12', [`${EXPERIMENTS.length} の実験`], [`the ${EXPERIMENTS.length} experiments`]);
   },
   '実験で分かること（EXP-02〜08）': () => {
     const row = (index: number, ja: readonly string[], en: readonly string[]): void => says(`.start.experiments.rows.${index}`, ja, en);
@@ -464,13 +491,13 @@ const CHECKS: Readonly<Record<string, () => void>> = {
       expect(limit.kind === 'limit' && [limit.growth, Array.from({ length: limit.growth / MAN + 2 }, (_, i) => isShort(conditions, i)).indexOf(true)]).toEqual([limit.kind === 'limit' && limit.growth, (limit.kind === 'limit' ? limit.growth : 0) / MAN + 1]);
     }
     says('.words.0.rows.11', ['伸びを 0 から 1 ずつ上げていき、36 か月の中で足りなくなる、1 つ手前'], ['raised from 0 in steps of 1', 'within 36 months']);
-    says('.words.1.rows.4', ['1 か月後の月の終わり、2 か月後の月の終わり'], ['0 mo, 1 mo, 2 mo']);
+    says('.words.1.rows.6', ['1 か月後の月の終わり、2 か月後の月の終わり'], ['0 mo, 1 mo, 2 mo']);
     // 入金は納品した月から、支払いは原価が出た月から数える（BIZ-08・11）
     const long = runOf('long-1');
     const { developmentMonths, receiptLag, paymentLag } = long.conditions;
     expect(long.records.filter(({ kind }) => kind === 'receive').every(({ month, deal }) => month === deal! + developmentMonths - 1 + receiptLag)).toBe(true);
     expect([paymentLag, long.records.find(({ kind }) => kind === 'pay-cost')!.month]).toEqual([0, 1]);
-    says('.words.1.rows.4', ['[入金] は納品した月から、[支払い] は原価が出た月から'], ['[Paid in] counts from the month of the delivery, and [Pay costs in] from the month in which the cost arises']);
+    says('.words.1.rows.6', ['[入金] は納品した月から、[支払い] は原価が出た月から'], ['[Paid in] counts from the month of the delivery, and [Pay costs in] from the month in which the cost arises']);
     expect(TEXTS.en.conditions.lags).toEqual(['0 mo', '1 mo', '2 mo']);
     for (const { conditions } of EXPERIMENTS) expect(man(conditions.firstSales)).toBe('100');
     for (const { conditions } of EXPERIMENTS) expect(createRun(conditions).records.find(({ kind }) => kind === 'order')).toMatchObject({ month: 1, amount: 100 * MAN });
@@ -478,7 +505,7 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     // どの条件でも、どの注文でも、利益が出る。毎月とは限らない（P34）
     expect(CONDITION_RANGES.costRate.max).toBeLessThan(100);
     // 注文は、毎月 1 件
-    const flat = runOf('flat-1');
+    const flat = runOf('flat-1'), flatConditions = conditionsOf('flat-1');
     expect(flat.records.filter(({ kind }) => kind === 'order').map(({ month }) => month)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
     says('.about.0.rows.1', ['毎月 1 件の注文'], ['one order every month']);
     // 開発 1 か月と 4 か月の、1 か月目の注文の納品（BIZ-08）
@@ -492,6 +519,27 @@ const CHECKS: Readonly<Record<string, () => void>> = {
     says('.about.0.rows.2', ['100 円に満たない分は切り捨て、残りは、納品の月に'], ['rounded down to a multiple of ¥100, and the remainder is added in the month of the delivery']);
     // 出典の項の番号は、上のテストで、文ごと比べている
     says('.about.0.rows.3', ['第 29 号', '38・39・41 項', 'IFRS 15 の 35・38・39 項'], ['IFRS 15', 'paragraphs 35, 38 and 39', 'No. 29', 'paragraphs 38, 39 and 41']);
+    says('.about.0.rows.7', ['第 10 号', '14・28 項', 'IFRS 9 の 5.5.1・5.5.8・5.5.15 項'], ['IFRS 9', 'paragraphs 5.5.1, 5.5.8 and 5.5.15', 'No. 10', 'paragraphs 14 and 28']);
+    // 前金 30% で、1 か月目の代金が 1 か月遅れる会社（BIZ-13〜16、P65）。[入金]・「前金」・「入金の遅れ」の 3 つの行が、どれも合う
+    const [late30, plain30] = [{ deal: 1, months: 1 }, null].map((delay) => createRun({ ...flatConditions, advanceRate: 30, delay })) as [Run, Run];
+    const incomeOf = (run: Run, deal: number): unknown => run.records.filter((each) => each.deal === deal && ['advance', 'receive', 'late', 'receive-late'].includes(each.kind)).map(({ month, kind, amount }) => [month, kind, man(amount)]);
+    expect([incomeOf(plain30, 1), incomeOf(late30, 1), incomeOf(late30, 2)]).toEqual([[[1, 'advance', '30'], [3, 'receive', '70']], [[1, 'advance', '30'], [3, 'late', '70'], [4, 'receive-late', '70']], incomeOf(plain30, 2)]);
+    for (const kind of ['receive-late', 'late'] as const) expect(late30.records.filter((each) => each.kind === kind)).toHaveLength(1);
+    expect(Array.from({ length: 36 }, (_, i) => profitAt(endOf(late30, i + 1)))).toEqual(Array.from({ length: 36 }, (_, i) => profitAt(endOf(plain30, i + 1))));
+    // 同じ月に 2 件入るときは、遅れた代金が先（BIZ-15）。予定の月には、月末の入金の代わりに、入金の遅れだけがある
+    expect([3, 4].map((month) => late30.records.filter((each) => each.month === month && each.kind.startsWith('receive') || each.month === month && each.kind === 'late').map(({ kind, deal }) => `${kind} ${deal}`))).toEqual([['late 1'], ['receive-late 1', 'receive 2']]);
+    // 「予定の月」の行。予定どおりの代金は、その月の終わりに、遅れる代金だけは、それより後の月の終わりに入る（P73）
+    const paidAt = (run: Run, deal: number): number => run.records.find((each) => each.deal === deal && (each.kind === 'receive' || each.kind === 'receive-late'))!.month;
+    for (const id of ['delay-first-1', 'delay-sixth-1'] as const) {
+      const run = runOf(id), chosen = run.conditions.delay!.deal;
+      expect(Array.from({ length: 12 }, (_, i) => i + 1).filter((deal) => paidAt(run, deal) !== dueMonthOf(run.conditions, deal))).toEqual([chosen]);
+      expect(paidAt(run, chosen)).toBeGreaterThan(dueMonthOf(run.conditions, chosen));
+    }
+    expect(BOTH.map((language) => HELP_TEXTS[language].words[1]!.rows.filter(([name]) => /^(?:予定の月|Planned month)$/.test(name)).map(([, text]) => text))).toEqual([
+      ['代金が入る予定の月。納品した月と、[入金] の選び方で決まります。予定どおりなら、その月の終わりに入ります。[遅れる代金] に選んだ注文の代金だけは、それより後の月の終わりに入ります。'],
+      ['The month in which the money for an order is planned to come in. It depends on the month of the delivery and on [Paid in]. If it comes in as planned, it comes in at the end of that month. Only the money for the order chosen in [Late receipt] comes in at the end of a later month.'],
+    ]);
+    says('.about.1.rows.3', ['多くても 1 件だけ', '2 件以上が遅れる'], ['At most 1 order', '2 or more orders']);
     says('.about.0.rows.4', ['1 か月の順', '額が 0 の取引'], ['an amount of 0']);
     // 前金と借入の無い会社では、受注・納品・入金・支払いだけ。0 円の記録は無い
     expect([...new Set(flat.records.filter(({ month }) => month > 0).map(({ kind }) => kind))]).toEqual(['order', 'deliver', 'pay-cost', 'receive']);

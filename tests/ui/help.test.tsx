@@ -594,8 +594,8 @@ describe('手順（HLP-04）', () => {
     // 実験を選ぶ欄は、名前（「実験」）が狭い窓では見えないので、場所と役目で言う。題名の右か、すぐ下にあることは、Chrome で見る（check-screen.mjs。1J-04）
     const menu = screen.getByRole('combobox', { name: T.experiment });
     expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    const MENU = { ja: ['題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '同じ欄で', '題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で'], en: ['the Experiment menu next to the title', 'the Experiment menu next to the title', 'the same menu', 'the Experiment menu next to the title', 'the Experiment menu next to the title'] }[language];
-    expect([1, 8, 9, 10].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名のそばの、実験を選ぶ|同じ)欄で/g : /the (?:Experiment menu next to the title|same menu)/g) ?? [])).toEqual(MENU);
+    const MENU = { ja: ['題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '同じ欄で', '題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で', '題名のそばの、実験を選ぶ欄で'], en: ['the Experiment menu next to the title', 'the Experiment menu next to the title', 'the same menu', 'the Experiment menu next to the title', 'the Experiment menu next to the title', 'the Experiment menu next to the title'] }[language];
+    expect([1, 8, 9, 10, 11].flatMap((n) => steps[n - 1]![0].match(language === 'ja' ? /(?:題名のそばの、実験を選ぶ|同じ)欄で/g : /the (?:Experiment menu next to the title|same menu)/g) ?? [])).toEqual(MENU);
 
     // 10。開発が長い会社
     pushExperiment('long-1');
@@ -613,7 +613,20 @@ describe('手順（HLP-04）', () => {
     expect(region(T.story.title).textContent).toContain(T.story.works);
     tells(10, x['long-1'], `~${c.step}`, c.units.month, c.step);
 
-    // 11。眺めて、戻る
+    // 11〜12。代金が 1 件だけ遅れる会社と、「前」と分かれた所（HLP-06、P59）。単位は、10 の「1 か月」のまま
+    pushExperiment('delay-first-1');
+    pushSteps(11);
+    expect([here(), isOff(c.step), money(terms.cash), money(terms.profit)]).toEqual([at(3, 'shortage', 'pay-cost'), true, '40', '60']);
+    for (const name of [T.story.topUp('40'), T.story.toDelivery(1, '100', true)]) expect(within(region(T.story.title)).getByRole('button', { name: new RegExp(`^${name.replace(/[()+]/g, '\\$&')}`) })).toBeTruthy();
+    tells(11, x['delay-first-1'], c.step);
+    pushChoice(T.values.title, T.values.tabs.versus);
+    pushButton(v.toSplit.cash);
+    expect([here(), money(terms.cash), earlier(), money(terms.profit)]).toEqual([at(3, 'late'), '40', '140', '60']);
+    expect(region(T.values.title).textContent).toContain(v.splitAt(T.in(3, 'late'), '140', '40'));
+    expect(region(T.story.title).textContent).toMatch(language === 'ja' ? /4 か月目の月末に入る/ : /end of month 4/);
+    tells(12, `~${T.values.tabs.tables}`, T.values.tabs.versus, v.toSplit.cash);
+
+    // 13。眺めて、戻る
     const left = background();
     const time = clock();
     pushButton(T.gaze.open);
@@ -621,7 +634,7 @@ describe('手順（HLP-04）', () => {
     expect(part('gaze-name')).toBe(x['flat-1']);
     leaveGaze(language);
     expect([background() === left, clock() === time]).toEqual([true, true]);
-    tells(11, T.gaze.open);
-    expect(steps[10]![1]).toContain(`[${T.gaze.back}]`);
+    tells(13, T.gaze.open);
+    expect(steps[12]![1]).toContain(`[${T.gaze.back}]`);
   });
 });

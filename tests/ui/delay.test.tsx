@@ -154,17 +154,20 @@ describe('取引の流れ（UI-25、P57・P66、設計書 8.8）', () => {
   });
 
   it('図の読み上げの名前: 納品してから代金が入るまで、終わりに、額と、予定の月と、入る月を足す', () => {
-    const late = '。入金の遅れ: 1 か月目の代金 100 万円。予定は 3 か月目、入るのは 4 か月目';
+    // 予定の月より前から足すので、「入金の遅れ」（予定の月の終わりになってからの言葉。overdue も同じ）とは言わない（P74）
+    const late = { ja: '。遅れる代金: 1 か月目の 100 万円。予定は 3 か月目、入るのは 4 か月目', en: '. Late receipt: 100 for month 1, due in month 3, comes in month 4' };
     const points: readonly (readonly [month: number, kind: Kind])[] = [[1, 'order'], [1, 'deliver'], [3, 'late'], [4, 'deliver'], [4, 'receive-late']];
-    const said = points.map(([month, kind]) => {
-      showOn(LATE_FIRST, month, kind);
-      const name = nameOf();
-      cleanup();
-      return [name.endsWith(late), name.includes('遅れ')];
-    });
-    expect(said).toEqual([[false, false], [true, true], [true, true], [true, true], [false, false]]);
+    for (const language of ['ja', 'en'] as const) {
+      const said = points.map(([month, kind]) => {
+        showOn(LATE_FIRST, month, kind, { language });
+        const name = nameOf(language);
+        cleanup();
+        return [name.endsWith(late[language]), /遅れ|late|due/i.test(name), /入金の遅れ|overdue/i.test(name)];
+      });
+      expect(said, language).toEqual([[false, false, false], [true, true, false], [true, true, false], [true, true, false], [false, false, false]]);
+    }
     showOn(company({ developmentMonths: 2, advanceRate: 30, delay: { deal: 1, months: 3 } }), 4, 'late', { language: 'en' });
-    expect(nameOf('en')).toBe('Flow of deals (unit: ¥10,000). Sales not yet paid for: 3, 210 in total. Costs not yet paid: 2, 80 in total. Orders in progress: 1, costs so far 40. Receipt overdue: 70 for month 1, due in month 4, comes in month 7');
+    expect(nameOf('en')).toBe('Flow of deals (unit: ¥10,000). Sales not yet paid for: 3, 210 in total. Costs not yet paid: 2, 80 in total. Orders in progress: 1, costs so far 40. Late receipt: 70 for month 1, due in month 4, comes in month 7');
   });
 
   it('行の読み上げの名前にも、予定の月と、入る月を書く。ほかの注文には書かない', () => {
@@ -179,7 +182,7 @@ describe('取引の流れ（UI-25、P57・P66、設計書 8.8）', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 247, height: 173 } as DOMRect);
     showOn(company({ capital: 1000 * MAN, developmentMonths: 6, delay: { deal: 3, months: 3 } }), 10, 'late');
     expect(region(FLOW.ja).querySelectorAll('[data-part="amount"]').length).toBe(0);
-    expect([document.querySelectorAll('[data-part="due"]').length, part('late-note'), nameOf().endsWith('。入金の遅れ: 3 か月目の代金 100 万円。予定は 10 か月目、入るのは 13 か月目')]).toEqual([1, '白い縦の線は、3 か月目の代金の予定（10 か月目の月末）。入るのは 13 か月目。', true]);
+    expect([document.querySelectorAll('[data-part="due"]').length, part('late-note'), nameOf().endsWith('。遅れる代金: 3 か月目の 100 万円。予定は 10 か月目、入るのは 13 か月目')]).toEqual([1, '白い縦の線は、3 か月目の代金の予定（10 か月目の月末）。入るのは 13 か月目。', true]);
   });
 });
 

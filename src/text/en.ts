@@ -231,7 +231,7 @@ export const en: Text = {
     loan: 'The loan does not belong to any order, so it is not shown here.',
     late: 'late',
     lateNote: (month, due, receipt) => `White vertical line: the month ${month} money is due (end of month ${due}). It comes in month ${receipt}.`,
-    lateName: (month, amount, due, receipt) => `. Receipt overdue: ${amount} for month ${month}, due in month ${due}, comes in month ${receipt}`,
+    lateName: (month, amount, due, receipt) => `. Late receipt: ${amount} for month ${month}, due in month ${due}, comes in month ${receipt}`,
     lateRow: (due, receipt) => `The money is due in month ${due} and comes in month ${receipt}. `,
   },
 

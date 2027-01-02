@@ -26,12 +26,13 @@ codex exec -s read-only -o /tmp/cash-gap-lens-（回）.md "docs/codex-review-pr
 | 3A | Phase 2b「見どころ」の設計（`3668ee3`。設計書 0.43 の 7 章と付録 F、AD-28〜30、要件 0.17） | 「直せば進んでよい」。Major 8・Minor 4。反映済み（設計書の付録 C.15） |
 | 3B | Phase 2b の実装の 1〜3（`e42e17b..c9efc5f`。設計書 0.47、要件 0.18）。v1.2.0 の公開の前の、最後のレビュー | 「直せば進んでよい」。Major 3・Minor 2。反映済み（設計書の付録 C.16） |
 | 4A | Phase 3「入金の遅れ」の設計（`0e5b1ef`。設計書 0.53 の 8 章と付録 G、AD-31〜34、要件 0.21） | 「直せば進んでよい」。Major 4・Minor 4。反映済み（設計書の付録 C.17） |
+| 4B | Phase 3 の実装の 1〜4（`787dc96..954ebc6` と、まだコミットしていない実装の 4。設計書 0.59、要件 0.23）。v1.3.0 の公開の前の、最後のレビュー | 「直せば進んでよい」。Major 1・Minor 3。反映済み（設計書の付録 C.18） |
 
 ## 共通の指示
 
 あなたは、簿記と会社の資金繰り・TypeScript・テストの設計に詳しい、厳格なレビュアーです。Claude Code が書いた Cash Gap Lens の要件・設計・実装を、書いた人とは独立した目で確かめてください。
 
-Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が足りなくなるしくみをのぞく、ブラウザーの教材です。簿記を知らない人に見せます。Phase 0（計算）・Phase 1（画面）の v1.0.0 を 2026-12-30 に、Phase 2「長い開発（仕掛品）」の v1.1.0 を 2026-12-31 に、Phase 2b「見どころ」の v1.2.0 を 2027-01-01 に公開しました（<https://rex0220.github.io/cash-gap-lens/>）。いまは、次の Phase 3「入金の遅れ」（v1.3.0）の設計を書いた所で、**製品のコード（`src/`・`tests/`）は、公開した v1.2.0 と同じです**。先に進んでいるのは、文書だけです（push はしていない）。
+Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して、黒字なのに現金が足りなくなるしくみをのぞく、ブラウザーの教材です。簿記を知らない人に見せます。Phase 0（計算）・Phase 1（画面）の v1.0.0 を 2026-12-30 に、Phase 2「長い開発（仕掛品）」の v1.1.0 を 2026-12-31 に、Phase 2b「見どころ」の v1.2.0 を 2027-01-01 に公開しました（<https://rex0220.github.io/cash-gap-lens/>）。いまは、次の Phase 3「入金の遅れ」（v1.3.0）の実装がひととおり終わり、公開の前の、最後のレビューをする所です。**実装の 1〜3 はコミット済み、実装の 4（案内と README の残り、写真、v1.3.0 の共有 URL の一覧、確かめの道具）は、作業ツリーにあって、まだコミットしていません**（どちらも push していない）。
 
 - ファイルを書き換えないでください。読むことと、コマンドで確かめることだけをしてください。一時ファイルも作れないので、自分の計算は `node --input-type=module -e '…'` で動かしてください。隣で、ほかの作品の検査が動いていることがあります。計算は 1 つずつ、1 分以内で終わる大きさにしてください（全数が大きすぎれば、でたらめに選んだ条件で見る）。
 - 主張は、文書の文だけで判断せず、式の導き直し・計算・コードの実行で確かめてください。確かめられなかったことは「未確認」と書いてください。
@@ -49,7 +50,7 @@ Cash Gap Lens は、小さな会社の取引を 1 件ずつ進めて・戻して
 | `README.ja.md`・`README.md` | 公開するリポジトリの説明（日本語と英語）。写真は `docs/images/` |
 | `src/`・`tests/` | 製品のコードとテスト。計算は `src/engine/`、実験は `src/samples/`、解説の場面と結末の中身は `src/explain/`、見え方の値と共有 URL は `src/share/`、言葉と使い方の案内は `src/text/`、画面は `src/ui/`（`model/` は、React も DOM も使わない部分） |
 | `scripts/`・`.github/workflows/ci.yml` | 共有 URL の一覧を作る道具、公開するもの（`dist/`）の確かめ、確かめと公開のワークフロー |
-| `prototypes/phase1/` | 使い捨ての見本（`layout.html` など）と、確かめる道具。製品を調べるのは、`check-screen.mjs`（並び）、`check-hand.mjs`（本物の入力と時間）、`check-share.mjs`（共有 URL を開く・コピーする）、`check-help.mjs`・`check-guide.mjs`（案内の並びと、11 の手順）、`check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`（公開する形での、URL の一覧、指の操作、触れる所の大きさ）。README の写真を撮るのは `photos.mjs`。**Chrome が要るので、読み出し専用では動かない。読んで確かめる** |
+| `prototypes/phase1/` | 使い捨ての見本（`layout.html` など）と、確かめる道具。製品を調べるのは、`check-screen.mjs`（並び）、`check-hand.mjs`（本物の入力と時間）、`check-share.mjs`（共有 URL を開く・コピーする）、`check-help.mjs`・`check-guide.mjs`（案内の並びと、13 の手順）、`check-urls.mjs`・`check-touch.mjs`・`check-targets.mjs`（公開する形での、URL の一覧、指の操作、触れる所の大きさ）。README の写真を撮るのは `photos.mjs`。**Chrome が要るので、読み出し専用では動かない。読んで確かめる** |
 | `../array-lens/docs/architecture.md` | 手本にした姉妹作の設計書。5 章の「Array の 4.13 のとおり」や、7.8 の「Array Lens の 5.6 のとおり」は、ここを指す。Array Lens そのものはレビューしない |
 
 食い違いは、要件 → 設計書 → 企画書の順に優先する。
@@ -65,18 +66,18 @@ Phase 0 と Phase 1 は、0A から 1J までのレビューを受け、指摘�
 
 ### 前提
 
-- 要件の付録 A（A.1〜A.19）と、設計書 5.17・6.14・7.11・8.14・付録 C の裁定は、オーナーが合意した点。別の案の提案は要らない。ただし、理由に書いた事実や計算が誤っていれば指摘する。
+- 要件の付録 A（A.1〜A.20）と、設計書 5.17・6.14・7.11・8.14・付録 C の裁定は、オーナーが合意した点。別の案の提案は要らない。ただし、理由に書いた事実や計算が誤っていれば指摘する。
 - 要件 2.2 の対象外（固定費、税、利息、在庫、手形、納品の遅れ、中間金、進み具合に応じて売上を数える方法、貸し倒れとその見積もり、2 件以上の入金の遅れ、遅れた代金の利息、一部だけの入金など）は、承知のうえで省いている。省いたせいで、因果の説明が逆になる・誤解を招くものがあれば指摘する。
 - 会社の数値は、どれも仮の値。実際の会社に近いかどうかは問わない。
-- v1.0.0・v1.1.0・v1.2.0 は公開した。共有 URL の約束（SHR-01）により、`tests/urls/` の 2 つの一覧（167 件と 246 件、合わせて 413 件）と、9 つの実験の定義と並びは、書き直さない。公開した画面と文の、好みの直しは要らない。Phase 3 で足すもののせいで誤りになるものは指摘する。
+- v1.0.0・v1.1.0・v1.2.0 は公開した。共有 URL の約束（SHR-01）により、`tests/urls/` の v1.0.0 と v1.1.0 の一覧（167 件と 246 件、合わせて 413 件）と、9 つの実験の定義と並びは、書き直さない。v1.3.0 の一覧（389 件）と、足した 2 つの実験は、タグを付けるまでは直せる。公開した画面と文の、好みの直しは要らない。Phase 3 で足すもののせいで誤りになるものは指摘する。
 - main に push すると、公開しているサイトが替わる。Phase 3 の実装の 5（公開、8.13）までは、手元のコミットだけにする。
-- 画面の読み上げと、英語を母語とする人の目では、まだ確かめていない（付録 B.19）。Phase 3 の試作で確かめていないことは、付録 G.6 にある。Safari では、実装の後に、オーナーが見る。スマートフォンの実機で見ることは、公開の条件にしない（P53・W29）。確かめていないこと自体は指摘しない。Firefox での確かめは、しないと決めた。
+- 画面の読み上げと、英語を母語とする人の目では、まだ確かめていない（付録 B.19）。Safari では、このレビューの後に、オーナーが見る。スマートフォンの実機で見ることは、公開の条件にしない（P53・W29）。確かめていないこと自体は指摘しない。Firefox での確かめは、しないと決めた。
 - インターネットには出られない。外部の仕様や基準は、知っていることで判断し、確かめられなければ「未確認」と書く。
 - 企画書（`docs/cash-gap-lens-plan.md`）は、書き換えない。
 
 ### 製品のコードの動かし方
 
-読み出し専用でも、次のコマンドは動く。テストは、全部で 1,450 件（44 のファイル）、1 分ほど（読み出し専用の囲いの中や、いくつかのレビューを同時に動かすときは、その 2〜4 倍）。要るファイルだけを名指しする。広い範囲を見る `compare`・`limit`・`flow` は、1 つで 15〜30 秒かかる。混み合うと、30 秒の上限に当たって落ちることがあるので、下のように上限を延ばす。時間切れ（`Test timed out`）は、誤りとして書かない。`tests/publish.test.ts` だけは、一時フォルダーを作るので、読み出し専用では動かない（書ける所では通る）。
+読み出し専用でも、次のコマンドは動く。テストは、全部で 1,619 件（51 のファイル）、1 分ほど（読み出し専用の囲いの中や、いくつかのレビューを同時に動かすときは、その 2〜4 倍）。要るファイルだけを名指しする。広い範囲を見る `compare`・`limit`・`flow` は、1 つで 15〜30 秒かかる。混み合うと、30 秒の上限に当たって落ちることがあるので、下のように上限を延ばす。時間切れ（`Test timed out`）は、誤りとして書かない。`tests/publish.test.ts` だけは、一時フォルダーを作るので、読み出し専用では動かない（書ける所では通る）。
 
 ```sh
 npx tsc --noEmit && npx tsc --noEmit -p src/ui && npx tsc --noEmit -p tests && npx oxlint
@@ -84,27 +85,27 @@ npx vitest run --configLoader native --testTimeout 120000 --project node tests/o
 npx vitest run --configLoader native --testTimeout 120000 --project dom tests/ui/story.test.tsx                                         # 画面の部品（happy-dom）
 ```
 
-計算は、次のように動かす。金額は、どこでも円で渡す。実験の名前は `flat-1`・`growing-1`・`limit-1`・`early-receipt-1`・`advance-1`・`late-payment-1`・`loan-1` と、足した `long-1`（開発が長い会社）・`long-advance-1`（長い開発で前金をもらう）。
+計算は、次のように動かす。金額は、どこでも円で渡す。実験の名前は `flat-1`・`growing-1`・`limit-1`・`early-receipt-1`・`advance-1`・`late-payment-1`・`loan-1` 、`long-1`（開発が長い会社）・`long-advance-1`（長い開発で前金をもらう）と、Phase 3 で足した `delay-first-1`（1 か月目の代金の遅れ）・`delay-sixth-1`（6 か月目の代金の遅れ）。遅れは `delay: { deal: 1, months: 1 }`、遅れの無い会社は `delay: null`。
 
 ```sh
 node --input-type=module -e '
 import { registerHooks } from "node:module";
 registerHooks({ resolve(s, c, n) { for (const end of s.startsWith(".") ? ["", ".ts", "/index.ts"] : []) try { return n(s + end, c); } catch {} return n(s, c); } });
-const { parseConditions, STANDARD, createRun, statementsAt, outcomeOf, growthLimit, openSession, step, divergenceOf, crossingOf, placesOf } = await import("./src/engine/index.ts");
+const { parseConditions, STANDARD, createRun, statementsAt, growthLimit, divergenceOf, placesOf, dueMonthOf, receiptMonthOf } = await import("./src/engine/index.ts");
 const { runInOrder, MONTH_ORDER } = await import("./src/engine/run.ts");   // 取引の順を変えて動かせる
 const { EXPERIMENTS } = await import("./src/samples/index.ts");
 const { naive } = await import("./tests/naive.ts");                        // 仕訳を使わずに書いた計算
 const { faultsOf } = await import("./tests/faults.ts");                    // 記録の列の、帳簿と金額の誤りを探す
 const { ENDS } = await import("./tests/helpers.ts");                       // 範囲の端の 672 通り（開発 1 か月）
-const [flat, long] = ["flat-1", "long-1"].map((id) => createRun(EXPERIMENTS.find((each) => each.id === id).conditions));
-const { shortage, state } = long.records[17];
-console.log(long.records.length, shortage, state.works, state.payables, statementsAt(long, 17).balanceSheet);
-console.log(naive(long.conditions).topUps, faultsOf(long), divergenceOf(long, flat, "cash"), crossingOf(long, flat), placesOf(long).slice(0, 5));
-console.log(growthLimit({ ...STANDARD, developmentMonths: 3, costRate: 68, receiptLag: 1, advanceRate: 30, capital: 460000 }));   // 上にも足りる所がある
-console.log(EXPERIMENTS.length, MONTH_ORDER, runInOrder(long.conditions, MONTH_ORDER).firstShortage, ENDS.length, parseConditions({ ...STANDARD, developmentMonths: 7 }));'
+const [flat, late] = ["flat-1", "delay-first-1"].map((id) => createRun(EXPERIMENTS.find((each) => each.id === id).conditions));
+for (const i of [9, 10, 11]) { const { month, kind, deal, shortage, state } = late.records[i]; console.log(i, month, kind, deal, shortage, state.receivables); }
+console.log(late.records.length, dueMonthOf(late.conditions, 1), receiptMonthOf(late.conditions, 1), statementsAt(late, 10).balanceSheet);
+console.log(naive(late.conditions).shortages[0], naive(late.conditions).topUps, faultsOf(late), divergenceOf(late, flat, "cash"), divergenceOf(late, flat, "profit"), placesOf(late).slice(8, 14));
+console.log(growthLimit(late.conditions), growthLimit({ ...STANDARD, delay: { deal: 6, months: 1 } }));
+console.log(EXPERIMENTS.length, MONTH_ORDER, runInOrder(late.conditions, MONTH_ORDER).firstShortage, ENDS.length, parseConditions({ ...STANDARD, delay: { deal: 13, months: 1 } }));'
 ```
 
-上から、「開発が長い会社」の記録の数 175、5 か月目の 80 万円の不足、作りかけの 3 件（60・40・20 万円）と払う前の 4 件、貸借対照表。足した合計 800000、誤りなし、現金の分かれ目（前 120、後 180 万円）、月末の現金が 4 か月目に逆になること（前 80、後 0 万円）。上限 10000（`isShortAbove: false` は、それより上にも足りる伸びがあるという意味）。実験の数 9、1 か月の順、初めの不足の番号 17、672、開発 7 か月を断る答え、を書き出す。
+上から、「1 か月目の代金の遅れ」の、入金の遅れ（記録の番号 9）、3 か月目の 40 万円の不足、仮の続きの所と、それぞれの売掛金の内訳、記録の数 146、予定の月 3 と入る月 4、不足の所の貸借対照表、仕訳を使わずに求めた不足と足した合計 400000、誤りなし、現金の分かれ目（前 140、後 40 万円）、利益は分かれないこと（`null`）、場所の番号の一部。上限は、遅れのある横ばいの会社では「伸び 0 でも不足」、6 か月目が遅れる標準の会社では 40000。実験の数 11、1 か月の順、初めの不足の番号 10、672、13 か月目の遅れを断る答え、を書き出す。
 
 図と解説と画面は、次のように動かす。`hooks.mjs` は、拡張子の無い読み込みと TSX を、Node.js だけで読むための決まり。`stage.mjs` は、製品の画面を happy-dom の上で動かし、時計を手で進める道具。並びと見た目、フォーカスの本当の動きは、これでは分からない。
 
@@ -117,33 +118,32 @@ const { createRun, openSession } = await import("./src/engine/index.ts");
 const { gapFigure } = await import("./src/ui/model/gap.ts");                // すき間の図の形
 const { flowFigure } = await import("./src/ui/model/flow.ts");              // 取引の流れの形
 const { FIRST_VIEW } = await import("./src/share/view.ts");
-const [flat, long] = ["flat-1", "long-1"].map((id) => createRun(EXPERIMENTS.find((each) => each.id === id).conditions));
-for (const position of [3, 13, 17]) console.log(position, tellStory(explain(long, position, flat), TEXTS.ja));
-const size = { width: 720, height: 560, fontSize: 12, isSmall: false }, session = openSession(long.conditions, flat.conditions, { position: 17, reached: 17 });
-console.log(gapFigure(session, flat, FIRST_VIEW, size, TEXTS.en).labels.map((label) => label.text), flowFigure(session, size, TEXTS.ja).rows.map(({ deal, bars }) => [deal, bars.length]));'
+const [flat, late] = ["flat-1", "delay-first-1"].map((id) => createRun(EXPERIMENTS.find((each) => each.id === id).conditions));
+for (const position of [9, 10]) for (const language of ["ja", "en"]) console.log(position, tellStory(explain(late, position, flat), TEXTS[language]));
+const size = { width: 720, height: 560, fontSize: 12, isSmall: false }, session = openSession(late.conditions, flat.conditions, { position: 10, reached: 10 });
+console.log(gapFigure(session, flat, FIRST_VIEW, size, TEXTS.en).labels.map((label) => label.text), flowFigure(session, size, TEXTS.ja).rows.map(({ deal, bars, due }) => [deal, bars.length, due]));'
 node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
-const { press, slide, choose, pass, see, slider } = await import("./prototypes/phase1/stage.mjs");   // 初めは「伸びる会社」
-await choose("long-1"); await press("足りなくなる直前へ"); await press("Step ▶"); console.log(await press("Step ▶"));          // 押せなければ、わけが返る
-await press("比べる", "値の欄"); console.log(slider("履歴").value, see()["解説"], see()["値の欄"]);
-await press("80 を元手に足して続ける"); await press("▶ Run"); await pass(3000); console.log(see()["解説"], slider("履歴").value);
-await slide("開発", 2); await press("English"); console.log(slider("History").getAttribute("aria-valuetext"), see()["Values"]);'
+const { press, choose, select, see, slider } = await import("./prototypes/phase1/stage.mjs");   // 初めは「伸びる会社」
+await choose("delay-first-1"); await press("1 か月"); for (let i = 0; i < 3; i += 1) await press("Step ▶"); console.log(slider("履歴").getAttribute("aria-valuetext"), see()["解説"]);
+await press("比べる", "値の欄"); await press("現金の分かれ目へ"); console.log(slider("履歴").getAttribute("aria-valuetext"), see()["解説"], see()["値の欄"]);
+await select("delay-deal", 6); await select("delay-months", 3); await press("English"); console.log(slider("History").getAttribute("aria-valuetext"), ["delay-deal", "delay-months"].map((knob) => document.querySelector(`[data-knob=${knob}]`).value), see()["Values"]);'
 ```
 
-1 つめは、1 か月目・4 か月目・5 か月目の原価の支払いの解説（分かれ目、入れ替わり、不足）と、図に書く `Cash 0`・`✕ 80 short`・`Capital + profit 240`・`Gap 240`、取引の流れの 5 つの行を書き出す。2 つめは、押せないわけ、不足の解説と「比べる」の表、足して続けた後の 6 か月目の納品（記録の番号 22）、開発を 2 か月に替えた後の、英語の「比べる」の表を書き出す。
+1 つめは、入金の遅れと、その後の不足の解説（2 つの言語）、図に書く字、取引の流れの 3 つの行（遅れる注文だけに、予定の線 `due` がある）を書き出す。2 つめは、不足の解説、［現金の分かれ目へ］で移った所の解説と「比べる」の表、6 か月目の代金を 3 か月遅らせた後の、2 つの欄の値と、英語の「比べる」の表を書き出す。
 
 共有 URL と案内は、次のように動かす。`HASH_OF_PAGE` に `#` の後ろを書くと、それを開いて始める（`LANGUAGE_OF_PAGE=en` で英語）。`visit` は、開いたまま `#` の後ろを替える。「URL をコピー」は、クリップボードに書く代わりに、`copied` に足す。
 
 ```sh
 node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
 const { decodeShare, encodeShare } = await import("./src/share/url.ts");
-const { readingsOf, asFirst } = await import("./tests/readings.ts");       // 一覧に書く読み出し。asFirst は、v1.0.0 の一覧の形にそろえる
+const { readingsOf, asFirst, asSecond } = await import("./tests/readings.ts");   // 一覧に書く読み出し。asFirst・asSecond は、v1.0.0・v1.1.0 の一覧の形にそろえる
 const { readFileSync } = await import("node:fs");
 const linesOf = (version) => readFileSync("tests/urls/" + version + ".txt", "utf8").trim().split("\n").slice(1).map((line) => line.split("\t"));
 const differ = (version, shape) => linesOf(version).filter(([text, readings]) => { const { shared } = decodeShare(text); return encodeShare(shared) !== text || JSON.stringify(shape(readingsOf(shared))) !== readings; }).length;
-const { shared } = decodeShare("v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17");
-console.log(encodeShare(shared), readingsOf(shared).at, decodeShare("v=2&now=200.100.0.80.2.0.0.1&at=0"));
-console.log(linesOf("v1.0.0").length, differ("v1.0.0", asFirst), linesOf("v1.1.0").length, differ("v1.1.0", (each) => each));'
-HASH_OF_PAGE='v=2&now=200.100.0.80.2.0.0.4&was=200.100.0.80.2.0.0.1&cmp=1&at=17' node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
+const { shared } = decodeShare("v=3&now=200.100.0.80.2.0.0.1.1.1&was=200.100.0.80.2.0.0.1&cmp=1&at=9");
+console.log(encodeShare(shared), readingsOf(shared).at, decodeShare("v=3&now=200.100.0.80.2.0.0.1&at=0"), decodeShare("v=3&now=200.100.0.80.2.0.0.1.13.1&at=0"));
+console.log(linesOf("v1.0.0").length, differ("v1.0.0", asFirst), linesOf("v1.1.0").length, differ("v1.1.0", asSecond), linesOf("v1.3.0").length, differ("v1.3.0", (each) => each));'
+HASH_OF_PAGE='v=3&now=200.100.0.80.2.0.0.1.1.1&was=200.100.0.80.2.0.0.1&cmp=1&at=9' node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
 const { press, visit, copied, see, slider } = await import("./prototypes/phase1/stage.mjs");
 const place = () => slider("履歴").getAttribute("aria-valuetext"), notice = () => document.querySelector(".notice")?.textContent;
 console.log(place()); await visit("v=1&now=0.100.0.95.2.0.0.1.1.2&at=13"); await press("URL をコピー"); console.log(place(), copied);
@@ -151,9 +151,9 @@ await press("Step ▶"); console.log(place(), location.hash === ""); await visit
 await press("使い方"); await press("この計算について"); console.log(see()["Cash Gap Lens の使い方"].slice(0, 120));'
 ```
 
-1 つめは、書き直した同じ文字、5 か月目の不足の読み出し、両方とも開発 1 か月の版 2 を断る答え、2 つの一覧の行の数と、書き直しか読み出しが違うものの数（`167 0 246 0`）を書き出す。2 つめは、不足の所、版 1 の URL を開いてコピーした文字、進めると `#` が消えること、新しい版の URL の知らせ、案内の「この計算について」の初めを書き出す。
+1 つめは、書き直した同じ文字、入金の遅れの所の読み出し、遅れの無い版 3 と 13 か月目の遅れを断る答え、3 つの一覧の行の数と、書き直しか読み出しが違うものの数（`167 0 246 0 389 0`）を書き出す。2 つめは、入金の遅れの所、版 1 の URL を開いてコピーした文字、進めると `#` が消えること、新しい版の URL の知らせ、案内の「この計算について」の初めを書き出す。
 
-見どころと、結末を伏せること（Phase 2b）は、次のように動かす。
+見どころと、結末を伏せることは、次のように動かす。
 
 ```sh
 node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
@@ -166,19 +166,19 @@ for (const { id } of EXPERIMENTS) {
   while (player.isVeiled) { player = step(player); steps += 1; }                            // 1 件ずつ進めて、伏せるのをやめる所を数える
   console.log(id, steps, endingAt(player.session.run), TEXTS.ja.guide.looks[id](facts), TEXTS.en.guide.looks[id](facts), guideOf(reset(player)) !== null, reset(player).isVeiled);
 }
-const first = open(createPlayer(), "advance-1"), asked = toFirstShortage(first);
+const first = open(createPlayer(), "delay-sixth-1"), asked = toFirstShortage(first);
 console.log(first.isVeiled, asked.isVeiled, asked.session.position, guideOf(keepBefore(first)));'
 node --import ./prototypes/phase1/hooks.mjs --input-type=module -e '
 const { press, choose, slide, visit, see } = await import("./prototypes/phase1/stage.mjs");       // 初めは「伸びる会社」
 await choose("advance-1"); await press("結末と上限", "値の欄"); console.log(see()["解説"], see()["操作"], see()["値の欄"]);
 await press("足りなくなる直前へ"); console.log(await press("足りなくなる直前へ"), see()["操作"], see()["値の欄"]);
 await choose("growing-1"); await press("Step ▶"); await press("English"); console.log(see());'
-node scripts/check-dist.mjs dist; file public/card.png docs/images/*.png                          # 手元の dist/ は、v1.2.0 を、置き場所 / で組み立てたもの
+file public/card.png docs/images/*.png
 ```
 
-1 つめは、9 つの実験の、伏せるのをやめるまでの取引の数（足りなくなる 2 つは 10 と 17、ほかは最後の記録の番号と同じ）、見どころの文、始まりへ戻ると見どころは出て、結末は伏せないこと、「足りなくなる直前へ」で位置が動かないことを書き出す。2 つめは、伏せている「前金をもらう」の欄、押した後の欄と 2 度めに押したときのわけ、1 件進めた「伸びる会社」の英語の画面を書き出す。`stage.mjs` の `choose` は、いまと同じ実験を選ぼうとすると、誤りとして止まる（本物の `<select>` では、`change` が起きないため）。狭い窓だけに出る `Step` は、CSS で隠しているだけなので、`stage.mjs` と happy-dom では、いつもあるように見える。
+1 つめは、11 の実験の、伏せるのをやめるまでの取引の数（足りなくなる 3 つは 10・17・10、ほかは最後の記録の番号と同じ）、見どころの文、始まりへ戻ると見どころは出て、結末は伏せないこと、「足りなくなる直前へ」で位置が動かないことを書き出す。2 つめは、伏せている「前金をもらう」の欄、押した後の欄と 2 度めに押したときのわけ、1 件進めた「伸びる会社」の英語の画面を書き出す。`stage.mjs` の `choose` は、いまと同じ実験を選ぼうとすると、誤りとして止まる（本物の `<select>` では、`change` が起きないため）。狭い窓だけに出る `Step` は、CSS で隠しているだけなので、`stage.mjs` と happy-dom では、いつもあるように見える。
 
-いまの `src/` と `tests/` は、タグ v1.2.0（`21e7b43`）と同じ。v1.1.0 のコードは `git show e7e8ca5:src/ui/App.tsx` のように、v1.0.0 は `c4ff367` で読める。ファイルは書けないので、わざと誤らせたコードでテストを動かすことはできない。テストの強さは、同じ確かめを `node` で書き、誤った式を入れて比べる。
+公開した v1.2.0 のコードは `git show 21e7b43:src/ui/App.tsx` のように読める（v1.1.0 は `e7e8ca5`、v1.0.0 は `c4ff367`）。`package.json` の版は、公開の段（8.13 の 5）で 1.3.0 にする。ファイルは書けないので、わざと誤らせたコードでテストを動かすことはできない。テストの強さは、同じ確かめを `node` で書き、誤った式を入れて比べる。
 
 ### 指摘の書き方
 
@@ -189,6 +189,29 @@ node scripts/check-dist.mjs dist; file public/card.png docs/images/*.png        
 | Critical | 誤った計算・状態の破壊・要件の違反になる |
 | Major | 設計の穴、文書どうしの矛盾、前提の誤り、テストできない要件、誤りを見逃すテスト |
 | Minor | あいまいな書き方、用語の揺れ、小さな抜け |
+
+## Phase 3 の実装レビュー（4B）
+
+対象は、Phase 3「入金の遅れ」の実装の 1〜4。`git diff 787dc96`（コミット済みの `787dc96..954ebc6` と、作業ツリーの変更の両方が出る）と、まだ Git に入っていない新しいファイル（`git status --short` の `??`。`tests/urls/v1.3.0.txt` と、`docs/images/late-ja.png`・`late-en.png`）。決めたことは、要件の BIZ-13〜16・UI-23〜29・EXP-07・08・CMP-06・SHR-05・HLP-06・TST-08・REL-06 と、設計書の 8 章、付録 B.25〜B.28・C.17・G。v1.3.0 を公開する前の、最後のレビューなので、**公開した後では直せないもの（共有 URL の形、版 3 の一覧、2 つの実験の定義）**を、いちばん厳しく見てください。
+
+次の 16 点を、順に確かめてください。どの点も、文書を読むだけで終わらせず、計算か実行で確かめてください。
+
+1. **4A の反映**: 付録 C.17 の 8 件（P63〜P70）が、コード・テスト・文に、書いてあるとおりに入っているか。
+2. **1 か月の取引と入る月**（BIZ-13〜15）: 予定の月と入る月の数え方、遅れた入金が予定どおりの入金より先であること、入金の遅れがちょうど 1 件で帳簿を動かさないこと。開発 1〜6 か月、入金 3 通り、前金 0〜50%、遅れる代金 1〜12 か月目、1〜3 か月の、端と、でたらめに選んだ条件で、別に書いた計算と比べる。
+3. **記録と状態**: 遅れた代金の売掛金の内訳（どの注文のものか）が、入るまで残り、入ると消えるか。足して続けた後、つまみで戻った後も合うか。
+4. **場所、比べる、分かれ目**（CMP-03・04・06）: 「前」だけが遅れる組、両方が違う月に遅れる組、同じ代金が違う月数だけ遅れる組。
+5. **遅れの無い会社**（UI-28、TST-08）: 公開した v1.2.0 と、記録・解説・図・「比べる」・共有 URL が同じか。遅れの言葉が、条件の欄と実験の選び方と案内のほかに出ないか。
+6. **伸びの上限と結末**（DEF-03）: 遅れのある会社での、上限の文と結末の文が、上の伸びをすべて動かした結果と合うか。
+7. **共有 URL の版 3**（SHR-05）: 読むものと断るもの、書く版の決め方、借入と遅れの個数の見分け、往復、158 文字の上限。公開した後に直せない弱さが残っていないか。
+8. **条件の欄と区切り**（UI-23、STP-05）: 代金と月数を続けて変える、戻す、ほかの条件をはさむ、「無し」に戻す、選んだ月数を覚える。選べないときのわけ、読み上げの名前。
+9. **取引の流れ**（UI-25）: 予定の線の場所、「遅れ」の字が入らないときの説明、図の名前、重なり、行と月の数。
+10. **解説の文**（UI-24・26、EXP-08、GEN-04・05）: 2 つの言語の、月・額・「足りたわけ」の分かれ方。利益・売上・現金のどれが動いたかを、簿記を知らない人が取り違えないか。取引先を責める言葉、勧める言葉が無いか。
+11. **結末を伏せること**（UI-18、P72）: 2 つの実験で、進める前に、結末・不足の月・上限・「前」と分かれないことが、どこかから漏れないか。
+12. **2 つの実験、見どころ、「眺める」**（EXP-07、UI-19、TST-07）: 書いた数と順番が、計算と合うか。見どころのとおりに進めて、答えが見えるか。
+13. **案内と README**（HLP-04・06）: 手順 11・12 の押すもの・回数・結果の数、「ことば」・「会社の決まり」・「計算していないこと」が、実際の動きと合うか。遅れに関わるのに直し忘れた文が、ほかに無いか。日本語と英語で、意味がずれていないか。
+14. **会計の言葉と出典**: 企業会計基準第 10 号の 14・28 項、IFRS 9 の 5.5.1・5.5.8・5.5.15 項を、画面と README の文（「入らないおそれのある分を見積もって、売掛金から引き、費用にすることもある」）の出典にすることが、正しいか。インターネットに出られないので、知っていることで判断し、確かめられなければ「未確認」と書く。
+15. **テストと一覧の強さ**: `tests/urls/v1.3.0.txt`（389 件）と、そのテスト（`tests/urls.test.ts`）が、公開した後の直しの誤りを見つけられるか。同じ誤りをテストも持っていて、いつも通るものが無いか。確かめの道具（`check-urls.mjs`・`check-guide.mjs`・`check-screen.mjs` など）の、版 3 と遅れの扱いに誤りが無いか。
+16. **文書と公開の順**: 要件・設計書・CLAUDE.md・README の、数・版・節の番号・「まだ」と書いた所が、いまのコードと合うか。8.13 の 5（公開）で、漏れている手順が無いか。
 
 ## Phase 3 の設計レビュー（済み。4A）
 

@@ -45,6 +45,8 @@ export const slider = (name) => all('input[type=range]').find((each) => (each.ge
 export const slide = (name, value) => put(slider(name), value, 'input');
 /** 実験を選ぶ。ブラウザーは、いまと同じ項目を選んでも何も知らせないので、選ぼうとしたら止める。また伏せるには、ほかの実験を先に選ぶ（P48） */
 export const choose = (experiment) => { const menu = document.querySelector('select'); if (menu.value === experiment) throw new Error(`いまと同じ実験: ${experiment}`); put(menu, experiment, 'change'); };
+/** 条件の選ぶ欄（`delay-deal`・`delay-months`）で選ぶ。「無し」は空の文字 */
+export const select = (knob, value) => put(document.querySelector(`[data-knob=${knob}]`), value, 'change');
 /** 開いたまま、アドレスの `#` の後ろを替える。空の文字なら、消す */
 export const visit = (text) => act(() => { location.hash = text; window.dispatchEvent(Object.assign(new window.Event('hashchange'), { newURL: location.href })); });
 /** 時計を進める */
